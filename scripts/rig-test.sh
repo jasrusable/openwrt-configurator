@@ -28,8 +28,14 @@
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-# The controller's Node, exactly the repo's.
-node_image="node:$(cat "$root/.node-version")-alpine"
+# The controller's Node, exactly the repo's; its major line until Docker publishes that release
+# (official images trail a Node release by a few days).
+node_version=$(cat "$root/.node-version")
+node_image="node:$node_version-alpine"
+if ! docker manifest inspect "$node_image" >/dev/null 2>&1; then
+  node_image="node:${node_version%%.*}-alpine"
+  echo "node:$node_version-alpine is not published yet; using $node_image"
+fi
 # The OpenWrt image (ONC_RIG_VERSION): see scripts/openwrt-image.sh.
 . "$root/scripts/openwrt-image.sh"
 echo "OpenWrt $version ($image)"
