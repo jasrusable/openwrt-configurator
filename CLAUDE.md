@@ -22,6 +22,8 @@ If you need to understand config *structure*, use the committed fixtures instead
 - `src/tests/main/config.json`, `src/tests/main/config2.json`
 - `README.md` (the low-level config's keys, with examples)
 
+An intent may have its secrets encrypted in the file (`{ "$encrypted": … }`, `src/secrets/sealed.ts`): the CLI's platform opens and seals files, so everything past it sees plain text. A new secret setting must be marked `secret: true` in its feature's `fields.ts`, or it is written in plain text (`sealed.test.ts` guards this). Never open one, or read its key.
+
 If a task genuinely cannot proceed without something in a real config file, stop and ask the user to paste the specific non-secret value. Never dump the file to find it.
 
 Corollaries: don't echo a secret you happened to encounter, don't write one into a test fixture, commit message, log line, or scratch file, and don't add code that logs `ssh_auth` or wireless `key` values. Do not resolve `$secret` refs or pass `--show-secrets` just to inspect values. Do not dump UCI `wireless`/`network` password fields off a live device either — after provision those values live in UCI because OpenWrt needs them.
@@ -97,7 +99,7 @@ around them, and everything reaching the runtime only through a
 `bin/index.ts` (Node) and `bin/qjs.ts` (QuickJS) build a platform and call
 `run({ argv, platform })`. `src/cli/` holds one file per group of commands
 (`config`: compile, print-uci-commands; `provision`; `serve`: ui, cgi,
-collect; `images`; `schema`; `secrets`), parsed by `src/args.ts`.
+collect; `images`; `schema`; `secrets`: set, encrypt, check), parsed by `src/args.ts`.
 `src/loadConfig.ts` reads a file (JSONC, `src/parseJson.ts`), resolves a
 low-level file's `$secret` refs (`src/secrets/`: macOS keychain, else
 `/etc/onc/secrets.json`; an intent holding one is refused: intents are plain),

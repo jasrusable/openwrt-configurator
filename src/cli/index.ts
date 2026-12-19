@@ -11,7 +11,8 @@ import { compileCommand, printUciCommand } from "./config";
 import { CliContext } from "./context";
 import { provisionCommand } from "./provision";
 import { captureSchemaCommand } from "./schema";
-import { secretsCommand } from "./secrets";
+import { checkSecretsCommand, encryptCommand, secretsCommand } from "./secrets";
+import { withSealedFiles } from "../secrets/sealed";
 import { cgiCommand, collectCommand, uiCommand } from "./serve";
 
 export const main = async ({
@@ -31,7 +32,7 @@ export const main = async ({
         `${timing.minimumConfirmWindowMs / 1000}s. For tests only.`
     );
   }
-  const context: CliContext = { platform, timing, uiDir };
+  const context: CliContext = { platform: withSealedFiles(platform), disk: platform, timing, uiDir };
   await runCli(
     {
       name: "openwrt-configurator",
@@ -49,6 +50,8 @@ export const main = async ({
         captureSchemaCommand,
         verifyImagesCommand,
         secretsCommand,
+        encryptCommand,
+        checkSecretsCommand,
       ].map((command) => command(context)),
     },
     argv

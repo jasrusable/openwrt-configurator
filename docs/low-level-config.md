@@ -212,7 +212,7 @@ $ openwrt-configurator secrets set wifi/home
 
 On a device, refs are read from `/etc/onc/secrets.json` (`{ "name": "value" }`, mode `0600`) instead. Refs are resolved at load; `secrets set` prompts for the value and there is no `get`. `print-uci-commands`, `compile` and `build-images --dry-run` redact secrets unless you pass `--show-secrets`. After provision the device still has the secret in UCI: OpenWrt needs it to run.
 
-An intent file holds no refs (one holding a `$secret` is refused): it keeps its passwords itself, edited in the web UI, and is written owner-only (`0600`).
+An intent file holds no refs (one holding a `$secret` is refused): it keeps its passwords itself, edited in the web UI, and is written owner-only (`0600`). To keep one in git, [encrypt them](install.md#keeping-your-settings-in-git).
 
 ## Seeing what would run
 

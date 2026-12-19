@@ -89,9 +89,9 @@ export const loadConfig = async ({
   }
   if (isIntent(json)) {
     if (holdsSecretRefs(json)) return fail("invalid", intentRefsRefused);
-    // An intent file keeps its passwords, so only its owner may read it.
+    // An intent file keeps its passwords, so only its owner may read it (unless they are encrypted: git checks one out 0644).
     const mode = platform.fileMode(configPath);
-    if (mode !== undefined && (mode & 0o077) !== 0) {
+    if (mode !== undefined && (mode & 0o077) !== 0 && !platform.isSealedFile?.(configPath)) {
       console.warn(`Warning: ${configPath} holds passwords but is readable by others; chmod 600 it.`);
     }
   } else {
