@@ -1,4 +1,5 @@
-// The vault under Node: AES-256-GCM, a random nonce per value, with one key
+// The vault under Node: AES-256-GCM, a random nonce per value, each bound to
+// its setting (so one moved to another, a token's say, does not open), one key
 // kept where `$secret` values are (the macOS keychain, else the 0600 secrets
 // file). Synchronous, as reading a file is; the key is read once.
 import { execFileSync, spawnSync } from "child_process";
@@ -80,22 +81,23 @@ export const nodeVault = (store: KeyStore): Vault => {
       if (store.read() !== made) throw new Error(`The new encryption key could not be kept in ${store.place}.`);
       return { made: true, place: store.place };
     },
-    seal: (text) => {
+    seal: (text, setting) => {
       const nonce = randomBytes(nonceBytes);
-      const cipher = createCipheriv("aes-256-gcm", key(), nonce, { authTagLength: tagBytes });
+      const cipher = createCipheriv("aes-256-gcm", key(), nonce, { authTagLength: tagBytes }).setAAD(Buffer.from(version + setting));
       const sealed = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
       return version + Buffer.concat([nonce, sealed, cipher.getAuthTag()]).toString("base64url");
     },
-    open: (sealed, at) => {
+    open: (sealed, setting, at) => {
       if (!sealed.startsWith(version)) throw new Error(`${at}: encrypted by a newer version of this app.`);
       const secret = key();
       const bytes = Buffer.from(sealed.slice(version.length), "base64url");
       try {
         const decipher = createDecipheriv("aes-256-gcm", secret, bytes.subarray(0, nonceBytes), { authTagLength: tagBytes });
+        decipher.setAAD(Buffer.from(version + setting));
         decipher.setAuthTag(bytes.subarray(-tagBytes));
         return decipher.update(bytes.subarray(nonceBytes, -tagBytes), undefined, "utf8") + decipher.final("utf8");
       } catch {
-        throw new Error(`${at} cannot be decrypted: it was changed, or encrypted with another key than the one in ${store.place}.`);
+        throw new Error(`${at} cannot be decrypted: it was changed, moved from another setting, or encrypted with another key than the one in ${store.place}.`);
       }
     },
   };

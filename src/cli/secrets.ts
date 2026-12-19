@@ -8,8 +8,9 @@ import { isIntent } from "../intent/compile";
 import { parseConfigJson } from "../parseJson";
 import { setKeychainSecret } from "../secrets";
 import { intentShape } from "../intent/schema";
-import { intentText, plainSecrets, sealIntent } from "../secrets/sealed";
+import { intentText, sealIntent, secretsByPath } from "../secrets/sealed";
 import { backupsOf } from "../settings";
+import type { ZodError } from "zod";
 import { CliContext } from "./context";
 
 const intentArg = { name: "intent-file", description: "the intent file" };
@@ -29,11 +30,12 @@ export const secretsCommand = ({ platform }: CliContext): CommandSpec => ({
   },
 });
 
-/** The file as it is on disk, nothing opened. */
+/** The file as it is on disk, nothing opened, and whether its text says only that (no comment or repeated key holding more). */
 const storedIntent = ({ disk }: CliContext, path: string) => {
-  const json = parseConfigJson(disk.readTextFile(path), path);
+  const text = disk.readTextFile(path);
+  const json = parseConfigJson(text, path);
   if (!isIntent(json)) throw new Error(`${path} is not an intent file.`);
-  return json;
+  return { json, asWritten: text === intentText(json) };
 };
 
 export const encryptCommand = (context: CliContext): CommandSpec => ({
@@ -42,11 +44,11 @@ export const encryptCommand = (context: CliContext): CommandSpec => ({
   args: [intentArg],
   action: async ([path]) => {
     const { disk, platform } = context;
-    const stored = storedIntent(context, path);
+    const { json, asWritten } = storedIntent(context, path);
     if (!disk.vault) throw new Error("Encrypting needs the app on a computer: a router's would keep the key beside the file.");
     const { made, place } = disk.vault.ensureKey();
-    const count = plainSecrets(stored).length;
-    if (count) disk.writeFileAtomic(path, intentText(sealIntent(stored, disk.vault, stored)), 0o600);
+    const count = secretsByPath(json).plain.length;
+    if (count || !asWritten) disk.writeFileAtomic(path, intentText(sealIntent(json, disk.vault, json)), 0o600);
     // The copies kept beside it, from before: read and written again, sealed as it now is.
     const { snapshot, live, previous } = jobPaths(path);
     for (const copy of [...backupsOf(disk, path), snapshot, live, previous]) {
@@ -57,25 +59,32 @@ export const encryptCommand = (context: CliContext): CommandSpec => ({
   },
 });
 
-/** Settings the intent's shape does not have, by path; each sealed value stands for one that fits. */
-const unknownSettings = (stored: unknown) => {
-  const shaped = intentShape.safeParse(stored);
-  return shaped.success
-    ? []
-    : shaped.error.issues.flatMap((issue) => (issue.code === "unrecognized_keys" ? issue.keys.map((key) => [...issue.path, key].join(".")) : []));
-};
+/**
+ * What in a stored intent does not fit its shape, by path: a sealed value
+ * never does, and is left out. In a union, the option nearest to fitting says.
+ */
+const misfits = (error: ZodError, sealed: string[]): string[] =>
+  error.issues.flatMap((issue) => {
+    const at = issue.path.join(".");
+    if (sealed.includes(at)) return [];
+    if (issue.code === "invalid_union") return issue.unionErrors.map((option) => misfits(option, sealed)).sort((a, b) => a.length - b.length)[0];
+    return issue.code === "unrecognized_keys" ? issue.keys.map((key) => [...issue.path, key].join(".")) : [at || "(top)"];
+  });
 
 export const checkSecretsCommand = (context: CliContext): CommandSpec => ({
   name: "secrets check",
   description: "fail if an intent file holds a password or key in plain text (needs no key: for a commit hook)",
   args: [intentArg],
   action: async ([path]) => {
-    const stored = storedIntent(context, path);
-    const plain = plainSecrets(stored);
-    if (plain.length) throw new Error(`${path} holds plain text at:\n${plain.map((p) => `  - ${p}`).join("\n")}\nRun: openwrt-configurator secrets encrypt ${path}`);
+    const { json, asWritten } = storedIntent(context, path);
+    const run = `Run: openwrt-configurator secrets encrypt ${path}`;
+    const { sealed, plain } = secretsByPath(json);
+    if (plain.length) throw new Error(`${path} holds plain text at:\n${plain.map((p) => `  - ${p}`).join("\n")}\n${run}`);
     // Secrets are known by where they are: in a file of another shape (a mistyped or older setting), one could go unseen.
-    const unknown = unknownSettings(stored);
+    const shaped = intentShape.safeParse(json);
+    const unknown = shaped.success ? [] : misfits(shaped.error, sealed);
     if (unknown.length) throw new Error(`${path} has settings this app does not know, which could hold a password: ${unknown.join(", ")}`);
+    if (!asWritten) throw new Error(`${path} is not as this app writes it: a comment or a repeated setting could hold a password.\n${run}`);
     console.log(`${path}: every password and key is encrypted.`);
   },
 });

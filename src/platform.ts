@@ -97,9 +97,10 @@ export type NetworkError = Error & { transient: boolean };
 export type Vault = {
   /** Makes the key if there is none; says whether it did, and where it is. */
   ensureKey: () => { made: boolean; place: string };
-  seal: (text: string) => string;
-  /** Throws, naming `at`, what was changed or sealed with another key. */
-  open: (sealed: string, at: string) => string;
+  /** Bound to the setting it is for: it opens for no other. */
+  seal: (text: string, setting: string) => string;
+  /** Throws, naming `at`, what was changed, moved from another setting, or sealed with another key. */
+  open: (sealed: string, setting: string, at: string) => string;
 };
 
 export type Platform = {

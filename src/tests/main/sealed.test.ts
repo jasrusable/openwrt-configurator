@@ -16,8 +16,9 @@ import { Platform } from "../../platform";
 import { nodePlatform } from "../../platforms/node";
 import { nodeVault } from "../../platforms/nodeVault";
 import { isSecretOption } from "../../secretOptions";
-import { plainSecrets, withSealedFiles } from "../../secrets/sealed";
+import { intentText, secretsByPath, withSealedFiles } from "../../secrets/sealed";
 import { uiHandler } from "../../server/app";
+import { backupPath } from "../../settings";
 import { sampleIntent } from "../helpers/fixtures";
 import { tempDir } from "../helpers/tempDir";
 
@@ -58,7 +59,7 @@ const noPlainText = (dir: string) => filesUnder(dir).filter((file) => readFileSy
 test("encrypted: every secret, nothing else, and it loads as it was", async (t) => {
   const { dir, path, platform, context, stored } = await sealed();
   t.deepEqual(noPlainText(dir), []);
-  t.deepEqual(plainSecrets(stored()), []);
+  t.deepEqual(secretsByPath(stored()).plain, []);
   t.is(stored().system.name, secretIntent().system.name);
   await t.notThrowsAsync(checkSecretsCommand(context).action([path], {}));
   const loaded = await loadConfig({ path, platform });
@@ -159,6 +160,52 @@ test("the check refuses settings it does not know: a password there would go uns
     t.true(error!.message.includes(at), error!.message);
     t.false(error!.message.includes("SECRET"));
   }
+});
+
+test("the check reads all a file could hide one in: a mark over plain text, a union's option, a comment, a repeated key", async (t) => {
+  const { path, context, stored } = await sealed();
+  const good = stored();
+  const password = good.system.app_login.password;
+  const provider = { id: "p", name: "P", type: "wireguard", private_key: password, address: ["10.9.0.2/32"], peer: { public_key: "x", endpoint: "vpn.example:51820" } };
+  const withLogin = (login: unknown) => intentText({ ...good, system: { ...good.system, app_login: { ...good.system.app_login, password: login } } });
+  for (const bad of [
+    withLogin({ $encrypted: "x-SECRET" }),
+    withLogin({ ...password, note: "x-SECRET" }),
+    intentText({ ...good, vpn: { ...good.vpn, providers: [{ ...provider, pasword: "x-SECRET" }] } }),
+    intentText(good).replace("{", "{ // x-SECRET"),
+    intentText(good).replace('"system": {', '"system": { "name": "x-SECRET",'),
+  ]) {
+    writeFileSync(path, bad);
+    const error = await t.throwsAsync(checkSecretsCommand(context).action([path], {}), undefined, bad.slice(0, 80));
+    t.false(error!.message.includes("SECRET"));
+  }
+  // What only the text holds, encrypting drops.
+  writeFileSync(path, intentText(good).replace("{", "{ // x-SECRET"));
+  await encryptCommand(context).action([path], {});
+  t.is(readFileSync(path, "utf8"), intentText(good));
+  // A mark over plain text is refused, never kept as if sealed.
+  writeFileSync(path, withLogin({ $encrypted: "x-SECRET" }));
+  await t.throwsAsync(encryptCommand(context).action([path], {}), { message: /not an encrypted value/ });
+});
+
+test("a sealed value opens only for its own setting: root's password moved to a Wi-Fi's does not", async (t) => {
+  const { path, platform, stored } = await sealed();
+  const moved = stored();
+  moved.wifi.networks[0].password = moved.system.app_login.password;
+  writeFileSync(path, JSON.stringify(moved));
+  const loaded = await loadConfig({ path, platform });
+  t.regex(loaded.ok ? "" : loaded.error.message, /wifi\.networks\.0\.password cannot be decrypted/);
+});
+
+test("a copy is sealed whatever the file's name, and not written at all when the file cannot be read", async (t) => {
+  const { dir, path, disk, platform } = await sealed();
+  const bare = join(dir, "network");
+  writeFileSync(bare, readFileSync(path));
+  platform.writeFileAtomic(backupPath(bare, 0), JSON.stringify(secretIntent()), 0o600);
+  t.deepEqual(noPlainText(dir), []);
+  const denied = withSealedFiles({ ...disk, readTextFile: () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); } });
+  t.throws(() => denied.writeFileAtomic(backupPath(path, 1), JSON.stringify(secretIntent()), 0o600), { message: "denied" });
+  t.deepEqual(noPlainText(dir), []);
 });
 
 test("two secrets alike do not show as alike", async (t) => {
