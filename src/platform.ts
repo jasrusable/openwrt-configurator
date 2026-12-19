@@ -93,6 +93,16 @@ export type HttpResponse = {
  */
 export type NetworkError = Error & { transient: boolean };
 
+/** Encrypts an intent's secrets with a key kept on this machine (src/secrets/sealed.ts). */
+export type Vault = {
+  /** Makes the key if there is none; says whether it did, and where it is. */
+  ensureKey: () => { made: boolean; place: string };
+  /** Bound to the setting it is for: it opens for no other. */
+  seal: (text: string, setting: string) => string;
+  /** Throws, naming `at`, what was changed, moved from another setting, or sealed with another key. */
+  open: (sealed: string, setting: string, at: string) => string;
+};
+
 export type Platform = {
   /** e.g. "darwin", "linux". */
   os: string;
@@ -132,6 +142,10 @@ export type Platform = {
   modifiedAt: (path: string) => number | undefined;
   readFileHead: (path: string, bytes: number) => Uint8Array;
   sha256: (text: string) => string;
+  /** Node only: on a router the key would sit beside the file it protects. */
+  vault?: Vault;
+  /** Whether a file's secrets are encrypted on disk, though it reads as plain (withSealedFiles). */
+  isSealedFile?: (path: string) => boolean;
   sha256File: (path: string) => Promise<string>;
 
   /** A request ends by `httpTimeoutMs`; a download (an image, minutes on a slow line) once it stalls: a collector must never hang on one. */

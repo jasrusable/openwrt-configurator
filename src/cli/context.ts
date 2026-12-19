@@ -7,7 +7,10 @@ import type { Plan } from "../plan/types";
 import { Platform } from "../platform";
 
 export type CliContext = {
+  /** Its files read as plain settings, encrypted or not (src/secrets/sealed.ts). */
   platform: Platform;
+  /** The same with files as they are on disk, for what encrypts them. */
+  disk: Platform;
   timing: ReturnType<typeof confirmTiming>;
   uiDir: string;
 };

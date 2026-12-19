@@ -127,5 +127,6 @@ Actions run only when you ask, one at a time: restart a service, reboot a device
 
 - **Host keys:** trusted on first use and pinned; a changed key is refused. New devices are added by IP address only, with the host key's fingerprint shown to compare before trusting it.
 - **Quoting:** every value reaching a shell or `uci batch` is quoted; section names, which cannot be, are validated.
+- **Passwords can be encrypted in the settings file**, so it can be kept in git ([how](install.md#keeping-your-settings-in-git)).
 - **Secrets** are never printed: by option name and by file permission, in every diff and dry run, unless `--show-secrets`.
 - **On the device,** every step is a verb of one fixed POSIX sh script with its data on stdin, never on the command line.

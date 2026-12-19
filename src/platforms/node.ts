@@ -30,6 +30,7 @@ import {
   parseKnownHosts,
 } from "../knownHosts";
 import { dirname } from "../posixPath";
+import { defaultVault } from "./nodeVault";
 import { commandTimeoutMs, ExecResult, httpTimeoutMs, loopbackHosts, NetworkError, Platform, Session, SshTarget } from "../platform";
 
 const transientCodes = new Set([
@@ -172,6 +173,7 @@ export const blockingStdio = () => {
 };
 
 export const nodePlatform: Platform = {
+  vault: defaultVault,
   os: process.platform,
   env: (name) => process.env[name],
   homedir,

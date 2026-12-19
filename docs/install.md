@@ -50,6 +50,21 @@ npm test                                 # all offline
 
 Node 24 (`.node-version`).
 
+## Keeping your settings in git
+
+On a Mac (or Linux, with Node), the passwords and keys in the settings file can be encrypted in place:
+
+```sh
+openwrt-configurator secrets encrypt ./network.intent.json
+```
+
+Everything else stays readable, and the app works as before: it encrypts what you save, and a password you did not change keeps its encrypted text, so a diff shows only what changed. The copies it keeps beside the file (`.bak`, `.state/`) have their passwords encrypted too, but hold other details of your network: leave them out of git.
+
+- **The key** is made on first use and kept in the macOS keychain (service `openwrt-configurator`, account `intent-key`), or on Linux under `intent-key` in the file `ONC_SECRETS_FILE` names. Back it up in a password manager: without it the passwords cannot be read. On a new Mac, `openwrt-configurator secrets set intent-key` puts it back.
+- **If the key leaks**, change every password the file has ever held: git keeps the old versions.
+- `openwrt-configurator secrets check <file>` fails if a password is in plain text, and needs no key: use it as a commit hook.
+- A router cannot read an encrypted file (the key would sit beside it). System › Backup downloads a plain one.
+
 ## Planned
 
 A Linux server install (a Raspberry Pi, a NAS, a VM) with a Docker image and a systemd unit, login, and one-click app updates is planned: see [the release plan](design/release-plan.md).

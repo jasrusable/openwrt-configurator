@@ -38,6 +38,11 @@ case $action in
     ;;
   push)
     [ -f "$local" ] || { echo "No $local." >&2; exit 1; }
+    # A router has no key to open one with (src/secrets/sealed.ts).
+    if grep -qF '"$encrypted"' "$local"; then
+      echo "$local is encrypted, which a router cannot read: apply it from here instead." >&2
+      exit 1
+    fi
     now=$(remote_hash)
     if [ -z "$force" ] && [ "$now" != "$base" ]; then
       echo "$host:$remote changed since the last pull (pull first, or --force to overwrite it)." >&2
