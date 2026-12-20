@@ -9,11 +9,18 @@ Declare your routers, access points, VLANs, Wi-Fi, firewall, VPN and DNS in one 
   <img alt="The web UI's Overview page: internet, Wi-Fi, devices and clients at a glance, and a map of the network" src="docs/screenshots/overview-light.png">
 </picture>
 
+## The problem
+
+OpenWrt can do almost anything, but it's managed one device at a time:
+
+- **Several devices:** a new VLAN or Wi-Fi password means the same change on the router and every access point, written differently for each board.
+- **Changes:** one wrong network setting can lock you out of a device.
+- **Upgrades:** each device needs the right image and packages, and old config carries over into the new release.
+- **Keeping track:** after a year of small edits, nobody knows exactly what's set, or why.
+
 ## The idea
 
-UCI describes *how* one device is set up. The same guest network is written differently on a DSA router, a swconfig router and an access point, and you keep them all in step by hand.
-
-Here, the file holds only your *intent*:
+Manage the network as one thing. The file holds only your *intent*, and each device's UCI is worked out from it. This is a guest network:
 
 ```json
 { "id": "guest", "name": "Guests", "vlan": 20, "subnet": "192.168.20.0/24" }
