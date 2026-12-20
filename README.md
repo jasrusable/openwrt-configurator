@@ -4,11 +4,6 @@
 
 Declare your routers, access points, VLANs, Wi-Fi, firewall, VPN and DNS in one JSON file. A compiler turns it into the UCI each device needs, and one command applies it to all of them. There's an optional web UI that edits the same file.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
-  <img alt="The web UI's Overview page: internet, Wi-Fi, devices and clients at a glance, and a map of the network" src="docs/screenshots/overview-light.png">
-</picture>
-
 ## The problem
 
 OpenWrt can do almost anything, but it's managed one device at a time:
@@ -109,12 +104,6 @@ Early, and looking for testers. It needs **OpenWrt 25.12 or later**, with one ro
 
 ## Docs
 
-- [Install](docs/install.md)
-- [Getting started](docs/getting-started.md): your first network, upgrades, and keeping it in git
-- [Configuration](docs/configuration.md): every setting in the file
-- [How it works](docs/how-it-works.md)
-- [Fixes over OpenWrt](docs/fixes.md)
-- [FAQ](docs/faq.md)
-- Advanced: the [low-level config](docs/low-level-config.md)
+Start with [Getting started](docs/getting-started.md), or see [all the docs](docs/README.md).
 
 Licensed under [AGPL-3.0-or-later](LICENSE).
