@@ -1,7 +1,7 @@
 {
   "name": "openwrt-configurator",
   "version": "0.1.5",
-  "description": "A CLI to provision configuration onto OpenWrt devices.",
+  "description": "Your entire OpenWrt network in one file, applied with one command or an optional web UI.",
   "bin": {
     "openwrt-configurator": "./dist/bin/index.js"
   },
@@ -18,7 +18,8 @@
     "ui:build": "node scripts/build-ui.js",
     "ui": "node scripts/build-ui.js && ts-node --transpile-only ./bin/index.ts ui",
     "dev": "node scripts/dev.js",
-    "equivalence": "ts-node --transpile-only scripts/equivalence.ts"
+    "equivalence": "ts-node --transpile-only scripts/equivalence.ts",
+    "docs": "ts-node --transpile-only scripts/docs.ts"
   },
   "repository": {
     "type": "git",

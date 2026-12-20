@@ -20,7 +20,7 @@ If you need to understand config *structure*, use the committed fixtures instead
 
 - `sampleConfigs/basic.json`
 - `src/tests/main/config.json`, `src/tests/main/config2.json`
-- `README.md` (the low-level config's keys, with examples)
+- `docs/configuration.md` (every intent setting) and `docs/low-level-config.md`
 
 An intent may have its secrets encrypted in the file (`{ "$encrypted": … }`, `src/secrets/sealed.ts`): the CLI's platform opens and seals files, so everything past it sees plain text. A new secret setting must be marked `secret: true` in its feature's `fields.ts`, or it is written in plain text (`sealed.test.ts` guards this). Never open one, or read its key.
 
@@ -61,6 +61,7 @@ npm run typecheck        # tsc over src, bin and the tests
 npm run bundle           # QuickJS bundle -> dist/qjs; with dist/ui built, the Node build
                          # and its UI -> dist/node (Homebrew's) (scripts/bundle.js)
 scripts/rig-test.sh      # end-to-end provision against OpenWrt in Docker, ~1.5 min
+npm run docs             # docs/configuration.md and docs/fixes.md from the schema, fields and patches
 npm run equivalence -- [<git-ref>] [--state]
                          # a refactor's guard: every device's script (or, --state, its
                          # engine state) for seeded intents × captured boards, against
@@ -98,7 +99,8 @@ around them, and everything reaching the runtime only through a
 
 `bin/index.ts` (Node) and `bin/qjs.ts` (QuickJS) build a platform and call
 `run({ argv, platform })`. `src/cli/` holds one file per group of commands
-(`config`: compile, print-uci-commands; `provision`; `serve`: ui, cgi,
+(`config`: compile, print-uci-commands; `provision`; `trust`: a device
+listed by hand met by address, its key confirmed; `serve`: ui, cgi,
 collect; `images`; `schema`; `secrets`: set, encrypt, check), parsed by `src/args.ts`.
 `src/loadConfig.ts` reads a file (JSONC, `src/parseJson.ts`), resolves a
 low-level file's `$secret` refs (`src/secrets/`: macOS keychain, else
@@ -260,7 +262,7 @@ System › Firmware. The network picks a release (`system.firmware.release`): `s
 - **The device this app runs on** (`self.ts`): it keeps its own `.apk`, its feed's list and key (never `distfeeds.list`, which names the old release) and a one-shot offline reinstall through the upgrade (keep.d; a failed reinstall is logged and runs again next boot), notes the release, and the collector's next start finishes the run once the network is up, applying the run's own snapshot (on another release too). A flash that does not go ahead forgets the note, and `clean` removes what keep-self left.
 - **No image without this app's key authorized** (`missingKey`, checked once, in `imagePlans`; the UI only shows it): a device fresh from an image has password login off and lets in only `authorized_keys`, so the key the app logs in with (`appPublicKey`) must be among them.
 - **The applied marker** `/etc/onc/applied` (kept by keep.d) is written by a confirmed apply and by the settings-kept flash just before `sysupgrade`: the first-boot script then leaves an upgraded device's settings alone (devices applied before the marker, or with `--no-confirm`, included).
-- **Trusting a key** (`discover.ts`): reading a device (Hardware › Add, or a reset device's `inspectReset`) records its key aside, never in the shared known_hosts; only `adopt`/`readopt` with the fingerprint the user confirmed pins that exact key. Cancelling leaves any old pin; a device's MACs only say which device it claims to be. `readopt` drops the pin at the device's previous address.
+- **Trusting a key** (`discover.ts`): reading a device (Hardware › Add, or a reset device's `inspectReset`) records its key aside, never in the shared known_hosts; only `adopt`/`readopt` (the CLI's `trust` too) with the fingerprint the user confirmed pins that exact key. Cancelling leaves any old pin; a device's MACs only say which device it claims to be. `readopt` drops the pin at the device's previous address.
 
 ### Agent — `src/agent/`
 
@@ -454,7 +456,8 @@ than wait. A stalled dbclient once held a rig run forever
 
 - **A setting:** its feature's `schema.ts`, then `fields.ts` (label), any
   `rules.ts` entry, `compile.ts`, and the page in `ui/src/pages/`;
-  `ui/src/settingPages.ts` maps a path to its page.
+  `ui/src/settingPages.ts` maps a path to its page. Then `npm run docs` (words for
+  a file's reader, where the label's do not fit: `scripts/docs.ts`'s notes).
 - **A feature:** a folder under `src/intent/` with an `index.ts`
   `FeatureModule`, added to `modules.ts`.
 - **A fix over stock OpenWrt:** a file in `src/intent/patches/`, listed in
@@ -531,6 +534,7 @@ prose:
 | Plan round trip, every generated intent compiles, verifies, no duplicate names | `generative.test.ts` (`ONC_GEN_CASES` for more) |
 | Rules have no dead ends; every rule path is a labelled setting | `choices.test.ts`, `uiHistory.test.ts` |
 | Explainers match what is compiled | `explain.test.ts` |
+| The docs match the code, their examples compile, their links hold | `docs.test.ts` |
 | Hardware fitting, DSA and swconfig | `hardware.test.ts`, `hardwareSnapshots.test.ts` |
 | Option order on devices | `uciOrder.test.ts` |
 | Every apply failure path, one change across devices | `provisionNetwork.test.ts` on `fakeDevice.ts`, virtual clock |

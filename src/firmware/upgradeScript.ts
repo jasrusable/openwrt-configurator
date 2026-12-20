@@ -39,7 +39,7 @@ export const upgradePath = (runId: string) => `/tmp/${upgradeName}${runId}.sh`;
 /** This app's own package, and where the router it runs on keeps a copy of it through an upgrade. */
 export const selfPackage = "openwrt-configurator";
 export const selfPackageDir = "/etc/onc/pkg";
-/** The key its feed is signed with (README), kept with the feed's own list so it updates after. */
+/** The key its feed is signed with (docs/install.md), kept with the feed's own list so it updates after. */
 export const selfFeedKey = "/etc/apk/keys/openwrt-configurator.pem";
 /** Its one-shot reinstall at the first boot after the upgrade. */
 export const selfReinstall = "/etc/uci-defaults/90-onc-reinstall";

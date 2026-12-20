@@ -1,10 +1,10 @@
 # The low-level config
 
-Most networks are better described by an intent file, edited in the web UI: you state decisions (networks, Wi-Fi, internet lines, devices by role) and the compiler writes OpenWrt's configuration for each device. The low-level config is what the compiler produces, and you can also write one by hand: UCI-like JSON, conditionally composed with `.if` and `.overrides`, so one file drives routers and access points of different models.
+> **Advanced.** Most people want the [network file](configuration.md) instead. Use this format when you need UCI itself, or a package or option the network file doesn't cover.
 
-Write one by hand when you want UCI itself, or a package or option the intent does not cover. `openwrt-configurator compile <intent>` prints the low-level config an intent compiles to, offline: a good starting point. [`sampleConfigs/basic.json`](../sampleConfigs/basic.json) is an example.
+This is UCI written as JSON, with conditions, so one file can drive devices of different models. It is also what the network file compiles to: `openwrt-configurator compile network.json` prints it, offline, and makes a good starting point. [`sampleConfigs/basic.json`](../sampleConfigs/basic.json) is a full example.
 
-Nothing in a low-level config protects you from yourself the way the intent's rules do: it is applied as written, and everything it does not declare is wiped (see [The wipe](how-it-works.md#the-wipe)).
+It is applied exactly as written, without the network file's checks, and everything it doesn't declare [is removed](how-it-works.md#devices-match-the-file).
 
 ## The file
 
@@ -14,7 +14,9 @@ Its top-level keys: `devices`, `package_profiles`, `files`, `configs_to_not_rese
 
 `configs_to_not_reset` lists what the wipe leaves alone: `<config>.*` for a whole config, `<config>.<section type>` for every section of a type, a leading `?` for one the device may not have. A low-level config must keep, for example, `luci.*`, `rpcd.*` and `uhttpd.*` (see `sampleConfigs/basic.json`), or they are wiped. `new_configs` names a config the device lacks and OpenWrt does not ship, so a typo cannot stage a config of its own while the real one is wiped.
 
-## Writing one
+## Devices
+
+List your devices. `tags` are yours to choose, for conditions to use.
 
 ```json
   "devices": [
@@ -45,7 +47,9 @@ Its top-level keys: `devices`, `package_profiles`, `files`, `configs_to_not_rese
   ],
 ```
 
-2. Specify which packages you wanted installed or uninstalled on your devices.
+## Packages
+
+Which packages to install, or remove with a leading `-`.
 
 ```json
   "package_profiles": [
@@ -65,14 +69,16 @@ Its top-level keys: `devices`, `package_profiles`, `files`, `configs_to_not_rese
   ],
 ```
 
-3. Optionally provision arbitrary files for configuration that UCI cannot express (e.g. a hotplug script to set a debugfs value). Files are written on provision and tracked in a manifest (`/etc/onc/managed_files`), so a file removed from your config is removed from the device on the next provision. Use `.if` to target specific devices.
+## Files
 
-   Two optional hooks run a command for you, and which one you want depends on what it needs:
+Optional files, for configuration that UCI cannot express (e.g. a hotplug script to set a debugfs value). Files are written on provision and tracked in a manifest (`/etc/onc/managed_files`), so a file removed from your config is removed from the device on the next provision. Use `.if` to target specific devices.
 
-   - **`run_after`** runs right after the file is written, which is *before* the UCI config is committed and reloaded, and **only when the file's content changed** (an apply that changes nothing restarts nothing). Use it when the command only needs the file itself.
-   - **`run_after_reload`** runs after `uci commit` and `reload_config`, once the new config is actually live. Use it when the command depends on something this provision creates — an interface, a bridge, a restarted service. A hotplug script pointed at `phy1-ap0` will silently do nothing under `run_after` if *this* provision is what creates that interface. `provision` runs these over a reconnected session, after the device has been confirmed reachable, so they cannot be lost when committing drops the link. If one fails the run fails loudly, but the configuration stays committed and live — only the immediate application of it did not happen.
+Two optional hooks run a command for you, and which one you want depends on what it needs:
 
-   Note that `files` is not the way to create a UCI config: write to `/etc/config/<pkg>` through the `config` key instead, or the new config will not be reloaded on the run that creates it.
+- **`run_after`** runs right after the file is written, which is *before* the UCI config is committed and reloaded, and **only when the file's content changed** (an apply that changes nothing restarts nothing). Use it when the command only needs the file itself.
+- **`run_after_reload`** runs after `uci commit` and `reload_config`, once the new config is actually live. Use it when the command depends on something this provision creates — an interface, a bridge, a restarted service. A hotplug script pointed at `phy1-ap0` will silently do nothing under `run_after` if *this* provision is what creates that interface. `provision` runs these over a reconnected session, after the device has been confirmed reachable, so they cannot be lost when committing drops the link. If one fails the run fails loudly, but the configuration stays committed and live — only the immediate application of it did not happen.
+
+Note that `files` is not the way to create a UCI config: write to `/etc/config/<pkg>` through the `config` key instead, or the new config will not be reloaded on the run that creates it.
 
 ```json
   "files": [
@@ -86,20 +92,22 @@ Its top-level keys: `devices`, `package_profiles`, `files`, `configs_to_not_rese
   ],
 ```
 
-4. Specify your UCI configuration in JSON, and add `.if` and/or `.overrides` keys to apply configuration conditionally.
+## UCI configuration
 
-   Conditions compare a device's properties: `device.tag.<key>`, `device.hostname`, `device.ipaddr`, `device.model_id`, `device.version`, `device.sw_config`, and per band (`2g`, `5g`, `6g`) `device.wifi_<band>` (it has a radio there) and `device.mesh_<band>` (one that can mesh), each `== true` or `== false`.
+Your UCI configuration as JSON. Add `.if` and/or `.overrides` keys to apply configuration conditionally.
 
-   | Syntax | Meaning |
-   |---|---|
-   | `device.tag.role == 'ap'`, `!=` | equals / differs (a list-valued tag *contains* the value) |
-   | `device.tag.role in ['ap', 'switch']` | equals any of |
-   | `device.version < '25.12.6'`, `<=`, `>`, `>=` | release order: numerically, an `-rc` before its release, a snapshot after its line; anything not a release matches nothing |
-   | `AND` / `&&`, `OR` / `\|\|`, `NOT` / `!`, `( … )` | combine; `AND` binds tighter than `OR`; keywords in any case |
-   | `'my house'`, `"jason's ap"`, `'it\'s'` | strings keep spaces; `\` escapes a quote |
-   | `*` | always |
+Conditions compare a device's properties: `device.tag.<key>`, `device.hostname`, `device.ipaddr`, `device.model_id`, `device.version`, `device.sw_config`, and per band (`2g`, `5g`, `6g`) `device.wifi_<band>` (it has a radio there) and `device.mesh_<band>` (one that can mesh), each `== true` or `== false`.
 
-   A tag the device does not set is simply absent: `==` and `in` are false, `!=` is true. A misspelled built-in such as `device.hostnmae` is an error.
+| Syntax | Meaning |
+|---|---|
+| `device.tag.role == 'ap'`, `!=` | equals / differs (a list-valued tag *contains* the value) |
+| `device.tag.role in ['ap', 'switch']` | equals any of |
+| `device.version < '25.12.6'`, `<=`, `>`, `>=` | release order: numerically, an `-rc` before its release, a snapshot after its line; anything not a release matches nothing |
+| `AND` / `&&`, `OR` / `\|\|`, `NOT` / `!`, `( … )` | combine; `AND` binds tighter than `OR`; keywords in any case |
+| `'my house'`, `"jason's ap"`, `'it\'s'` | strings keep spaces; `\` escapes a quote |
+| `*` | always |
+
+A tag the device does not set is simply absent: `==` and `in` are false, `!=` is true. A misspelled built-in such as `device.hostnmae` is an error.
 
 ```json
   "config": {
@@ -192,7 +200,9 @@ Its top-level keys: `devices`, `package_profiles`, `files`, `configs_to_not_rese
   }
 ```
 
-5. Placeholders fit one file to different hardware. In a port list (`device.ports`, `bridge-vlan.ports`, `switch_vlan.ports`), `"*"` is every free physical port and `"*t"` the same tagged; a bridge VLAN's whole `"ports": "*"` is every port of its bridge, and a Wi-Fi interface's `"device": "*"` every radio. `@wan_port`, `@port:<name>` and `@cpu_port`, each optionally `.<vlan>`, name a port wherever a device is named; `@best/<width>` as a radio's `htmode` is the newest mode it supports up to that width; `@bridge_ports` as a device's `name` gives each bridge port a section of its own. A placeholder where it means nothing is refused, and text that only looks like one is written with a second `@` (`"@@wan_port"` is the SSID `@wan_port`). An override may carry `.name` to rename its section; any other unknown `.`-key is refused.
+## Placeholders
+
+Placeholders fit one file to different hardware. In a port list (`device.ports`, `bridge-vlan.ports`, `switch_vlan.ports`), `"*"` is every free physical port and `"*t"` the same tagged; a bridge VLAN's whole `"ports": "*"` is every port of its bridge, and a Wi-Fi interface's `"device": "*"` every radio. `@wan_port`, `@port:<name>` and `@cpu_port`, each optionally `.<vlan>`, name a port wherever a device is named; `@best/<width>` as a radio's `htmode` is the newest mode it supports up to that width; `@bridge_ports` as a device's `name` gives each bridge port a section of its own. A placeholder where it means nothing is refused, and text that only looks like one is written with a second `@` (`"@@wan_port"` is the SSID `@wan_port`). An override may carry `.name` to rename its section; any other unknown `.`-key is refused.
 
 ## SSH access
 
@@ -212,7 +222,7 @@ $ openwrt-configurator secrets set wifi/home
 
 On a device, refs are read from `/etc/onc/secrets.json` (`{ "name": "value" }`, mode `0600`) instead. Refs are resolved at load; `secrets set` prompts for the value and there is no `get`. `print-uci-commands`, `compile` and `build-images --dry-run` redact secrets unless you pass `--show-secrets`. After provision the device still has the secret in UCI: OpenWrt needs it to run.
 
-An intent file holds no refs (one holding a `$secret` is refused): it keeps its passwords itself, edited in the web UI, and is written owner-only (`0600`). To keep one in git, [encrypt them](install.md#keeping-your-settings-in-git).
+The network file takes no `$secret` refs. To keep that one in git, [encrypt its passwords](getting-started.md#keep-it-in-git).
 
 ## Seeing what would run
 

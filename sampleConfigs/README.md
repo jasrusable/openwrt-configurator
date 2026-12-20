@@ -2,7 +2,13 @@
 
 This directory contains a collection of sample configuration files. These configurations can be used for reference and can be downloaded and adjusted as needed.
 
+## [intent.json](intent.json)
+
+A network file, the format most people want: a router and an access point, a main and a guest network, encrypted DNS, a firewall rule and a port forward. Every setting is in [Configuration](../docs/configuration.md).
+
 ## [basic.json](https://github.com/jasrusable/openwrt-configurator/blob/main/sampleConfigs/basic.json)
+
+An example of the advanced [low-level config](../docs/low-level-config.md).
 
 ### Configuration description
 
