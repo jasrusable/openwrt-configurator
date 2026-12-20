@@ -95,7 +95,7 @@ const change = (d: ReturnType<typeof device>) => {
   writeFileSync(`${d.state}/uci-changes`, "network.lan.proto='dhcp'\n");
 };
 
-/** Armed, and the apply's change made at once (a short window fires soon). */
+/** Armed, and the apply's change made at once: the window must outlast that on a slow runner (5 s or more). */
 const armed = async (d: ReturnType<typeof device>, ...options: string[]) => {
   if (!(await d.run("begin")).includes("ONC_BEGUN")) throw new Error("begin");
   const out = await d.arm([], ...options);
@@ -184,7 +184,7 @@ test("not confirmed in time: config, files, packages, boot links, services and s
   await d.run("begin");
   t.regex(await d.run("stage-packages", "luci-ssl", "uhttpd"), /ONC_STAGED\s+2/);
   const lists = ["delete /etc/new", "restore /etc/old", "restore /etc/missing", "restore /etc/a b's", "new-package nlbwmon", "service svc", "service other", "restart svc"];
-  t.true((await d.arm(lists, "--timeout", "2", "--mode", "reload", "--recover", "2", "--wireless")).stdout.includes("ONC_ARMED"));
+  t.true((await d.arm(lists, "--timeout", "5", "--mode", "reload", "--recover", "2", "--wireless")).stdout.includes("ONC_ARMED"));
   change(d);
   writeFileSync(`${d.root}/etc/a b's`, "changed\n");
   rmSync(`${d.state}/running/svc`);
@@ -226,7 +226,7 @@ test("rolled back now: restored at once, and told it recovered only once restore
 
 test("a disarm that comes once the restore has started says it fired, and never stops it", async (t) => {
   const d = device();
-  await armed(d, "--timeout", "2", "--mode", "reload", "--recover", "3");
+  await armed(d, "--timeout", "5", "--mode", "reload", "--recover", "3");
   await until(() => existsSync(join(d.runDir, "restored")));
   t.true((await d.run("disarm")).includes("ONC_FIRED"));
   t.is(readFileSync(`${d.root}/etc/config/network`, "utf8"), "config interface 'lan'\n");
@@ -235,7 +235,7 @@ test("a disarm that comes once the restore has started says it fired, and never 
 
 test("reboot mode: boot links back, then a reboot, no reload", async (t) => {
   const d = device();
-  await armed(d, "--timeout", "2", "--mode", "reboot");
+  await armed(d, "--timeout", "5", "--mode", "reboot");
   await until(() => /^reboot/m.test(d.log()));
   t.true(lstatSync(`${d.root}/etc/rc.d/S50svc`).isSymbolicLink());
   t.notRegex(d.log(), /reload_config/);
@@ -351,7 +351,9 @@ test("a drop while the watchdog is restoring leaves it its run; rollback-now say
   const d = device();
   await d.run("begin");
   t.is((await d.run("rollback-now")).trim(), "", "nothing asleep, nothing restoring: not woken");
-  await armed(d, "--timeout", "1", "--mode", "reload", "--recover", "8");
+  // Woken, not timed out: a slow runner could spend a short window before the change is made.
+  await armed(d, "--timeout", "30", "--mode", "reload", "--recover", "8");
+  t.true((await d.run("rollback-now")).includes("ONC_WOKEN"), "asleep: woken");
   await until(() => existsSync(join(d.runDir, "restored")));
   t.false((await d.run("drop")).includes("ONC_DROPPED"), "its watchdog still waits to hear access is back");
   t.true(existsSync(d.runDir));
