@@ -226,7 +226,11 @@ export const originsOf = (plan: Plan, device: PlanDevice, schema: DeviceSchema):
   );
   return {
     exact: new Map(entries.filter((e) => !e.perRadio).map((e) => [e.key, e.origin])),
-    prefixed: entries.filter((e) => e.perRadio).map((e) => [e.key, e.origin]),
+    // Longest first: "Home" (wifi_home_) must not claim "Home Guests"' (wifi_home_guests_).
+    prefixed: entries
+      .filter((e) => e.perRadio)
+      .sort((a, b) => b.key.length - a.key.length)
+      .map((e) => [e.key, e.origin]),
   };
 };
 

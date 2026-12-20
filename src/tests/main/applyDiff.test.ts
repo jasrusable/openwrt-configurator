@@ -7,6 +7,7 @@ import { DeviceNow, stateHash, uciLines } from "../../deviceState";
 import { deviceSchemaSchema } from "../../deviceSchema";
 import { getOpenWrtState } from "../../engine/getOpenWrtState";
 import { compileIntent } from "../../intent/compile";
+import { diffIntent } from "../../intent/diff";
 import { Intent } from "../../intent/schema";
 import { OpenWrtState } from "../../engine/openWrtState";
 import { nodePlatform } from "../../platforms/node";
@@ -380,4 +381,16 @@ test("the plan: nothing to change is up to date", (t) => {
   t.deepEqual(plan.items, []);
   t.deepEqual(plan.needs, []);
   t.is(plan.summary.verdict, "Everything is up to date: applying would change nothing.");
+});
+
+test("an edit to one Wi-Fi network takes its own lines, though another's name begins its name", (t) => {
+  // "Home" and "Home Guests": wifi_home_ is how wifi_home_guests_ starts.
+  const edit = (i: Intent) => {
+    i.wifi.networks[1].isolate_clients = false;
+    return i;
+  };
+  t.deepEqual(sample().wifi.networks.map((w) => w.ssid), ["Home", "Home Guests"]);
+  const plan = buildApplyPlan({ reads: [ok(readOf({ edit }))], edits: diffIntent(sample(), edit(sample())), readAt: 1 });
+  t.deepEqual(plan.items.map((i) => i.title), ["Wi-Fi › “Home Guests” › Isolate clients"]);
+  t.true(plan.items[0].lines.length > 0);
 });
