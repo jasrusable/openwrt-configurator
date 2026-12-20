@@ -5,9 +5,11 @@ import test from "ava";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import { checkExamples, pages } from "../../../scripts/docs";
+import { deviceSchemaSchema } from "../../deviceSchema";
+import { getOpenWrtState } from "../../engine/getOpenWrtState";
 import { compileIntent } from "../../intent/compile";
 import { intentSchema } from "../../intent/schema";
-import { repoRoot } from "../helpers/fixtures";
+import { readRepoJson, repoRoot } from "../helpers/fixtures";
 
 const text = (path: string) => readFileSync(join(repoRoot, path), "utf8");
 const documents = ["README.md", ...readdirSync(join(repoRoot, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
@@ -40,4 +42,36 @@ test("every link between the docs leads to a file, and a heading in it", (t) => 
       if (anchor) t.true(anchors(target).includes(anchor), `${path}: ${link}`);
     })
   );
+});
+
+/** What the README's guest network is compiled to on a captured board, as its table says it. */
+const guestOn = (role: string, board: string) => {
+  const example = /```json\n(\{\n {2}"schema"[\s\S]*?)```/.exec(text("README.md"))![1];
+  const plan = compileIntent(intentSchema.parse(JSON.parse(example)));
+  const deviceConfig = plan.devices.find((d) => d.tags?.role === role)!;
+  const deviceSchema = deviceSchemaSchema.parse(readRepoJson("deviceSchemas", `${board}.json`));
+  const { config } = getOpenWrtState({ plan, deviceConfig, deviceSchema });
+  const sections = (name: string, type: string) => config[name]?.[type] ?? [];
+  const vlan = ["bridge-vlan", "switch_vlan"].flatMap((type) => sections("network", type).filter((s) => s.vlan === 20).map((s) => ({ type, ports: s.ports })));
+  const network = sections("network", "interface").find((s) => s[".name"] === "guest")!;
+  const radios = sections("wireless", "wifi-iface").filter((s) => s.network === "guest").length;
+  return [
+    vlan.map(({ type, ports }) => `\`${type}\`<br>\`${[ports].flat().join(" ")}\``).join(),
+    `\`${network.proto}\`${network.ipaddr ? `<br>\`${network.ipaddr}\`` : ""}`,
+    sections("dhcp", "dhcp").some((s) => s.interface === "guest" && s.dhcpv4 === "server" && s.ra === "server") ? "served" : "none",
+    sections("firewall", "zone").some((s) => s.name === "guest")
+      ? `own zone, to ${sections("firewall", "forwarding").filter((s) => s.src === "guest").map((s) => `\`${s.dest}\``).join(" and ")} only`
+      : "none",
+    radios === 0 ? "no radios" : radios === 2 ? "both radios" : `${radios} radios`,
+  ];
+};
+
+test("the README's table of one network on three boards is what the engine makes", (t) => {
+  const columns = [
+    guestOn("router", "friendlyarm,nanopi-r6s"),
+    guestOn("router", "tplink,archer-c50-v4"),
+    guestOn("access-point", "zyxel,nwa50ax-pro"),
+  ];
+  const rows = ["VLAN 20", "Interface", "DHCP and RA", "Firewall", "Wi-Fi"].map((name, i) => `| **${name}** | ${columns.map((c) => c[i]).join(" | ")} |`);
+  rows.forEach((row) => t.true(text("README.md").includes(row), row));
 });

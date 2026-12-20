@@ -2,12 +2,36 @@
 
 **Your entire OpenWrt network in one file.**
 
-Describe your routers, access points, VLANs, Wi-Fi, firewall, VPN and DNS in one JSON file, then apply it to every device with one command. There's an optional web UI that edits the same file.
+Declare your routers, access points, VLANs, Wi-Fi, firewall, VPN and DNS in one JSON file. A compiler turns it into the UCI each device needs, and one command applies it to all of them. There's an optional web UI that edits the same file.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
   <img alt="The web UI's Overview page: internet, Wi-Fi, devices and clients at a glance, and a map of the network" src="docs/screenshots/overview-light.png">
 </picture>
+
+## The idea
+
+UCI describes *how* one device is set up. The same guest network is written differently on a DSA router, a swconfig router and an access point, and you keep them all in step by hand.
+
+Here, the file holds only your *intent*:
+
+```json
+{ "id": "guest", "name": "Guests", "vlan": 20, "subnet": "192.168.20.0/24" }
+```
+
+The compiler reads each device's board, switch and radios, then works out the rest. With the example file below, that one line and its Wi-Fi network become:
+
+| | Router with DSA<br>(NanoPi R6S) | Router with swconfig<br>(Archer C50) | Access point<br>(NWA50AX Pro) |
+|---|---|---|---|
+| **VLAN 20** | `bridge-vlan`<br>`eth0:t eth2:t` | `switch_vlan`<br>`6t 1t 2t 3t 4t` | `bridge-vlan`<br>`eth0:t` |
+| **Interface** | `static`<br>`192.168.20.1` | `static`<br>`192.168.20.1` | `none` |
+| **DHCP and RA** | served | served | none |
+| **Firewall** | own zone, to `wan` only | own zone, to `wan` only | none |
+| **Wi-Fi** | no radios | both radios | both radios |
+
+So the file has no port names, radio paths or package lists, and it stays the same when you swap a device or upgrade OpenWrt: it's just compiled again. To see the exact UCI for your own devices, run `openwrt-configurator print-uci-commands network.json`, which only reads them.
+
+The trade-off is that you can't mix in raw UCI. If the file has no [setting](docs/configuration.md) for something, it's the [low-level config](docs/low-level-config.md) or a feature request.
 
 ## Quick start
 
@@ -62,11 +86,10 @@ Prefer a UI? Run `openwrt-configurator ui network.json`.
 > [!WARNING]
 > **An apply replaces each device's whole configuration.** Anything not in the file is removed, so back up first and read the plan.
 
-## Why
+## What else you get
 
 - **Safe:** all devices change together, and roll back automatically if one can't be reached afterwards.
 - **No drift:** devices match the file exactly. Changes made by hand are shown, then put back.
-- **Hardware independent:** ports, switches and radios are read from each device, never written in the file.
 - **Firmware upgrades:** `provision network.json --upgrade all` upgrades every device, then applies your settings.
 - **Patches included:** [known OpenWrt bugs](docs/fixes.md) are fixed per model and release, until OpenWrt fixes them.
 - **Live status:** clients, signal, internet quality and history in the web UI.
