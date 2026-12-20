@@ -9,6 +9,8 @@ import { deviceSchemaSchema } from "../../deviceSchema";
 import { getOpenWrtState } from "../../engine/getOpenWrtState";
 import { compileIntent } from "../../intent/compile";
 import { intentSchema } from "../../intent/schema";
+import { planText } from "../../applyPlanText";
+import { examplePlan } from "../helpers/examplePlan";
 import { readRepoJson, repoRoot } from "../helpers/fixtures";
 
 const text = (path: string) => readFileSync(join(repoRoot, path), "utf8");
@@ -44,10 +46,12 @@ test("every link between the docs leads to a file, and a heading in it", (t) => 
   );
 });
 
+/** The README's network file, read anew. */
+const readmeExample = () => intentSchema.parse(JSON.parse(/```json\n(\{\n {2}"schema"[\s\S]*?)```/.exec(text("README.md"))![1]));
+
 /** What the README's guest network is compiled to on a captured board, as its table says it. */
 const guestOn = (role: string, board: string) => {
-  const example = /```json\n(\{\n {2}"schema"[\s\S]*?)```/.exec(text("README.md"))![1];
-  const plan = compileIntent(intentSchema.parse(JSON.parse(example)));
+  const plan = compileIntent(readmeExample());
   const deviceConfig = plan.devices.find((d) => d.tags?.role === role)!;
   const deviceSchema = deviceSchemaSchema.parse(readRepoJson("deviceSchemas", `${board}.json`));
   const { config } = getOpenWrtState({ plan, deviceConfig, deviceSchema });
@@ -74,4 +78,23 @@ test("the README's table of one network on three boards is what the engine makes
   ];
   const rows = ["VLAN 20", "Interface", "DHCP and RA", "Firewall", "Wi-Fi"].map((name, i) => `| **${name}** | ${columns.map((c) => c[i]).join(" | ")} |`);
   rows.forEach((row) => t.true(text("README.md").includes(row), row));
+});
+
+test("the README's change plan is what --plan prints: guests isolated, and a channel changed by hand", (t) => {
+  const after = readmeExample();
+  after.wifi.networks[1].isolate_clients = true;
+  const printed = planText(
+    examplePlan({
+      before: readmeExample(),
+      after,
+      boards: { router: "friendlyarm,nanopi-r6s", office: "zyxel,nwa50ax-pro" },
+      drift: (hostname, now) =>
+        hostname !== "office"
+          ? now
+          : { ...now, config: { ...now.config, wireless: now.config.wireless.map((s) => (s.name === "radio1" ? { ...s, options: { ...s.options, channel: "100" } } : s)) } },
+    })
+  );
+  const shown = /```text\n([\s\S]*?)```/.exec(text("README.md"))?.[1].trim();
+  // Its items only: the verdict and what to know first come before them.
+  t.is(shown, printed.slice(printed.indexOf("\n[") + 1));
 });
