@@ -14,6 +14,7 @@ import { captureSchemaCommand } from "./schema";
 import { checkSecretsCommand, encryptCommand, secretsCommand } from "./secrets";
 import { withSealedFiles } from "../secrets/sealed";
 import { cgiCommand, collectCommand, uiCommand } from "./serve";
+import { trustCommand } from "./trust";
 
 export const main = async ({
   argv,
@@ -41,6 +42,7 @@ export const main = async ({
       // In the order help lists them.
       commands: [
         provisionCommand,
+        trustCommand,
         compileCommand,
         uiCommand,
         collectCommand,

@@ -308,12 +308,7 @@ export const adopt = async ({
   const checked = confirmed(read(platform, inspectedKey(intentPath, address)), fingerprint);
   if (!checked.ok) return checked;
   const inspected = checked.value;
-  const known = readFacts(platform, intentPath, intent.value.hardware.map((d) => d.name));
-  const same = Object.values(known).find(
-    (f) =>
-      f &&
-      ((inspected.hostKey && f.hostKey?.key === inspected.hostKey.key) || (f.macs ?? []).some((mac) => inspected.macs.includes(mac)))
-  );
+  const same = sameBox(platform, intentPath, intent.value.hardware.map((d) => d.name), inspected);
   if (same) return fail("conflict", `This is ${same.hostname}, already in Hardware.`);
   try {
     keepAdopted(platform, intentPath, name, inspected, now());
@@ -322,6 +317,14 @@ export const adopt = async ({
   }
   return ok({ ok: true as const });
 };
+
+/** The device among `names` whose facts say it is this box: its key, or one of its MACs. */
+const sameBox = (platform: Platform, intentPath: string, names: string[], inspected: Inspected) =>
+  Object.values(readFacts(platform, intentPath, names)).find(
+    (f) =>
+      f &&
+      ((inspected.hostKey && f.hostKey?.key === inspected.hostKey.key) || (f.macs ?? []).some((mac) => inspected.macs.includes(mac)))
+  );
 
 /**
  * The read kept for `address`, if the fingerprint the user confirms is its
@@ -405,9 +408,10 @@ export const inspectReset = async ({
 };
 
 /**
- * Take a reset device back under its own name, its settings kept, once its
- * new key's fingerprint is confirmed: that is the check (a device reports its
- * own MACs; they only say which device in Hardware it means to be).
+ * Take on a device the settings already list, under its own name, once its
+ * key's fingerprint is confirmed: one that was reset, or one listed by hand
+ * and never read. The fingerprint is the check (a device reports its own
+ * MACs; they only say which device in Hardware it means to be).
  */
 export const readopt = async ({
   intentPath,
@@ -415,6 +419,7 @@ export const readopt = async ({
   address,
   name,
   fingerprint,
+  replace = false,
   now = Date.now,
 }: {
   intentPath: string;
@@ -423,6 +428,8 @@ export const readopt = async ({
   name: string;
   /** The fingerprint the user was shown and confirms. */
   fingerprint: string;
+  /** Other hardware may take the name (the CLI's `trust`, where the user names the device). */
+  replace?: boolean;
   now?: () => number;
 }): Promise<Result<{ ok: true }, Problem>> => {
   const intent = await savedIntent(intentPath, platform);
@@ -431,13 +438,15 @@ export const readopt = async ({
   const checked = confirmed(read(platform, inspectedKey(intentPath, address)), fingerprint);
   if (!checked.ok) return checked;
   const inspected = checked.value;
+  const others = intent.value.hardware.map((d) => d.name).filter((other) => other !== name);
+  const same = sameBox(platform, intentPath, others, inspected);
+  if (same) return fail("conflict", `This is ${same.hostname}, not ${name}.`);
   const known = readFacts(platform, intentPath, [name])[name];
-  if (!known) return fail("not-found", `${name} has no facts on record: add it through ${where("hardware", "Add")}.`);
-  if (!(known.macs ?? []).some((mac) => inspected.macs.includes(mac))) {
+  if (known && !replace && !(known.macs ?? []).some((mac) => inspected.macs.includes(mac))) {
     return fail("conflict", `This is not ${name}: none of its MACs is the one on record. Another device is added through ${where("hardware", "Add")}.`);
   }
   try {
-    keepAdopted(platform, intentPath, name, inspected, now(), known.address !== inspected.address ? known.address : undefined);
+    keepAdopted(platform, intentPath, name, inspected, now(), known?.address !== inspected.address ? known?.address : undefined);
   } catch (thrown) {
     return fail("internal", `${name} could not be kept: ${messageOf(thrown)}`);
   }

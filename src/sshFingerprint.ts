@@ -58,3 +58,6 @@ export const fingerprintOf = (keyBase64: string): string | undefined => {
     return undefined;
   }
 };
+
+/** A key type as dropbear names its file: /etc/dropbear/dropbear_<this>_host_key. */
+export const dropbearKeyName = (type: string) => (type.startsWith("ecdsa") ? "ecdsa" : type.replace(/^ssh-/, ""));

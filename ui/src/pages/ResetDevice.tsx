@@ -8,11 +8,10 @@ import { useState } from "react";
 import { useInspectReset, useReadopt } from "../data/discover";
 import { modelOf } from "../facts";
 import { Section, SettingRow } from "../kit/layout";
+import { dropbearKeyName } from "../../../src/sshFingerprint";
 
 /** A read that failed on the key, not on the link. */
 export const keyRefused = (error: string) => /host key/i.test(error);
-
-const dropbearKeyName = (type: string) => (type.startsWith("ecdsa") ? "ecdsa" : type.replace(/^ssh-/, ""));
 
 export const ResetDevice = ({ name, address }: { name: string; address?: string }) => {
   const [typed, setTyped] = useState(address ?? "");

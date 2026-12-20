@@ -25,7 +25,8 @@ export const locatedOrRefused = async (plan: Plan, intentPath: string, platform:
   if (located.unreached.length) {
     throw new Error(
       `Not applied: ${located.unreached.map((u) => `${u.hostname} could not be found safely (${u.error})`).join("; ")}. ` +
-        `Nothing was changed. A device never adopted can be added in the web UI (${where("hardware", "Add")}).`
+        `Nothing was changed. A device this app has not met, or that was reset, is trusted with: ` +
+        `openwrt-configurator trust ${intentPath} <device> <address> (or in the web UI, ${where("hardware")}).`
     );
   }
   return located;

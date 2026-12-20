@@ -16,6 +16,7 @@ import { useAdopt, useCandidates, useInspect } from "../data/discover";
 import { ago, bandsOf, modelOf, portsOf } from "../facts";
 import { useDraft, useDraftValue } from "../form/draft";
 import { EmptyState, Section, SettingRow, SettingsPage } from "../kit/layout";
+import { dropbearKeyName } from "../../../src/sshFingerprint";
 
 const roles = [
   { value: "access-point", label: "Access point" },
@@ -58,9 +59,6 @@ const CandidateRow = ({ candidate, onPick }: { candidate: Candidate; onPick: () 
 );
 
 type Choice = { name: string; role: "router" | "access-point"; location: string };
-
-/** The name dropbear's host key file has for a key type (ssh-ed25519: ed25519). */
-const dropbearKeyName = (type: string) => (type.startsWith("ecdsa") ? "ecdsa" : type.replace(/^ssh-/, ""));
 
 /**
  * Why a name will not do: checked against the draft, not only the saved
