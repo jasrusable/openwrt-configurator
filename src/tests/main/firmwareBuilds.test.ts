@@ -247,6 +247,12 @@ test("a low-level config's board finds its profile as an intent's does: by the b
   await t.throwsAsync(getProfileTarget({ version, modelId: "nobody,here", platform }), { message: /No profile for nobody,here/ });
 });
 
+test("the main snapshot's files are not under the releases; a series' own are", (t) => {
+  t.is(profilesUrl("SNAPSHOT", "mediatek/filogic"), "https://downloads.openwrt.org/snapshots/targets/mediatek/filogic/profiles.json");
+  t.is(profilesUrl("25.12-SNAPSHOT", "x86/64"), "https://downloads.openwrt.org/releases/25.12-SNAPSHOT/targets/x86/64/profiles.json");
+  t.is(profilesUrl("25.12.6", "x86/64"), "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/profiles.json");
+});
+
 /** ASU, as a stand-in: profiles, a build queued then done, the image; a board it cannot build fails. */
 const fakeAsu = () => {
   const asked: string[] = [];

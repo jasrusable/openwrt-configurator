@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { attempt, messageOf } from "./result";
-import { findProfile } from "./firmware/profiles";
+import { downloadsUrl, findProfile } from "./firmware/profiles";
 import { dirname } from "./posixPath";
 import { HttpResponse, Platform } from "./platform";
 
@@ -95,7 +95,6 @@ const ASU_BASE = "https://sysupgrade.openwrt.org";
 
 /** Where ASU serves a built image: what a device upgrading itself downloads. */
 export const asuImageUrl = (binDir: string, name: string) => `${ASU_BASE}/store/${binDir}/${name}`;
-const DOWNLOADS_BASE = "https://downloads.openwrt.org";
 
 const overviewSchema = z.object({
   profiles: z.array(
@@ -128,7 +127,7 @@ export const getProfileTarget = async ({
   if (!overviewCache[version]) {
     const response = await request({
       method: "GET",
-      url: `${DOWNLOADS_BASE}/releases/${version}/.overview.json`,
+      url: `${downloadsUrl(version)}/.overview.json`,
       platform,
       accept: [200],
     });
@@ -140,7 +139,7 @@ export const getProfileTarget = async ({
     const found = await attempt(() => findProfile({ version, target, board: modelId, platform }), messageOf);
     if (found.ok) return { profile: found.value, target };
   }
-  throw new Error(`No profile for ${modelId} found in OpenWrt ${version} releases. Check the model_id and version.`);
+  throw new Error(`No profile for ${modelId} found in OpenWrt ${version}. Check the model_id and version.`);
 };
 
 const buildImageSchema = z.object({

@@ -11,8 +11,11 @@ const profilesSchema = z.object({
 
 const read = new Map<string, Promise<Record<string, string[]>>>();
 
-export const profilesUrl = (version: string, target: string) =>
-  `https://downloads.openwrt.org/releases/${version}/targets/${target}/profiles.json`;
+/** Where a release's files are: the main snapshot's are not among the releases (a series' own, 25.12-SNAPSHOT, are). */
+export const downloadsUrl = (version: string) =>
+  `https://downloads.openwrt.org/${/^SNAPSHOT/i.test(version) ? "snapshots" : `releases/${version}`}`;
+
+export const profilesUrl = (version: string, target: string) => `${downloadsUrl(version)}/targets/${target}/profiles.json`;
 
 /** Each profile of a release's target, and the boards it supports. */
 const profilesOf = (version: string, target: string, platform: Pick<Platform, "http">) => {
