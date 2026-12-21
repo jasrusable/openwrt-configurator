@@ -1,12 +1,12 @@
 // `secrets set`: a value for `{ "$secret": "name" }` refs, kept in the macOS
-// keychain. `secrets encrypt` and `secrets check`: an intent whose passwords
+// keychain, or elsewhere the 0600 secrets file. `secrets encrypt` and `secrets check`: an intent whose passwords
 // are encrypted in the file (src/secrets/sealed.ts), made, and told from one
 // that is not.
 import { jobPaths } from "../apply/job";
 import { CommandSpec } from "../args";
 import { isIntent } from "../intent/compile";
 import { parseConfigJson } from "../parseJson";
-import { setKeychainSecret } from "../secrets";
+import { setSecret } from "../secrets";
 import { intentShape } from "../intent/schema";
 import { intentText, sealIntent, secretsByPath } from "../secrets/sealed";
 import { backupsOf } from "../settings";
@@ -18,7 +18,7 @@ const intentArg = { name: "intent-file", description: "the intent file" };
 export const secretsCommand = ({ platform }: CliContext): CommandSpec => ({
   name: "secrets set",
   description:
-    'prompt for a value and store it in the macOS keychain for { "$secret": "name" } refs (the value is never printed)',
+    'prompt for a value and store it (in the macOS keychain; elsewhere in /etc/onc/secrets.json, or the file ONC_SECRETS_FILE names) for { "$secret": "name" } refs (the value is never printed)',
   args: [
     {
       name: "name",
@@ -26,7 +26,7 @@ export const secretsCommand = ({ platform }: CliContext): CommandSpec => ({
     },
   ],
   action: async ([name]) => {
-    await setKeychainSecret({ name, platform });
+    await setSecret({ name, platform });
   },
 });
 

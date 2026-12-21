@@ -70,7 +70,7 @@ openwrt-configurator secrets encrypt network.json    # encrypts the passwords in
 openwrt-configurator secrets check network.json      # fails if one is in plain text: a good commit hook
 ```
 
-- **Back up the key.** It's in the macOS keychain (service `openwrt-configurator`, account `intent-key`), or on Linux under `intent-key` in the file that `ONC_SECRETS_FILE` names. Without it, the passwords can't be read. On a new Mac, `openwrt-configurator secrets set intent-key` puts it back.
+- **Back up the key.** It's in the macOS keychain (service `openwrt-configurator`, account `intent-key`), or on Linux under `intent-key` in the file that `ONC_SECRETS_FILE` names. Without it, the passwords can't be read. On a new computer, `openwrt-configurator secrets set intent-key` puts it back.
 - **If the key leaks,** change every password the file has ever held, because git keeps the old versions.
 - **Leave out of git** the `.bak` files and the `.state` folder beside the file.
 - **On the router,** encrypted files can't be read. Download a plain copy from System › Backup in the web UI.

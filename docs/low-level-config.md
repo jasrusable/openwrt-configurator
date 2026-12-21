@@ -2,7 +2,7 @@
 
 > **Advanced.** Most people want the [network file](configuration.md) instead. Use this format when you need UCI itself, or a package or option the network file doesn't cover.
 
-This is UCI written as JSON, with conditions, so one file can drive devices of different models. It is also what the network file compiles to: `openwrt-configurator compile network.json` prints it, offline, and makes a good starting point. [`sampleConfigs/basic.json`](../sampleConfigs/basic.json) is a full example.
+This is UCI written as JSON, with conditions, so one file can drive devices of different models. It is also what the network file compiles to: `openwrt-configurator compile network.json` prints it, offline, and makes a good starting point. To build images from it, add a `version` and each device's `model_id`, which the network file leaves to the devices themselves; or run `build-images` on the network file, which needs neither. [`sampleConfigs/basic.json`](../sampleConfigs/basic.json) is a full example.
 
 It is applied exactly as written, without the network file's checks, and everything it doesn't declare [is removed](how-it-works.md#devices-match-the-file).
 
@@ -210,7 +210,7 @@ SSH auth is `provisioning_config.ssh_auth` (`username`, optional `password` and/
 
 ## Secrets
 
-Secrets (Wi-Fi PSK, PPPoE password, SSH password, …) should not live in a low-level file. Use a whole-value ref and store the value in the macOS keychain:
+Secrets (Wi-Fi PSK, PPPoE password, SSH password, …) should not live in a low-level file. Use a whole-value ref and store the value with `secrets set`:
 
 ```json
 "key": { "$secret": "wifi/home" }
@@ -220,7 +220,7 @@ Secrets (Wi-Fi PSK, PPPoE password, SSH password, …) should not live in a low-
 $ openwrt-configurator secrets set wifi/home
 ```
 
-On a device, refs are read from `/etc/onc/secrets.json` (`{ "name": "value" }`, mode `0600`) instead. Refs are resolved at load; `secrets set` prompts for the value and there is no `get`. `print-uci-commands`, `compile` and `build-images --dry-run` redact secrets unless you pass `--show-secrets`. After provision the device still has the secret in UCI: OpenWrt needs it to run.
+On a Mac it goes in the keychain. On Linux or a device it goes in `/etc/onc/secrets.json` (`{ "name": "value" }`, mode `0600`), or the file `ONC_SECRETS_FILE` names; set that whenever the app runs. Refs are resolved at load; `secrets set` prompts for the value and there is no `get`. `print-uci-commands`, `compile` and `build-images --dry-run` redact secrets unless you pass `--show-secrets`. After provision the device still has the secret in UCI: OpenWrt needs it to run.
 
 The network file takes no `$secret` refs. To keep that one in git, [encrypt its passwords](getting-started.md#keep-it-in-git).
 

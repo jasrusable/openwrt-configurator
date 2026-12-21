@@ -1,8 +1,8 @@
 import test from "ava";
 import { tempDir } from "../helpers/tempDir";
-import { chmodSync, writeFileSync } from "fs";
+import { chmodSync, readFileSync, statSync, writeFileSync } from "fs";
 import { join } from "path";
-import { resolveSecrets, secretsFileSource } from "../../secrets";
+import { resolveSecrets, secretsFileSource, setFileSecret } from "../../secrets";
 import { nodePlatform } from "../../platforms/node";
 
 const secretsFile = (content: string, mode = 0o600) => {
@@ -64,4 +64,24 @@ test("non-string values are rejected", async (t) => {
     platform: nodePlatform,
   });
   await t.throwsAsync(source.lookup("x"), { message: /must be a string/ });
+});
+
+test("a value set is kept beside the others, owner-only, the file made if need be", async (t) => {
+  const path = join(tempDir("secrets"), "new", "secrets.json");
+  const set = (name: string, value: string) => setFileSecret({ name, path, platform: nodePlatform, ask: async () => value });
+  await set("wifi/home", "first");
+  await set("wan", " it's \"é\" ");
+  await set("wifi/home", "second");
+  t.deepEqual(JSON.parse(readFileSync(path, "utf8")), { "wifi/home": "second", wan: " it's \"é\" " });
+  t.is(statSync(path).mode & 0o777, 0o600);
+  t.is(await secretsFileSource({ path, platform: nodePlatform }).lookup("wan"), " it's \"é\" ");
+});
+
+test("a file that cannot be trusted or read is left alone, and nothing is asked", async (t) => {
+  const ask = async () => t.fail("asked") as unknown as string;
+  for (const [content, mode, message] of [['{"x": "y"}', 0o644, /chmod 600/], ["{not json", 0o600, /not valid JSON/]] as const) {
+    const path = secretsFile(content, mode);
+    await t.throwsAsync(setFileSecret({ name: "x", path, platform: nodePlatform, ask }), { message });
+    t.is(readFileSync(path, "utf8"), content);
+  }
 });
