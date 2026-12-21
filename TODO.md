@@ -193,6 +193,19 @@ over `src/server/`, and the React UI in `ui/`.
       eth0 is harmless while it is a bridge port (promiscuous); the fix is
       upstream ("net: stmmac: Fix VLAN handling when interface is down").
 
+## Dependencies (audit, 2026-12-21)
+
+- [ ] **zod 3 → 4.** GHSA-mrhx-c7xc-m3w5 (memory on oversized collections)
+      is fixed only in 4.6.6+. Low risk: bodies are capped at 2 MiB before
+      login (`server/cgi.ts`). The move touches defaults, error shapes
+      (`intent/issues.ts`) and zod internals (`ZodEffects`, `ZodIssueCode`).
+- [ ] **ava 4 → 8.** ava 8 is ESM-only: the CommonJS tests load a second
+      copy of ava under any loader, so the tests move to ESM first. Fixes
+      only test-time advisories (`del`, `glob`, `rimraf`).
+- [ ] **pkg's Node.** The binaries embed Node 24.23.0, short of 24.24.0's
+      December security fixes, until pkg-fetch ships it; pkg's `tar` 7 waits
+      on pkg allowing tar 8 (build time only).
+
 ## Logins
 
 With SSH password login off (`system.ssh.password_login: false`), root's
