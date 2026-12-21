@@ -201,12 +201,14 @@ const addRule = (intent: Intent, random: Random): Intent => {
 const addPortForward = (intent: Intent, random: Random): Intent => {
   const network = pick(random, intent.networks)!;
   const base = network.subnet.split("/")[0].split(".").slice(0, 3).join(".");
+  const protocol = pick(random, ["tcp", "udp", "tcp+udp"] as const);
+  const port = int(random, 1024, 60000);
   const forward = {
     name: `Forward ${intent.firewall.port_forwards.length + 1}`,
     enabled: true,
-    protocol: pick(random, ["tcp", "udp", "tcp+udp"] as const),
-    port: String(int(random, 1024, 60000)),
-    to: { address: `${base}.${int(random, 10, 99)}` },
+    protocol,
+    port: String(port),
+    to: { address: `${base}.${int(random, 10, 99)}`, ...(port % 2 ? { ipv6_ending: `::${port.toString(16)}` } : {}) },
     reflection: random() < 0.5,
   };
   return { ...intent, firewall: { ...intent.firewall, port_forwards: [...intent.firewall.port_forwards, forward] } } as Intent;

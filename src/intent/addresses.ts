@@ -30,6 +30,10 @@ export const isIpv6Address = (address: string) => {
 /** Whether an address (or range) is IPv6: what decides a rule's family. */
 export const isIpv6 = (address: string) => address.includes(":");
 
+/** The device's half of an IPv6 address, as "::1234": the same whatever prefix the provider gives. */
+export const isIpv6Ending = (value: string) =>
+  value.startsWith("::") && isIpv6Address(value) && value.slice(2).split(":").length <= 4 && /[1-9a-f]/i.test(value);
+
 /** An IPv4 or IPv6 address. */
 export const isIpAddress = (address: string) =>
   parseIpv4(address) !== undefined || isIpv6Address(address);

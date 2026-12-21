@@ -3,7 +3,7 @@
 // device. The compiler derives fw4's zones, policies and forwardings from the
 // access, and adds OpenWrt's stock rules (firewall/compile.ts).
 import { z } from "zod";
-import { isAddressOrRange, isPortRange, parseIpv4 } from "../addresses";
+import { isAddressOrRange, isIpv6Ending, isPortRange, parseIpv4 } from "../addresses";
 
 /** A port or a range: "443", "8000-8100". */
 const port = z.string().refine(isPortRange, "a port (1 to 65535) or a range like 8000-8100");
@@ -62,6 +62,8 @@ export const portForwardSchema = z
       .object({
         address: z.string().refine((a) => parseIpv4(a) !== undefined, "an IPv4 address on one of your networks"),
         port: port.optional(),
+        /** How the device's IPv6 address ends: set, the forward is over IPv6 too. */
+        ipv6_ending: z.string().refine(isIpv6Ending, "how its IPv6 address ends, like ::1234").optional(),
       })
       .strict(),
     /** Only from these addresses, if set. */

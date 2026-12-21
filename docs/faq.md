@@ -11,7 +11,7 @@ Mostly. LuCI stays installed, but you should rarely need it. Changes you make th
 ### Where is … from LuCI?
 
 - **A NAT rule that forces DNS (port 53) through the router:** [`keep_dns`](configuration.md#networks) on the network.
-- **Port forwards:** [`firewall.port_forwards`](configuration.md#firewallport_forwards).
+- **Port forwards:** [`firewall.port_forwards`](configuration.md#firewallport_forwards). Set `to.ipv6_ending` for IPv6 too.
 - **Traffic rules:** [`firewall.rules`](configuration.md#firewallrules), for exceptions to what each network's `access` allows.
 - **WireGuard peers:** phones and laptops are [`vpn.remote_access`](configuration.md#vpnremote_access), other sites [`vpn.sites`](configuration.md#vpnsites), and a paid VPN [`vpn.providers`](configuration.md#vpnproviders).
 - **Software › Install:** [`extra_packages`](configuration.md#hardware) on a device, for drivers and small tools. `luci-proto-batman-adv`, say, shows the mesh in an access point's LuCI.

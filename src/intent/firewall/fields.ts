@@ -40,6 +40,15 @@ export const firewallFields: FieldInfo[] = [
   { path: "firewall.port_forwards.*.port", label: "External port", description: "A port or a range, like 27015 or 6881-6889." },
   { path: "firewall.port_forwards.*.to.address", label: "To address", description: "A device on one of your networks." },
   { path: "firewall.port_forwards.*.to.port", label: "To port", description: "Empty: the same as the external port." },
+  {
+    path: "firewall.port_forwards.*.to.ipv6_ending",
+    label: "IPv6 address ending",
+    description: "Like ::1234: reachable over IPv6 too. Empty: IPv4 only.",
+    openwrt: "firewall rule dest_ip ::1234/-64",
+    aka: "IPv6 port forward pinhole suffix",
+    explain:
+      "Over IPv6 each device has an address of its own, so nothing is translated: the firewall lets the internet connect to this device, on its own port (To port, where set). The ending is the last half of its address, which stays when your provider changes the first half. Use one the device keeps: many also have temporary addresses, whose endings change.",
+  },
   { path: "firewall.port_forwards.*.from_addresses", label: "Only from", description: "Empty: from anywhere." },
   {
     path: "firewall.port_forwards.*.reflection",

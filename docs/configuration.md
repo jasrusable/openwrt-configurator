@@ -316,7 +316,8 @@ Ports opened to the internet and passed to a device.
 | `port` | a port (1 to 65535) or a range like 8000-8100 | **required** | The port or range on the internet side. |
 | `to.address` | an IPv4 address on one of your networks | **required** | The device it goes to. Give that device a reservation. |
 | `to.port` | a port (1 to 65535) or a range like 8000-8100 | – | The device's port. Unset, the same one. |
-| `from_addresses` | list, each an IP address or a range like 10.0.0.0/24 | – | Only from these IPv4 addresses. Unset, from anywhere. |
+| `to.ipv6_ending` | text, like `::1234` | – | How the device's IPv6 address ends. Set, it is reachable over IPv6 too, on its own port. Pick an ending the device keeps, not a temporary address's. |
+| `from_addresses` | list, each an IP address or a range like 10.0.0.0/24 | – | Only from these IPv4 addresses. Unset, from anywhere. Not with `to.ipv6_ending`. |
 | `reflection` | `true`, `false` | `true` | Also works from inside, at your public address. |
 
 ## vpn.remote_access

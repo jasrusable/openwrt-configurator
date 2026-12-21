@@ -59,6 +59,12 @@ export const firewallChecks: FeatureModule["check"] = (intent, issue) => {
     if ((forward.from_addresses ?? []).some(isIpv6)) {
       issue(["firewall", "port_forwards", i, "from_addresses"], "IPv4 addresses only: a port forward is IPv4's");
     }
+    if (forward.to.ipv6_ending) {
+      const ending = ["firewall", "port_forwards", i, "to", "ipv6_ending"];
+      // Left open to everyone over IPv6, "only from" would be broken in silence.
+      if (forward.from_addresses?.length) issue(ending, "not with Only from, which is IPv4's: over IPv6 anyone could connect");
+      if (/^::0*1$/.test(forward.to.ipv6_ending)) issue(ending, "the router's own: give the device's");
+    }
     const clash = port_forwards
       .slice(0, i)
       .some(

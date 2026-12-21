@@ -6,11 +6,12 @@
 import { anywhere, internet, router } from "../access";
 import { fw4Ports, portsApply, Rule } from "./schema";
 import { isIpv6 } from "../addresses";
-import { ipv6Interface } from "../connections";
+import { ipv6Interface, networkHasIpv6 } from "../connections";
 import { networkHolding } from "../addresses";
 import { Feature, mainNetwork, onRouter, routerOnly } from "../fragment";
 import { named } from "../names";
 import { Options, section, Section } from "../../plan/types";
+import type { Intent } from "../schema";
 
 /** Sections from their options alone: named and placed by what holds them. */
 const sections = (list: Options[]): Section[] => list.map((options) => section({}, options));
@@ -94,6 +95,31 @@ const userRule = (rule: Rule): Options => {
   };
 };
 
+/**
+ * A forward over IPv6: no NAT, so a rule letting the internet reach the
+ * device itself, by how its address ends. fw4 takes a negative prefix length
+ * as a mask of the last bits (`ip6 daddr & ::ffff:ffff:ffff:ffff == ::1234`,
+ * verified on 25.12.6), so a new prefix from the provider changes nothing.
+ */
+const ipv6Forwards = (intent: Intent): Options[] =>
+  intent.firewall.port_forwards.flatMap((forward) => {
+    const target = networkHolding(intent.networks, forward.to.address);
+    if (!forward.to.ipv6_ending || !target || !networkHasIpv6(intent, target)) return [];
+    return [
+      {
+        name: `${forward.name} (IPv6)`,
+        ...(forward.enabled ? {} : { enabled: false }),
+        src: wan,
+        dest: target.id,
+        dest_ip: [`${forward.to.ipv6_ending}/-64`],
+        dest_port: forward.to.port ?? forward.port,
+        proto: forward.protocol === "tcp+udp" ? ["tcp", "udp"] : [forward.protocol],
+        family: "ipv6",
+        target: "ACCEPT",
+      },
+    ];
+  });
+
 export const firewall: Feature = (intent) => {
   const { rules, port_forwards } = intent.firewall;
   const { networks } = intent;
@@ -174,6 +200,7 @@ export const firewall: Feature = (intent) => {
         // internet, or of a guest's DNS, would never be reached.
         rule: routerOnly(named("rule", sections([
           ...rules.map(userRule),
+          ...ipv6Forwards(intent),
           ...stockRules(main.id),
           ...areas.filter((a) => a.access.router === "services").flatMap((a) => serviceRules(a.id)),
           // WireGuard from the internet: remote access's clients, the sites.

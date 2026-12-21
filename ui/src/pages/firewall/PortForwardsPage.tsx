@@ -99,6 +99,11 @@ const forwards = defineList({
           name={`firewall.port_forwards.${i}.to.port`}
           placeholder="Same"
         />
+        <TextField
+          name={`firewall.port_forwards.${i}.to.ipv6_ending`}
+          placeholder="::1234"
+          chars={/[\da-fA-F:]/}
+        />
       </Section>
       <Section title="Advanced">
         <TagsField
