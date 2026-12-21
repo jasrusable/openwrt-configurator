@@ -64,6 +64,8 @@ export type FieldInfoAt<P extends SettingPath> = {
   unit?: string;
   /** What OpenWrt calls it, for people who know LuCI: the foot of the setting's ⓘ tooltip. */
   openwrt?: string;
+  /** Other words people look for it by (⌘K), shown nowhere. */
+  aka?: string;
   /**
    * What it does on the devices, in more depth than its description: the
    * body of the tooltip. A function when it depends on other settings; `at`

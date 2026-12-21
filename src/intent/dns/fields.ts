@@ -51,6 +51,7 @@ export const dnsFields: FieldInfo[] = [
     label: "Keep on the router's DNS",
     description: "Devices use the router's DNS, whatever they are set to.",
     openwrt: "firewall redirect (DNAT) · rule · dnsmasq server",
+    aka: "NAT rule port 53 force forced DNS hijack hijacking intercept",
     explain:
       "Lookups a device sends to any other DNS server are answered by the router, DNS over TLS to the internet is refused so it falls back, and Firefox and Apple devices are told not to use their own encrypted DNS (canary names). Apple's iCloud Private Relay then turns off on every network, as one DNS server answers them all. DNS over HTTPS looks like other HTTPS, so an app that ignores the canaries can still go around it.",
   },

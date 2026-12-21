@@ -8,6 +8,14 @@ No. You can do everything from the [command line](getting-started.md#with-the-co
 
 Mostly. LuCI stays installed, but you should rarely need it. Changes you make there to anything the app manages are put back on the next apply.
 
+### Where is … from LuCI?
+
+- **A NAT rule that forces DNS (port 53) through the router:** [`keep_dns`](configuration.md#networks) on the network.
+- **Port forwards:** [`firewall.port_forwards`](configuration.md#firewallport_forwards).
+- **Traffic rules:** [`firewall.rules`](configuration.md#firewallrules), for exceptions to what each network's `access` allows.
+- **WireGuard peers:** phones and laptops are [`vpn.remote_access`](configuration.md#vpnremote_access), other sites [`vpn.sites`](configuration.md#vpnsites), and a paid VPN [`vpn.providers`](configuration.md#vpnproviders).
+- **Software › Install:** [`extra_packages`](configuration.md#hardware) on a device, for drivers and small tools. `luci-proto-batman-adv`, say, shows the mesh in an access point's LuCI.
+
 ### Can I import my current setup?
 
 Not yet. You describe your network once, and the first apply replaces what's on each device.
@@ -22,7 +30,7 @@ Yes. A router with Wi-Fi broadcasts your networks itself.
 
 ### What if I need something it doesn't cover?
 
-The network file has no way to add raw UCI. You can write a [low-level config](low-level-config.md) instead, which gives you all of UCI but none of the checks.
+For a driver or a small tool, list its package in the device's [`extra_packages`](configuration.md#hardware). The network file has no way to add raw UCI. You can write a [low-level config](low-level-config.md) instead, which gives you all of UCI but none of the checks.
 
 ### What doesn't it do yet?
 

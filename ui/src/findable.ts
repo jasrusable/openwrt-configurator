@@ -1,5 +1,5 @@
 // What ⌘K finds (Finder.tsx): every setting, by its label, what it does and
-// what OpenWrt calls it (so "htmode" finds Channel width), each list's items
+// what OpenWrt calls it (so "htmode" finds Channel width) or people do, each list's items
 // by name, the pages, the devices and the clients. A setting is listed once
 // per item it is for ("Wi-Fi › Home › Password"), only where the settings
 // hold the part it belongs to (a PPPoE username only on a PPPoE line); its
@@ -74,7 +74,7 @@ export const settingEntries = (intent: Intent): Entry[] =>
           context,
           ...(field.description ? { detail: field.description } : {}),
           url,
-          words: lower(title, context, field.description, field.openwrt),
+          words: lower(title, context, field.description, field.openwrt, field.aka),
         },
       ];
     });

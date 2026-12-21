@@ -24,6 +24,12 @@ test("found by what OpenWrt calls it, and a section's setting says its section",
   t.is(login.context, "System › This app's login");
 });
 
+test("found by what people call it, which its row never says", (t) => {
+  for (const query of ["nat rule", "port 53", "force dns", "dns hijack"]) {
+    t.true(find(entries, query).some((e) => e.id === "setting:networks.0.keep_dns"), query);
+  }
+});
+
 test("only where the settings hold its part, and never a value", (t) => {
   const line = intent.internet.lines.findIndex((l) => l.type !== "pppoe");
   t.false(entries.some((e) => e.id === `setting:internet.lines.${line}.pppoe.username`), "no PPPoE username on a line that is not PPPoE");
