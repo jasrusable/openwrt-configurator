@@ -1,6 +1,6 @@
 {
   "name": "openwrt-configurator",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Your entire OpenWrt network in one file, applied with one command or an optional web UI.",
   "bin": {
     "openwrt-configurator": "./dist/bin/index.js"
