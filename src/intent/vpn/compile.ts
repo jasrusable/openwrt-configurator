@@ -173,6 +173,7 @@ export const vpn: Feature = (intent) => {
                   {
                     description: client.name,
                     public_key: client.public_key,
+                    ...(client.preshared_key ? { preshared_key: client.preshared_key } : {}),
                     allowed_ips: clientAddresses(intent, client).map((a, i) => `${a}/${i === 0 ? 32 : 128}`),
                     route_allowed_ips: false,
                   }

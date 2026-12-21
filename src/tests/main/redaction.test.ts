@@ -12,6 +12,7 @@ import { intentSchema } from "../../intent/schema";
 import { findPlaintextSecrets, redactSecretFields } from "../../secrets";
 import { getUciCommands } from "../../engine/getUciCommands";
 import { redactor } from "../../secretOptions";
+import { newPresharedKey, newPrivateKey, publicKeyOf } from "../../wireguard";
 
 const root = join(__dirname, "../../..");
 
@@ -20,8 +21,10 @@ const secretIntent = () => {
   const sample = sampleIntent();
   const withVpn = availability(sample, "vpn.remote_access.enabled").option(true).swap!.apply(sample);
   const [line, ...rest] = withVpn.internet.lines;
+  const client = { id: "c1", name: "Phone", public_key: publicKeyOf(newPrivateKey()), preshared_key: newPresharedKey(), host: 2 };
   return intentSchema.parse({
     ...withVpn,
+    vpn: { ...withVpn.vpn, remote_access: { ...withVpn.vpn.remote_access, clients: [client] } },
     system: { ...withVpn.system, app_login: { ...withVpn.system.app_login, password: "root-pass-SECRET" } },
     internet: {
       ...withVpn.internet,
@@ -37,6 +40,7 @@ const secretsOf = (intent: ReturnType<typeof secretIntent>) => [
   "ppp-pass-SECRET",
   "ddns-token-SECRET",
   intent.vpn.remote_access.private_key!,
+  ...intent.vpn.remote_access.clients.map((c) => c.preshared_key!),
   ...intent.wifi.networks.flatMap((w) => [w.password, ...(w.extra_passwords ?? [])]).filter((p): p is string => !!p),
 ];
 

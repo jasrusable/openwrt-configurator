@@ -337,6 +337,7 @@ Reach home from anywhere, over WireGuard. The web UI makes the keys and a QR cod
 | `clients[].id` | an id like c1 | **required** | `c1`, `c2`… |
 | `clients[].name` | text, up to 32 characters | **required** | What you call it. |
 | `clients[].public_key` | a WireGuard key (44 characters, ending in =) | **required** | The client's public key. Its private one stays on the device. |
+| `clients[].preshared_key` | a WireGuard key (44 characters, ending in =) | – | Optional, from `wg genpsk`: the same one in the client's file. The web UI makes one for each new client. |
 | `clients[].host` | 2–254 | **required** | Its address in the range: `2` is 10.0.99.2. |
 | `clients[].route` | `"home"`, `"all"` | `"home"` | Send only home's traffic through home, or everything. |
 

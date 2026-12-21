@@ -61,6 +61,8 @@ const remoteAccessSchema = z
             id: z.string().regex(/^c\d{1,3}$/, "an id like c1"),
             name: z.string().min(1, "required").max(32),
             public_key: wgKey,
+            /** A secret it shares with the router, over the keys: made with them, and in its file too. */
+            preshared_key: wgKey.optional(),
             /** Its address in the subnet: .2 to .254, fixed so its config keeps working. */
             host: z.number().int().min(2).max(254),
             /** Everything through home, or only home's networks. */

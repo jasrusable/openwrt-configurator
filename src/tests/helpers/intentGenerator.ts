@@ -8,7 +8,7 @@ import { availability, choices } from "../../intent/choices";
 import { withNetworkAdded, withoutLine, withoutNetwork, withoutProvider } from "../../intent/edits";
 import { networkTemplates, templateSettings, withTemplate } from "../../intent/networks";
 import { Intent, intentSchema } from "../../intent/schema";
-import { newPrivateKey, publicKeyOf } from "../../wireguard";
+import { newPresharedKey, newPrivateKey, publicKeyOf } from "../../wireguard";
 import { sampleIntentJson } from "./fixtures";
 
 /** mulberry32: small, fast, and the same everywhere. */
@@ -240,6 +240,8 @@ const addClient = (intent: Intent, random: Random): Intent => {
     id: freeId("c", clients.map((c) => c.id)),
     name: `Phone ${clients.length + 1}`,
     public_key: publicKeyOf(newPrivateKey()),
+    // Those added before the app made them have none.
+    ...(clients.length % 2 ? { preshared_key: newPresharedKey() } : {}),
     host: clients.length + 2,
     route: pick(random, ["home", "all"] as const),
   };

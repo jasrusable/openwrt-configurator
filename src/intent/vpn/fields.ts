@@ -11,7 +11,7 @@ export const vpnFields: FieldInfo[] = [
     description: "Phones and laptops reach home from anywhere, over WireGuard.",
     openwrt: "wireguard interface vpn",
     explain:
-      "Runs a WireGuard server on the router. Each client has its own key and address, and lands in a zone of its own with the access set below, like a network's. A client's private key is made in this page and shown once, as a QR code and a file; only its public key is kept, so the settings file opens no device.",
+      "Runs a WireGuard server on the router. Each client has its own key and address, and lands in a zone of its own with the access set below, like a network's. A client's private key is made in this page and shown once, as a QR code and a file; only its public key is kept, with a preshared key that is of no use alone, so the settings file opens no device.",
   },
   {
     path: "vpn.remote_access.port",
@@ -52,6 +52,7 @@ export const vpnFields: FieldInfo[] = [
   { path: "vpn.remote_access.clients.*", label: (c) => `“${c?.name || "unnamed"}”` },
   { path: "vpn.remote_access.clients.*.name", label: "Name" },
   { path: "vpn.remote_access.clients.*.public_key", label: "Key", description: "Its public key: its private one stays on the device." },
+  { path: "vpn.remote_access.clients.*.preshared_key", label: "Preshared key", secret: true },
   { path: "vpn.remote_access.clients.*.host", label: "Address" },
   {
     path: "vpn.remote_access.clients.*.route",

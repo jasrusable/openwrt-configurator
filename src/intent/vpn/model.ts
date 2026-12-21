@@ -75,7 +75,7 @@ const clientRoutes = (intent: Pick<Intent, "vpn" | "networks" | "system">, clien
 /** A client's .conf (and QR code), with its private key, which only the page that made it has. */
 export const clientConf = (
   intent: Pick<Intent, "vpn" | "networks" | "system" | "internet">,
-  client: Pick<VpnClient, "host" | "route">,
+  client: Pick<VpnClient, "host" | "route" | "preshared_key">,
   privateKey: string
 ) => {
   const conf: WgConf & { keepalive: number } = {
@@ -84,6 +84,7 @@ export const clientConf = (
     dns: [vpnRouterAddress(intent)],
     peer: {
       publicKey: intent.vpn.remote_access.private_key ? publicKeyOf(intent.vpn.remote_access.private_key) : "",
+      ...(client.preshared_key ? { presharedKey: client.preshared_key } : {}),
       endpoint: withPort(vpnEndpoint(intent) ?? "your-address", intent.vpn.remote_access.port),
       allowedIps: clientRoutes(intent, client),
     },

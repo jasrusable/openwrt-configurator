@@ -10,7 +10,7 @@ import { ovpnFile } from "../../intent/vpn";
 import { ovpnUnsafe } from "../../intent/vpn";
 import { intentSchema } from "../../intent/schema";
 import { clientAddresses, clientConf, decodeInvite, encodeInvite, inviteOf, nextClientHost, withPort } from "../../intent/vpn";
-import { newPrivateKey, publicKeyOf } from "../../wireguard";
+import { newPresharedKey, newPrivateKey, publicKeyOf } from "../../wireguard";
 import { parseWgConf } from "../../wireguardConf";
 
 const sample = () =>
@@ -50,6 +50,19 @@ test("turning remote access on makes the router's key; a client's file matches t
   t.deepEqual(file.addresses, clientAddresses(on, client).map((a, i) => `${a}/${i === 0 ? 32 : 128}`));
   t.deepEqual(file.dns, ["10.0.99.1"]);
   t.true(file.peer.allowedIps.includes("10.0.0.0/24"), "home's networks only");
+});
+
+test("a client's preshared key: the same on the router and in its file; one without has it in neither", (t) => {
+  const intent = sample();
+  const remote = { ...intent.vpn.remote_access, enabled: true, private_key: newPrivateKey(), endpoint: "home.example.com" };
+  const [key, preshared_key] = [newPrivateKey(), newPresharedKey()];
+  t.is(Buffer.from(preshared_key, "base64").length, 32);
+  const phone = { id: "c1", name: "Phone", public_key: publicKeyOf(key), preshared_key, host: 2, route: "home" as const };
+  const { preshared_key: _, ...older } = { ...phone, id: "c2", host: 3 };
+  const on = intentSchema.parse({ ...intent, vpn: { ...intent.vpn, remote_access: { ...remote, clients: [phone, older] } } });
+  t.deepEqual(compileIntent(on).config.network.wireguard_vpn.map((p) => p.options.preshared_key), [preshared_key, undefined]);
+  t.is(parseWgConf(clientConf(on, phone, key)).peer.presharedKey, preshared_key);
+  t.false(clientConf(on, older, key).includes("PresharedKey"));
 });
 
 test("a site's invitation carries what the other needs, and reads back the same", (t) => {

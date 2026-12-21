@@ -100,6 +100,9 @@ export const wireguardKey = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw480]=$/;
 /** The public key of a private one, as `wg pubkey` gives it. */
 export const publicKeyOf = (privateKey: string) => toBase64(x25519(fromBase64(privateKey), BASE));
 
+/** A new preshared key, as `wg genpsk` makes one: 32 random bytes. */
+export const newPresharedKey = () => toBase64(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+
 /** A new private key, as `wg genkey` makes one: random, clamped. */
 export const newPrivateKey = () => {
   const bytes = new Uint8Array(32);

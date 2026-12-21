@@ -120,6 +120,7 @@ const notes: Record<string, { text?: string; value?: string; required?: true }> 
   "vpn.remote_access.clients.*.id": { text: "`c1`, `c2`…" },
   "vpn.remote_access.clients.*.name": { text: "What you call it." },
   "vpn.remote_access.clients.*.public_key": { text: "The client's public key. Its private one stays on the device." },
+  "vpn.remote_access.clients.*.preshared_key": { text: "Optional, from `wg genpsk`: the same one in the client's file. The web UI makes one for each new client." },
   "vpn.remote_access.clients.*.host": { text: "Its address in the range: `2` is 10.0.99.2." },
   "vpn.remote_access.clients.*.route": { text: "Send only home's traffic through home, or everything." },
   "vpn.sites.private_key": { text: "This site's key, from `wg genkey`. Required once a site is linked." },

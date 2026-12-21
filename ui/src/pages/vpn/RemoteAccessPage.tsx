@@ -1,6 +1,7 @@
 // VPN › Remote access: the WireGuard server on the router, and its clients.
 // A client's key pair is made in this page; its private key is shown once,
-// as a QR code and a file, and only its public key is kept.
+// as a QR code and a file, and only its public key is kept (and the
+// preshared key, which the router needs too).
 import { Alert, Button, SegmentedControl, Text, TextInput } from "@mantine/core";
 import { IconDeviceMobile } from "@tabler/icons-react";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { useNavigate } from "react-router";
 import { where } from "../../../../src/intent/places";
 import { Intent } from "../../../../src/intent/schema";
 import { clientAddresses, clientConf, nextClientHost, vpnEndpoint, VpnClient } from "../../../../src/intent/vpn";
-import { newPrivateKey, publicKeyOf } from "../../../../src/wireguard";
+import { newPresharedKey, newPrivateKey, publicKeyOf } from "../../../../src/wireguard";
 import { setIn, useDraft, useDraftValue } from "../../form/draft";
 import { NumberField, SegmentedField, SwitchField, TextField, Value } from "../../form/fields";
 import { addChecked, defineList, ListPage } from "../../form/ListPage";
@@ -35,7 +36,7 @@ const NewClientPage = () => {
     if (!host || !name.trim()) return;
     const privateKey = newPrivateKey();
     const id = `c${Math.max(0, ...intent.vpn.remote_access.clients.map((c) => Number(c.id.slice(1)))) + 1}`;
-    const client: VpnClient = { id, name: name.trim(), public_key: publicKeyOf(privateKey), host, route };
+    const client: VpnClient = { id, name: name.trim(), public_key: publicKeyOf(privateKey), preshared_key: newPresharedKey(), host, route };
     const clients = [...intent.vpn.remote_access.clients, client];
     const problem = addChecked(
       draft,
@@ -104,6 +105,7 @@ const ReplaceKey = ({ index }: { index: number }) => {
           onClick={() => {
             const key = newPrivateKey();
             draft.set(`vpn.remote_access.clients.${index}.public_key`, publicKeyOf(key));
+            draft.set(`vpn.remote_access.clients.${index}.preshared_key`, newPresharedKey());
             setPrivateKey(key);
           }}
         >
