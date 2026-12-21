@@ -423,6 +423,13 @@ test.serial("packages that would not fit the flash are refused at plan, before a
   t.false(device.events.includes("arm"), "nothing armed, nothing changed");
 });
 
+test.serial("a package that needs one the app removes is refused at plan: each apply would undo the last", async (t) => {
+  const device = fakeDevice({ hostname: "ap", newPackages: ["banip"], removes: ["dnsmasq"], dependencies: ["banip", "ca-bundle", "dnsmasq"] });
+  const error = await failure(t, run([device]));
+  t.regex(error!.message, /one of its extra packages needs dnsmasq, which this app removes from it/);
+  t.false(device.events.includes("arm"), "nothing armed, nothing changed");
+});
+
 test.serial("a declared config neither on the device nor shipped by OpenWrt is a typo, refused at plan; one listed as new is not", async (t) => {
   const typo = fakeDevice({ hostname: "ap", extraConfig: { firwall: { zone: [{ ".name": "lan" }] } } });
   const error = await failure(t, run([typo]));

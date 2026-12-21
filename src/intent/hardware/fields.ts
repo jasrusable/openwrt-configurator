@@ -39,7 +39,7 @@ export const hardwareFields: FieldInfo[] = [
     description: "Drivers for hardware you added, like a USB network adapter.",
     openwrt: "apk add",
     explain:
-      `Installed on this device beside what this app needs, and built into its firmware. For a USB network adapter: add its driver (kmod-usb-net-rtl8152, say), apply, then choose the adapter as a connection's port (${where("internet")}). For drivers and tools only: a package's own settings in /etc/config are not kept, as every apply leaves only what is set here. One taken off the list stays installed until the next firmware upgrade.`,
+      `Installed on this device beside what this app needs, and built into its firmware. For a USB network adapter: add its driver (kmod-usb-net-rtl8152, say), apply, then choose the adapter as a connection's port (${where("internet")}); while it is unplugged, that connection is just down. For drivers and tools only: a package's own settings in /etc/config are not kept, as every apply leaves only what is set here. One taken off the list stays installed until the next firmware upgrade.`,
   },
   {
     path: "hardware.*.wifi",

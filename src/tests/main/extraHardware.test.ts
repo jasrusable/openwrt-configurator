@@ -92,5 +92,7 @@ test("a line may use a USB adapter; plugged in and unused, it changes nothing", 
   };
   const line = stateFor(second, "router", ["eth3"]).config.network;
   t.true(JSON.stringify(line).includes('"eth3"'));
-  t.throws(() => stateFor(second, "router"), { message: /has no port eth3/ });
+  t.deepEqual(stateFor(second, "router").config, stateFor(second, "router", ["eth3"]).config, "unplugged, its line is only down: all else still applies");
+  const mistyped = { ...second, internet: { ...second.internet, lines: second.internet.lines.map((l) => (l.port ? { ...l, port: "lan7" } : l)) } };
+  t.throws(() => stateFor(mistyped, "router"), { message: /has no port lan7/ });
 });

@@ -12,6 +12,7 @@ import {
   removalCascade as removalCascadeProbe,
   runProbe,
   runProbes,
+  withDependencies,
 } from "../deviceProbes";
 import { deviceTmp, runDirName, watchdogPidFile } from "../agent/paths";
 import {
@@ -149,6 +150,20 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
           )
         );
       }
+    }
+
+    // A package that needs one this app removes there would bring it back, and
+    // the next apply would remove both, for ever.
+    const back =
+      adding.length + packagesToRemove.length > 0 && state.packages.add.length > 0
+        ? (await runProbe(ssh, withDependencies(state.packages.add))).filter((name) => state.packages.remove.includes(name))
+        : [];
+    if (back.length > 0) {
+      return err(
+        failure(
+          `${hostname}: one of its extra packages needs ${back.join(", ")}, which this app removes from it: each apply would undo the last. Take that package off. Nothing was changed.`
+        )
+      );
     }
 
     // The run starts from committed state (the agent's revert), so say

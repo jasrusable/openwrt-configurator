@@ -126,7 +126,10 @@ export const fakeDevice = ({
   otherRunArmed,
   firesBeforeAsleep = false,
   runsAfter = false,
+  dependencies = [],
 }: {
+  /** What the packages it declares depend on. */
+  dependencies?: string[];
   /** Staging runs a changed file's run_after (root's password, say). */
   runsAfter?: boolean;
   /** Another run's watchdog still sleeps there: it fires in this many seconds, then waits 60 for access. */
@@ -397,6 +400,7 @@ export const fakeDevice = ({
         const added = (newPackages ?? []).length;
         return ok(`OK: ${now} MiB in 131 packages\nOK: ${now} MiB in 131 packages\nOK: ${now + added} MiB in ${131 + added} packages\noverlay 200000 100000 ${freeKb} 50% /overlay\n`);
       }
+      if (command.startsWith("deps() { apk fetch --simulate")) return ok(dependencies.map((p) => `Downloading ${p}-2025.03.17~b6e51575-r2`).join("\n"));
       if (command.startsWith("apk del --simulate")) return ok((removes ?? []).map((p, i) => `(${i + 1}/${removes!.length}) Purging ${p} (1.0)`).join("\n"));
       if (command.includes("uci export")) return ok(formatUciExport(staged));
       if (command === "uci changes" || command === "true") return ok();

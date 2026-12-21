@@ -10,6 +10,15 @@ import { firstFree, mapPlaceholders, placeholdersIn, sanitizeName, strings, unre
 const allSections = (config: ResolvedSections) => Object.values(config).flatMap((types) => Object.values(types).flat());
 
 /**
+ * Whether a line's port may be a USB adapter not plugged in, or not up yet
+ * after a boot: the kernel's own names for one, on no port of the board's.
+ * Its line is then down, which is no reason to refuse everything else; a
+ * name only a board gives (lan7) is a mistake.
+ */
+export const isAbsentAdapter = (port: string, { ports = [] }: Pick<DeviceSchema, "ports">) =>
+  /^(eth|usb)\d+$/.test(port) && !ports.some((p) => p.name === port || p.sw_config_cpu_name === port);
+
+/**
  * A device's resolved config with its port placeholders fitted (line ports,
  * the CPU's device, a device section per bridge port, the lines' switch
  * VLANs), and what its port lists become, section by section.
@@ -66,7 +75,7 @@ export const fitPorts = ({
     Object.values(s.options).flatMap(placeholdersIn).flatMap((p) => lineOf(p) ?? [])
   );
   lineRefs.forEach(({ port }) => {
-    if (!physicalPorts.some((p) => p.name === port)) {
+    if (!physicalPorts.some((p) => p.name === port) && !isAbsentAdapter(port, deviceSchema)) {
       throw new Error(`${hostname} has no port ${port} (it has ${physicalPorts.map((p) => p.name).join(", ")}).`);
     }
   });

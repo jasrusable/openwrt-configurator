@@ -21,7 +21,7 @@ import { OpenWrtState } from "./engine/openWrtState";
 import { Platform } from "./platform";
 import { provisionableDevices } from "./apply/provisionConfig";
 import { DeviceFailure, readEach } from "./readEach";
-import { ok, Result } from "./result";
+import { attempt, messageOf, ok, Result } from "./result";
 import { Problem } from "./problem";
 import { intentFileOrNothing, loadSettings } from "./settings";
 import { ApplyPlan, buildApplyPlan } from "./applyPlan";
@@ -331,6 +331,13 @@ export const readApplyDiff = async ({
       const state = getOpenWrtState({ plan, deviceConfig, deviceSchema: found.schema });
       const now = await readDeviceNow(found.session, state.files.map((f) => f.path));
       const lastDevice = lastPlan && provisionableDevices(lastPlan).ready.find((d) => d.hostname === found.hostname);
+      // Left out where they no longer fit the device (a port it had is gone):
+      // they only say why a line changes, never whether it may.
+      const last =
+        lastPlan && lastDevice
+          ? await attempt(async () => getOpenWrtState({ plan: lastPlan, deviceConfig: lastDevice, deviceSchema: found.schema }), messageOf)
+          : undefined;
+      const lastState = last?.ok ? last.value : undefined;
       const stamp = read(platform, appliedKey(intentPath, found.hostname));
       const role = deviceConfig.tags?.role;
       const changes = deviceDiff({
@@ -340,7 +347,7 @@ export const readApplyDiff = async ({
         now,
         sha256: platform.sha256,
         ...(intent ? { fixes: fixSources({ intent, deviceConfig, deviceSchema: found.schema, state }) } : {}),
-        ...(lastPlan && lastDevice ? { last: { state: getOpenWrtState({ plan: lastPlan, deviceConfig: lastDevice, deviceSchema: found.schema }) } } : {}),
+        ...(lastState ? { last: { state: lastState } } : {}),
         ...(stamp ? { stamp } : {}),
         origins: originsOf(plan, deviceConfig, found.schema),
         intent,

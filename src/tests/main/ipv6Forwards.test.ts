@@ -37,4 +37,6 @@ test("on a network without IPv6 it is kept, and nothing is compiled", (t) => {
   const without = { ...intent, internet: { ...intent.internet, lines: intent.internet.lines.map((l) => ({ ...l, ipv6: { ...l.ipv6, enabled: false } })) } };
   t.deepEqual(issues(without), []);
   t.deepEqual(rules(without), []);
+  const limited = { ...without, firewall: { ...without.firewall, port_forwards: without.firewall.port_forwards.map((f) => ({ ...f, from_addresses: ["203.0.113.7"] })) } };
+  t.deepEqual(issues(limited), [], "ignored, so no bar to Only from: its field is greyed out");
 });

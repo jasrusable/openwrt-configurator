@@ -3,6 +3,7 @@ import { assertSupportedRelease } from "../release";
 import { DeviceSchema } from "../deviceSchema";
 import { getDeviceSchema } from "../getDeviceSchema";
 import { getOpenWrtState } from "../engine/getOpenWrtState";
+import { isAbsentAdapter } from "../engine/ports";
 import { Plan, PlanDevice } from "../plan/types";
 import { OpenWrtState } from "../engine/openWrtState";
 import { join } from "../posixPath";
@@ -370,6 +371,14 @@ export const provisionConfig = async ({
   }
 
   const planned = ready.map((device) => ({ ...device, state: getOpenWrtState({ plan, ...device }) }));
+  planned.forEach(({ deviceConfig, deviceSchema, state }) =>
+    (state.config.network?.interface ?? []).forEach((iface) => {
+      const port = String(iface.device ?? "").replace(/\.\d+$/, "");
+      if (isAbsentAdapter(port, deviceSchema)) {
+        console.warn(`  ${deviceConfig.hostname}: ${port} is not there (a USB adapter unplugged, or a mistyped port?): its connection stays down until it is.`);
+      }
+    })
+  );
   const depths = await meshDepthsOf(planned);
   const devices = provisioningOrder(
     planned.map(({ deviceConfig, state, ssh }) => ({

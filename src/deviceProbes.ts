@@ -225,6 +225,17 @@ export const packageSpace = ({ add, remove }: { add: string[]; remove: string[] 
   },
 });
 
+/**
+ * These packages and all they depend on, whatever the device has already
+ * (`apk add --simulate` leaves out what is installed); none where apk cannot
+ * say (offline). With no index yet, as after a boot, `apk fetch` says nothing
+ * and exits 0: fetched then, and asked again.
+ */
+export const withDependencies = (packages: string[]): Probe<string[]> => ({
+  command: `deps() { apk fetch --simulate -R ${packages.map(shellQuote).join(" ")} 2>&1 | grep '^Downloading '; }; deps || { apk update >/dev/null 2>&1; deps; } || true`,
+  parse: ({ stdout }) => [...stdout.matchAll(/Downloading (\S+)-\d[^-\s]*-r\d+/g)].map((m) => m[1]),
+});
+
 /** The MACs of every Wi-Fi client associated with the device now, lower case. */
 export const wifiStations: Probe<string[]> = {
   command:

@@ -5,6 +5,7 @@ import { anywhere, internet, router } from "../access";
 import { isIpv6, networkHolding, parseIpv4 } from "../addresses";
 import type { FeatureModule } from "../feature";
 import { gatewayOf } from "../fragment";
+import { networkHasIpv6 } from "../connections";
 
 /** A port or a range as [from, to]: "8000-8100" and "8080" are the same port twice. */
 const range = (ports: string) => {
@@ -62,7 +63,8 @@ export const firewallChecks: FeatureModule["check"] = (intent, issue) => {
     if (forward.to.ipv6_ending) {
       const ending = ["firewall", "port_forwards", i, "to", "ipv6_ending"];
       // Left open to everyone over IPv6, "only from" would be broken in silence.
-      if (forward.from_addresses?.length) issue(ending, "not with Only from, which is IPv4's: over IPv6 anyone could connect");
+      // Without IPv6 there the ending is ignored (and its field greyed out).
+      if (forward.from_addresses?.length && target && networkHasIpv6(intent, target)) issue(ending, "not with Only from, which is IPv4's: over IPv6 anyone could connect");
       if (/^::0*1$/.test(forward.to.ipv6_ending)) issue(ending, "the router's own: give the device's");
     }
     const clash = port_forwards

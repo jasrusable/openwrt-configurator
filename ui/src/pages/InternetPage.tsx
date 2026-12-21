@@ -112,7 +112,7 @@ const PortField = ({ index }: { index: number }) => {
         const last = current !== port && lastLanPort(ports.lan, intent, index) === port;
         return {
           value: port,
-          label: `${port}${ports.lan.includes(port) ? " · leaves the home network" : ports.usb.includes(port) ? " · USB adapter" : ""}`,
+          label: `${port}${ports.lan.includes(port) ? " · leaves the home network" : ports.usb.includes(port) ? " · USB adapter" : ports.wan.includes(port) ? "" : " · not plugged in"}`,
           disabled: !!other || last,
           reason: other
             ? `${other.name || "Another connection"} uses it.`
