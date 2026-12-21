@@ -176,6 +176,7 @@ export const parseDeviceFacts = ({
   uciWireless,
   meshSupport,
   wiphys,
+  usbPorts = [],
 }: {
   /** /etc/board.json. */
   board: unknown;
@@ -187,6 +188,8 @@ export const parseDeviceFacts = ({
   meshSupport?: unknown;
   /** Each wiphy's enabled frequencies and its radios' ranges, by name (wiphyChannels); unknown where absent. */
   wiphys?: unknown;
+  /** USB network adapters plugged in, by name (deviceProbes' usbPorts). */
+  usbPorts?: string[];
 }): DeviceSchema => {
   const board = object(boardRaw);
   const system = object(systemRaw);
@@ -200,8 +203,8 @@ export const parseDeviceFacts = ({
   const switches = switchesOf(board).map(([switchName]) => switchName);
   // One switch is used; a second (rare) is said, not guessed at.
   switches.slice(1).forEach((other) => skipped.push(`${other}: a second switch (only ${switches[0]} is used)`));
-  const ports = fromSwitch ? [...fromSwitch, ...portsBesideSwitch(board, fromSwitch)] : networkPorts(board);
-  if (ports.length === 0) {
+  const boardPorts = fromSwitch ? [...fromSwitch, ...portsBesideSwitch(board, fromSwitch)] : networkPorts(board);
+  if (boardPorts.length === 0) {
     throw new Error(
       `${name}: board.json lists no ports (network.lan and network.wan have neither ports nor a device, and there is no switch).`
     );
@@ -209,6 +212,9 @@ export const parseDeviceFacts = ({
   if (fromSwitch && !fromSwitch.some((p) => p.sw_config_cpu_name)) {
     throw new Error(`${name}: board.json's switch has no CPU port.`);
   }
+  // Some boards' own NICs are on USB inside: those are the board's.
+  const own = boardPorts.flatMap((p) => [p.name, ...(p.sw_config_cpu_name ? [p.sw_config_cpu_name] : [])]);
+  const ports = [...boardPorts, ...usbPorts.filter((name) => !own.includes(name)).map((name) => ({ name, usb: true }))];
   const mesh = object(meshSupport);
   const radios = (wlanRadios(board, skipped) ?? uciRadios(uciWireless, skipped)).map((radio) => {
     const channels = channelsOf(object(wiphys), radio);

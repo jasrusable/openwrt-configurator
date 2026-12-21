@@ -36,6 +36,7 @@ const notes: Record<string, { text?: string; value?: string; required?: true }> 
   "hardware.*.radios.2g.channel": { value: "`\"auto\"` or 1–13", text: "Pin its 2.4 GHz channel. It must be legal in your country." },
   "hardware.*.radios.5g.channel": { value: "`\"auto\"` or a channel, like `36`", text: "Pin its 5 GHz channel. It must be legal in your country." },
   "hardware.*.firmware": { value: "`\"hold\"`, or a release like `\"25.12.5\"`", text: "Never upgrade it, or pin it to one release. Unset, it follows `system.firmware`." },
+  "hardware.*.extra_packages": { value: "list of package names, like `[\"kmod-usb-net-rtl8152\"]`", text: "Drivers and tools for this device, installed beside what its role needs. A package's own `/etc/config` settings are not kept. One you take off the list stays installed until the next firmware upgrade." },
   "internet.lines.*.id": { text: "`wan` for the first line, then `wanb`, `wanc`…" },
   "internet.lines.*.name": { text: "What you call it." },
   "internet.lines.*.port": { text: "The router port it plugs into. Unset, the one marked WAN." },

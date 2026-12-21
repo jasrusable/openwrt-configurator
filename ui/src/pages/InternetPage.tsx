@@ -100,7 +100,7 @@ const PortField = ({ index }: { index: number }) => {
   if (!ports) {
     return <TextField name={name} label="Port" placeholder="eth2" description="Unset: the router's WAN port." />;
   }
-  const names = [...new Set([...ports.lan, ...ports.wan.slice(1), ...(current ? [current] : [])])];
+  const names = [...new Set([...ports.lan, ...ports.usb, ...ports.wan.slice(1), ...(current ? [current] : [])])];
   return (
     <SelectField
       name={name}
@@ -112,7 +112,7 @@ const PortField = ({ index }: { index: number }) => {
         const last = current !== port && lastLanPort(ports.lan, intent, index) === port;
         return {
           value: port,
-          label: `${port}${ports.lan.includes(port) ? " · leaves the home network" : ""}`,
+          label: `${port}${ports.lan.includes(port) ? " · leaves the home network" : ports.usb.includes(port) ? " · USB adapter" : ""}`,
           disabled: !!other || last,
           reason: other
             ? `${other.name || "Another connection"} uses it.`
@@ -179,14 +179,15 @@ const connections = defineList({
   title: "Connections",
   addLabel: "Add connection",
   // On a free port: the WAN port if no connection has it, else the first
-  // port of the router's no other connection uses.
+  // port of the router's no other connection uses, a USB adapter before
+  // one the home network would lose.
   useNewItem: () => {
     const ports = useRouterPorts();
     return (items, intent) => {
       const item = newConnection(items);
       if (!items.some((c) => c.port === undefined)) return item;
       const last = lastLanPort(ports?.lan ?? [], intent, -1);
-      const free = [...(ports?.wan.slice(1) ?? []), ...(ports?.lan ?? [])].find(
+      const free = [...(ports?.wan.slice(1) ?? []), ...(ports?.usb ?? []), ...(ports?.lan ?? [])].find(
         (p) => !onPort(intent, -1, p) && p !== last
       );
       return free ? { ...item, port: free } : item;

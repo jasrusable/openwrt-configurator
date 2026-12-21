@@ -21,6 +21,8 @@ export const deviceSchemaSchema = z.object({
         switch_port: z.number().int().optional(),
         /** The MAC OpenWrt gives it at first boot (board.json's, for its network), where the board names one. */
         macaddr: z.string().optional(),
+        /** A USB network adapter: not the board's, so a line may use it and the networks never take it by themselves. */
+        usb: z.boolean().optional(),
       })
     )
     .optional(),

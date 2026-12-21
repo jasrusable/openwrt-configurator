@@ -135,9 +135,12 @@ Secrets are hidden in everything printed unless `--show-secrets`
   - No escape hatch: the features plus their defaults must make a complete
     working device, because the wipe removes everything not declared.
   - Packages are fixed per role (Wi-Fi's: access points, and a router with a
-    radio, `onRadioDevices`), never chosen by a setting; "off" is config
+    radio, `onRadioDevices`), never chosen by a feature's setting; "off" is config
     written disabled, checked against the package's init defaults, and an
-    unused service is declared off (`serviceWhen`).
+    unused service is declared off (`serviceWhen`). The one exception is a
+    device's own `extra_packages` (drivers for hardware added to it): add
+    only, left installed when taken off the list, and their `/etc/config`
+    still wiped.
   - Sections built from lists are named for what they are, never their place
     (`names.ts`), so adding or reordering renames nothing.
   - Derived ids (ULA prefix, mesh id, UPnP UUID) grow from `siteSeed`
@@ -286,7 +289,7 @@ the channel's own streams, which a leftover process would hold open; and
 | Plane | What | Owner | Stored |
 |---|---|---|---|
 | Config | what devices should be | intent → compile → apply | the intent file (the only plane that writes) |
-| Facts | model, release, ports and the switch's name, radios (their modes, mesh ability and channels: nl80211 through ucode), MACs, host key | `getDeviceSchema.ts` probes, `facts/board.ts` parses | `<intent>.state/devices/` (`deviceFacts.ts`) |
+| Facts | model, release, ports (USB adapters too, `usb`: a line's or nothing's, never a free port) and the switch's name, radios (their modes, mesh ability and channels: nl80211 through ucode), MACs, host key | `getDeviceSchema.ts` probes, `facts/board.ts` parses | `<intent>.state/devices/` (`deviceFacts.ts`) |
 | Status | what devices are doing | `status/device/` probes, `status/views.ts`/`network.ts` interpret | the collector's snapshot and history |
 
 - Facts describe hardware and never decide; the compiler never sees facts or

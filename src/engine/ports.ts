@@ -190,8 +190,9 @@ export const fitPorts = ({
   // The free ports: in a bridge, the free ports that are devices (all on
   // DSA, those beside the switch on swconfig); in a switch VLAN, the
   // switch's free ports, but never one untagged in another VLAN's list or
-  // carrying a line.
-  const freePorts = physicalPorts.filter((port) => !used.has(port.name) && !onSwitch(port.name)).map((p) => p.name);
+  // carrying a line. A USB adapter is a line's or nothing's: plugging one in
+  // never changes the networks.
+  const freePorts = physicalPorts.filter((port) => !port.usb && !used.has(port.name) && !onSwitch(port.name)).map((p) => p.name);
   const untaggedOnSwitch = (net.switch_vlan || [])
     .flatMap((v) => (Array.isArray(v.options.ports) ? strings(v.options.ports) : []))
     .filter((entry) => !entry.split(":")[1]?.includes("t"))

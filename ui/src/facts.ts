@@ -23,10 +23,11 @@ export const meshAbility = (schema: DeviceSchema | undefined, band: Band) => {
   return !radios.length ? ("no-radio" as const) : radios.some((r) => r.mesh !== false) ? ("can" as const) : ("cannot" as const);
 };
 
-/** Its ports by role: the internet's (WAN) and the networks' (LAN). */
+/** Its ports by role: the internet's (WAN), the networks' (LAN), and USB adapters (a line's only). */
 export const portsOf = (schema: DeviceSchema) => ({
   wan: (schema.ports ?? []).filter((p) => p.default_role === "wan").map((p) => p.name),
-  lan: (schema.ports ?? []).filter((p) => p.default_role !== "wan").map((p) => p.name),
+  lan: (schema.ports ?? []).filter((p) => p.default_role !== "wan" && !p.usb).map((p) => p.name),
+  usb: (schema.ports ?? []).filter((p) => p.usb).map((p) => p.name),
 });
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */

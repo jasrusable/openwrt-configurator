@@ -90,6 +90,7 @@ A list of your devices. Models, ports and radios are read from them, so they don
 | `radios.2g.channel` | `"auto"` or 1–13 | – | Pin its 2.4 GHz channel. It must be legal in your country. |
 | `radios.5g.channel` | `"auto"` or a channel, like `36` | – | Pin its 5 GHz channel. It must be legal in your country. |
 | `firmware` | `"hold"`, or a release like `"25.12.5"` | – | Never upgrade it, or pin it to one release. Unset, it follows `system.firmware`. |
+| `extra_packages` | list of package names, like `["kmod-usb-net-rtl8152"]` | – | Drivers and tools for this device, installed beside what its role needs. A package's own `/etc/config` settings are not kept. One you take off the list stays installed until the next firmware upgrade. |
 
 ## internet
 

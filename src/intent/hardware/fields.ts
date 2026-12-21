@@ -34,6 +34,14 @@ export const hardwareFields: FieldInfo[] = [
       `Unset, it upgrades with the rest of the network (${where("firmware")}). Hold keeps what it runs; a pinned release is what it moves to, older ones too (a downgrade, ticked when upgrading).`,
   },
   {
+    path: "hardware.*.extra_packages",
+    label: "Extra packages",
+    description: "Drivers for hardware you added, like a USB network adapter.",
+    openwrt: "apk add",
+    explain:
+      `Installed on this device beside what this app needs, and built into its firmware. For a USB network adapter: add its driver (kmod-usb-net-rtl8152, say), apply, then choose the adapter as a connection's port (${where("internet")}). For drivers and tools only: a package's own settings in /etc/config are not kept, as every apply leaves only what is set here. One taken off the list stays installed until the next firmware upgrade.`,
+  },
+  {
     path: "hardware.*.wifi",
     label: "Broadcast Wi-Fi",
     description: "Your Wi-Fi networks from the router too, where it has radios.",

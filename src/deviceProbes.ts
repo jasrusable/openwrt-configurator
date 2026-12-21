@@ -106,6 +106,16 @@ export const meshSupport: Probe<unknown> = {
   parse: ({ stdout }) => parseJson(stdout.trim() || "{}"),
 };
 
+/**
+ * Wired network adapters on USB, which board.json knows nothing of. The
+ * kernel names what kind any other interface is (DEVTYPE: wlan, wwan, vlan,
+ * bridge); plain Ethernet has none.
+ */
+export const usbPorts: Probe<string[]> = {
+  command: `for d in /sys/class/net/*; do case "$(readlink "$d/device/subsystem")" in */usb) ;; *) continue ;; esac; [ "$(cat "$d/type")" = 1 ] && ! grep -q '^DEVTYPE=' "$d/uevent" && echo "\${d##*/}"; done; true`,
+  parse: ({ stdout }) => lines(stdout).filter((name) => /^[A-Za-z0-9._-]+$/.test(name)),
+};
+
 /** The wifi-device sections, for a device whose board.json has no `wlan`. */
 export const radios: Probe<unknown> = {
   command: `ubus call uci get '{"config": "wireless", "type": "wifi-device"}' || echo '{"values":{}}'`,

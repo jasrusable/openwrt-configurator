@@ -7,6 +7,7 @@ import {
   Probe,
   runProbes,
   systemBoard,
+  usbPorts,
 } from "./deviceProbes";
 import { parseDeviceFacts } from "./facts/board";
 import { Platform, Session } from "./platform";
@@ -40,6 +41,7 @@ export const deviceSchemaProbes = {
   uciWireless: radiosProbe,
   meshSupport,
   wiphys: wiphyChannels,
+  usbPorts,
 };
 
 /** The schema from what `deviceSchemaProbes` read; what was skipped is said. */

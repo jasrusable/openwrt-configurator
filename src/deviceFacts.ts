@@ -38,10 +38,10 @@ const devicesDir = (intentPath: string) => stateLayout(intentPath).devices;
  * What facts files hold. Raised when what is read from a device changes
  * (2: radios from board.json, with their modes; 3: whether each can mesh;
  * 4: switch ports by number, and NICs beside the switch; 5: kept by the
- * store), so older facts are read again: as if never read (`readAt` 0),
+ * store; 6: USB network adapters), so older facts are read again: as if never read (`readAt` 0),
  * their address and host key kept meanwhile, to find the device.
  */
-const factsFormat = 5;
+const factsFormat = 6;
 
 /** Format 4, written before the store as the facts themselves with a `format` beside them. */
 const beforeStore = 4;

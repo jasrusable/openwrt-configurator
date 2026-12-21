@@ -98,7 +98,7 @@ const Found = ({
         </SettingRow>
         <SettingRow label="Ports">
           <Text size="sm" c="dimmed" ff="monospace">
-            {[...ports.wan.map((p) => `${p} (internet)`), ...ports.lan].join(", ") || "—"}
+            {[...ports.wan.map((p) => `${p} (internet)`), ...ports.lan, ...ports.usb.map((p) => `${p} (USB)`)].join(", ") || "—"}
           </Text>
         </SettingRow>
         <SettingRow label="Wi-Fi">

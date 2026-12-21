@@ -198,3 +198,16 @@ test("a device's MACs are in its facts after its next read: a new mesh neighbour
   // What status names neighbours by, read again after locating (src/status/read.ts).
   t.deepEqual(readFacts(nodePlatform, path, ["home-router"])["home-router"]?.macs, ["aa:bb:cc:00:00:09"]);
 });
+
+test("a device that is not what its facts say is known anew at its next read, however fresh they are", async (t) => {
+  const path = intentFile();
+  const key = { type: "ssh-ed25519", key: "ROUTER-KEY" };
+  // As before a USB adapter was unplugged.
+  const before = { ...schema, ports: [...(schema.ports ?? []), { name: "eth9", usb: true }] };
+  writeFacts(nodePlatform, path, { hostname: "home-router", address: "10.0.0.1", readAt: Date.now(), schema: before, hostKey: key });
+  const { platform } = network({ "10.0.0.1": { board: board(schema.name), macs: [], key: "ROUTER-KEY" } });
+  const { plan } = await loadConfigOrThrow({ path, platform: nodePlatform });
+  const devices = provisionableDevices(plan).ready.filter((d) => d.hostname === "home-router");
+  await readEach({ intentPath: path, platform, devices, facts: readFacts(nodePlatform, path, ["home-router"]), timeoutMs: 5000, read: async () => "read" });
+  t.false(readFacts(nodePlatform, path, ["home-router"])["home-router"]!.schema.ports!.some((p) => p.usb));
+});

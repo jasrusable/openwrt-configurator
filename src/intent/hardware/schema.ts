@@ -1,5 +1,6 @@
 // The routers and access points: what each is called and does.
 import { z } from "zod";
+import { apkPackagePattern } from "../../plan/rules";
 import { channelsOf } from "../radios";
 import { firmwareRelease, name } from "../validators";
 
@@ -40,6 +41,8 @@ export const deviceSchema = z
      * upgraded) or one release pinned. Unset, it follows the network.
      */
     firmware: z.union([z.literal("hold"), firmwareRelease(/^\d+\.\d+\.\d+$/, "a release, like 25.12.5")]).optional(),
+    /** Packages for its own hardware (a USB adapter's driver), beside its role's: only ever added. */
+    extra_packages: z.array(z.string().regex(apkPackagePattern, "a package name, like kmod-usb-net-rtl8152")).optional(),
   })
   .strict();
 

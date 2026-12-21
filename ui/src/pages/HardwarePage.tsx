@@ -6,6 +6,7 @@ import {
   SegmentedField,
   SelectField,
   SwitchField,
+  TagsField,
   TextField,
   Value,
   When,
@@ -260,6 +261,11 @@ const DeviceRead = ({ index }: { index: number }) => {
       <SettingRow label="Network ports" openwrt="lan">
         <Text size="sm" c="dimmed" ff="monospace">{ports.lan.join(", ") || "—"}</Text>
       </SettingRow>
+      {ports.usb.length > 0 && (
+        <SettingRow label="USB network adapters">
+          <Text size="sm" c="dimmed" ff="monospace">{ports.usb.join(", ")}</Text>
+        </SettingRow>
+      )}
       <SettingRow label="Wi-Fi">
         <Text size="sm" c="dimmed">{bands.length ? bands.join(", ") : "None"}</Text>
       </SettingRow>
@@ -363,6 +369,9 @@ const hardware = defineList({
       </When>
       <ChannelsSection index={i} />
       <FirmwareSection index={i} />
+      <Section title="Advanced">
+        <TagsField name={`hardware.${i}.extra_packages`} placeholder="kmod-usb-net-rtl8152" />
+      </Section>
       <DeviceFacts index={i} />
       <DeviceFixes index={i} />
     </>

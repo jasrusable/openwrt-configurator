@@ -55,7 +55,9 @@ export const readEach = <T>({
           session = f.session;
           try {
             const known = facts[hostname];
-            if (!known || known.address !== f.address || now() - known.readAt > factsMaxAgeMs) {
+            // What it is can change under the app: an adapter plugged in, a driver installed, a firmware flashed.
+            const changed = JSON.stringify(known?.schema) !== JSON.stringify(f.schema);
+            if (!known || known.address !== f.address || changed || now() - known.readAt > factsMaxAgeMs) {
               rememberLocated(platform, intentPath, f, now());
               clearFailure(platform, intentPath, hostname);
             }
