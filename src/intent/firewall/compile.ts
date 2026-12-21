@@ -197,21 +197,28 @@ export const firewall: Feature = (intent) => {
         redirect: routerOnly(
           named(
             "redirect",
-            sections(port_forwards.map((forward) => ({
-              name: forward.name,
-              ...(forward.enabled ? {} : { enabled: false }),
-              target: "DNAT",
-              src: wan,
-              src_dport: forward.port,
-              proto: forward.protocol === "tcp+udp" ? ["tcp", "udp"] : [forward.protocol],
-              ...(forward.from_addresses?.length ? { src_ip: forward.from_addresses } : {}),
-              // Always one: the schema refuses a forward to an address in no network.
-              dest: networkHolding(networks, forward.to.address)!.id,
-              dest_ip: forward.to.address,
-              dest_port: forward.to.port ?? forward.port,
-              family: "ipv4",
-              reflection: forward.reflection,
-            }))),
+            sections(port_forwards.flatMap((forward) => {
+              // None only in a draft being edited, which the UI compiles
+              // unchecked (patches/marks.ts): a saved one is refused (checks.ts).
+              const target = networkHolding(networks, forward.to.address);
+              if (!target) return [];
+              return [
+                {
+                  name: forward.name,
+                  ...(forward.enabled ? {} : { enabled: false }),
+                  target: "DNAT",
+                  src: wan,
+                  src_dport: forward.port,
+                  proto: forward.protocol === "tcp+udp" ? ["tcp", "udp"] : [forward.protocol],
+                  ...(forward.from_addresses?.length ? { src_ip: forward.from_addresses } : {}),
+                  dest: target.id,
+                  dest_ip: forward.to.address,
+                  dest_port: forward.to.port ?? forward.port,
+                  family: "ipv4",
+                  reflection: forward.reflection,
+                },
+              ];
+            })),
             (f) => String(f.options.name)
           )
         ),

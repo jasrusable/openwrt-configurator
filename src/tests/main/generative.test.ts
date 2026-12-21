@@ -7,7 +7,11 @@
 //
 // ONC_GEN_CASES=2000 npx ava src/tests/main/generative.test.ts  — more cases.
 import test from "ava";
+import { patchMarks } from "../../intent/patches/marks";
+import { intentShape } from "../../intent/schema";
+import type { Intent } from "../../intent/schema";
 import { check, configProblems } from "../helpers/generativeCheck";
+import { generateIntents } from "../helpers/intentGenerator";
 
 const cases = Number(process.env.ONC_GEN_CASES ?? 200);
 const seedOf = (i: number) => 1_000_003 + i;
@@ -45,4 +49,41 @@ test("the checks catch what they are for: a name twice, a dangling reference, a 
       "switch0/2 untagged in VLANs 1, 2",
     ]
   );
+});
+
+type Path = (string | number)[];
+const texts = (value: unknown, path: Path = []): Path[] =>
+  typeof value === "string"
+    ? [path]
+    : Array.isArray(value)
+    ? value.flatMap((v, i) => texts(v, [...path, i]))
+    : value && typeof value === "object"
+    ? Object.entries(value).flatMap(([k, v]) => texts(v, [...path, k]))
+    : [];
+const put = (value: any, [key, ...rest]: Path, text: string): any => {
+  const changed = rest.length ? put(value[key], rest, text) : text;
+  return Array.isArray(value) ? value.map((v, i) => (i === key ? changed : v)) : { ...value, [key]: changed };
+};
+
+// The settings pages compile the draft as it is typed (patches/marks.ts), before any check.
+test("a draft with any text setting empty or half typed still compiles for the pages", (t) => {
+  // A choice is picked, never typed.
+  const picked = (draft: Intent) => {
+    const parsed = intentShape.safeParse(draft);
+    return !parsed.success && parsed.error.issues.some((i) => i.code === "invalid_enum_value");
+  };
+  const crashes = generateIntents(20).flatMap((intent) =>
+    texts(intent).flatMap((path) =>
+      ["", "1"].flatMap((text) => {
+        const draft: Intent = put(intent, path, text);
+        try {
+          patchMarks(draft);
+          return [];
+        } catch (e) {
+          return picked(draft) ? [] : [`${path.join(".")} = "${text}": ${(e as Error).message}`];
+        }
+      })
+    )
+  );
+  t.deepEqual(crashes.slice(0, 10), []);
 });
