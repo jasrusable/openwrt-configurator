@@ -159,19 +159,31 @@ export const following = ({
   hostKeys,
   alsoAt,
   connectAt,
+  isOwnAddress = () => false,
+  lastAt = new Map(),
   log = console.log,
 }: {
   hostKeys: Record<string, { type: string; key: string }>;
   alsoAt: Record<string, string[]>;
   connectAt: (deviceConfig: PlanDevice, hostKey?: { type: string; key: string }) => Promise<Session>;
+  /** Whether an address is this machine's own (a router changing itself). */
+  isOwnAddress?: (address: string) => boolean;
+  /** Where each device last answered: kept here, for whoever asks. */
+  lastAt?: Map<string, string>;
   log?: (line: string) => void;
 }) => {
-  const lastAt = new Map<string, string>();
+  const isThisMachine = new Set<string>();
   return async (deviceConfig: PlanDevice): Promise<Session> => {
     const { hostname } = deviceConfig;
     const hostKey = hostKeys[hostname];
     const found = deviceConfig.ipaddr!;
-    const addresses = [...new Set([lastAt.get(hostname) ?? found, found, ...(hostKey ? alsoAt[hostname] ?? [] : [])])];
+    const known = [...new Set([lastAt.get(hostname) ?? found, found, ...(alsoAt[hostname] ?? []).filter((a) => hostKey || isOwnAddress(a))])];
+    // This machine changing itself is followed to its new address only while
+    // that is its own: another's at the old one must not be logged in to.
+    const own = known.filter(isOwnAddress);
+    if (own.length) isThisMachine.add(hostname);
+    if (!own.length && isThisMachine.has(hostname)) throw new Error(`${hostname}: this machine has none of its addresses now (${known.join(", ")})`);
+    const addresses = own.length ? own : known;
     // Each address's failure is said: a changed key at the next one is the
     // one that matters.
     const attempt = async ([address, ...rest]: string[], failed: string[]): Promise<Session> => {
@@ -313,9 +325,12 @@ export const provisionConfig = async ({
   platform: Platform;
   timing?: ConfirmTiming;
 }) => {
+  const lastAt = new Map<string, string>();
   const connect = following({
     hostKeys,
     alsoAt,
+    lastAt,
+    isOwnAddress: platform.isOwnAddress,
     connectAt: (deviceConfig, hostKey) => connectToDevice({ deviceConfig, identityPath, hostKey, platform }),
   });
 
@@ -384,6 +399,7 @@ export const provisionConfig = async ({
     planned.map(({ deviceConfig, state, ssh }) => ({
       deviceModelId: deviceConfig.modelId,
       ipAddress: deviceConfig.ipaddr,
+      reachedAt: () => lastAt.get(deviceConfig.hostname),
       hostname: deviceConfig.hostname,
       // Deepest in the mesh first, as measured; cabled nodes (depth 0) and
       // those not measured keep the config's order.

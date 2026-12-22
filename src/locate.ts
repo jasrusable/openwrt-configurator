@@ -235,7 +235,8 @@ const locate = async (
       (configured && !isAddress(address)
         ? knownKey(platform, sshConnectOptions({ deviceConfig: deviceConfig as PlanDevice, platform }).knownHostsFile!, address)
         : undefined);
-    if (!pin && !(configured && isAddress(address))) {
+    // This machine's own address needs no key: the session is a shell here, no credential sent.
+    if (!pin && !(configured && isAddress(address)) && !platform.isOwnAddress?.(address)) {
       failures.push(
         `${address} (${why}): not tried, no host key on record to check it against${configured ? `: open it in ${where("hardware")} and confirm its key` : ""}`
       );

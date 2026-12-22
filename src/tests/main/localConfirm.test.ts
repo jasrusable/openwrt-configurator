@@ -28,7 +28,7 @@ test("a remote session is confirmed by reconnecting alone", async (t) => {
   const fake = fakeSession(false, "");
   const session = await reachableSession({
     connect: async () => fake.session,
-    host: "10.0.0.1",
+    host: () => "10.0.0.1",
   })();
   t.is(session, fake.session);
   t.deepEqual(fake.commands, []);
@@ -39,7 +39,7 @@ test("a local session needs its address to answer SSH", async (t) => {
   t.is(
     await reachableSession({
       connect: async () => up.session,
-      host: "10.0.0.1",
+      host: () => "10.0.0.1",
     })(),
     up.session
   );
@@ -47,7 +47,7 @@ test("a local session needs its address to answer SSH", async (t) => {
 
   const down = fakeSession(true, "ONC_SSH_DOWN\n");
   await t.throwsAsync(
-    reachableSession({ connect: async () => down.session, host: "10.0.0.1" })(),
+    reachableSession({ connect: async () => down.session, host: () => "10.0.0.1" })(),
     { message: /not answering SSH/ }
   );
   t.true(down.disposed());

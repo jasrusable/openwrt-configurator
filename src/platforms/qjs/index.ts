@@ -22,7 +22,7 @@ import {
 import { http } from "./http";
 import { removeTmpDir, resolveArgv, spawn, spawnDetached } from "./process";
 import { fileExists, os, sleep, steadyNow } from "./runtime";
-import { connect } from "./ssh";
+import { connect, isLocal } from "./ssh";
 
 export const qjsPlatform: Platform = {
   os: os.platform,
@@ -91,6 +91,7 @@ export const qjsPlatform: Platform = {
   },
 
   connect,
+  isOwnAddress: isLocal,
 
   writeFileAtomic,
   readStdin: () => std.fdopen(0, "r")?.readAsString() ?? "",

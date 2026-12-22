@@ -105,6 +105,8 @@ export const logOut = async () => {
   // Not reached, the session is still open: said, not shown as a logout.
   const response = await call("api/logout", { method: "POST" });
   if (!response.ok && response.status !== 401) throw new Error("Could not log out: the router did not end the session.");
+  // A client's page has its MAC in its address.
+  location.hash = "#/overview";
   forgetDeviceReads();
   forgetEdits();
   loginListeners.forEach((listener) => listener());

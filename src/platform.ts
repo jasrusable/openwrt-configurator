@@ -189,6 +189,8 @@ export type Platform = {
   onStop: (handler: (signal: string) => void) => void;
 
   connect: (target: SshTarget) => Promise<Session>;
+  /** Whether an address is this machine's own, so that a connection to it is a local session; absent where none ever is (Node). */
+  isOwnAddress?: (host: string) => boolean;
 
   /**
    * Replace a file in one step (write a temporary file, then rename it), so a

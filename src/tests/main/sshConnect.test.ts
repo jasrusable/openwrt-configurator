@@ -203,3 +203,25 @@ test("an apply's connections follow a device that moved, only held to its key", 
   await t.throwsAsync(unpinned(ap), { message: /192\.0\.2\.67 is not answering/ });
   t.deepEqual(tried, ["192.0.2.67"]);
 });
+
+test("a router changing its own address is followed only among its own: another's at the old one is never logged in to", async (t) => {
+  const own = new Set(["192.0.2.1"]);
+  const tried: string[] = [];
+  const lastAt = new Map<string, string>();
+  const connect = following({
+    hostKeys: {},
+    alsoAt: { ap: ["198.51.100.1"] },
+    connectAt: async (d: PlanDevice) => (tried.push(d.ipaddr!), {}) as never,
+    isOwnAddress: (a) => own.has(a),
+    lastAt,
+    log: () => {},
+  });
+  const router = { ...device({ ssh_auth: { username: "root" } }), hostname: "ap", ipaddr: "192.0.2.1" };
+  await connect(router);
+  own.clear();
+  await t.throwsAsync(connect(router), { message: /none of its addresses/ }, "between the two");
+  own.add("198.51.100.1");
+  await connect(router);
+  t.deepEqual(tried, ["192.0.2.1", "198.51.100.1"]);
+  t.is(lastAt.get("ap"), "198.51.100.1", "where the confirm asks whether SSH answers");
+});

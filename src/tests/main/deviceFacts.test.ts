@@ -208,3 +208,13 @@ test("a device that is not what its facts say is known anew at its next read, ho
   await readEach({ intentPath: path, platform, devices, facts: readFacts(nodePlatform, path, ["home-router"]), timeoutMs: 5000, read: async () => "read" });
   t.false(readFacts(nodePlatform, path, ["home-router"])["home-router"]!.schema.ports!.some((p) => p.usb));
 });
+
+test("a device renamed to a removed one's name keeps its own key and address, not the removed one's", (t) => {
+  const path = intentFile();
+  const known = (hostname: string, key: string, address: string) =>
+    writeFacts(nodePlatform, path, { hostname, readAt: 1, schema, address, hostKey: { type: "ssh-ed25519", key } });
+  known("ap-1", "GONE", "10.0.0.8");
+  known("ap-2", "MINE", "10.0.0.9");
+  renameFacts(nodePlatform, path, "ap-2", "ap-1");
+  t.like(readFacts(nodePlatform, path, ["ap-1"])["ap-1"], { address: "10.0.0.9", hostKey: { type: "ssh-ed25519", key: "MINE" } });
+});

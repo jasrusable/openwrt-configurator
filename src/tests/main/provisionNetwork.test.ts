@@ -595,3 +595,22 @@ test("what a device says reaches the log with the run's secrets hidden: secret o
     "passwd: <redacted> is too weak; psk <redacted> for Home"
   );
 });
+
+test.serial("a device never changed is stood down before a lost one is waited for, so its watchdog never fires", async (t) => {
+  const router = fakeDevice({ hostname: "router" });
+  // The first access point's change cuts it off, and the one behind it, for good.
+  const behind = fakeDevice({ hostname: "far-ap" });
+  const cutOff = (d: ReturnType<typeof fakeDevice>) => (d.dropSessions(), (d.reachable = false));
+  const lost: ReturnType<typeof fakeDevice> = fakeDevice({ hostname: "ap", onEvent: (e) => e === "commit" && void [lost, behind].forEach(cutOff) });
+  const clock = virtualClock();
+  await quietly(() =>
+    provisionNetwork({ devices: [lost, behind, router].map((d) => d.options(clock)), confirm: true, confirmTimeoutSeconds: 60 })
+  );
+  t.false(router.events.includes("watchdog-fired"), router.events.join(" "));
+  t.true(router.events.includes("disarm"));
+});
+
+test.serial("a commit that fails still says that root's password changed", async (t) => {
+  const error = await failure(t, run([fakeDevice({ hostname: "ap", runsAfter: true, failOn: "commit" })]));
+  t.regex(error!.message, /what a changed file's run_after did stays/);
+});

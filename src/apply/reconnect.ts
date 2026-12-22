@@ -81,13 +81,13 @@ export const reconnectUntil = async ({
  * or cabling change that only affects other hosts, since the check is local.
  */
 export const reachableSession =
-  ({ connect, host }: { connect: () => Promise<Session>; host: string }) =>
+  ({ connect, host }: { connect: () => Promise<Session>; /** Asked once connected: it can have moved with this change. */ host: () => string }) =>
   async () => {
     const session = await connect();
     if (!session.local) return session;
-    if (!(await runProbe(session, answersSsh(host)))) {
+    if (!(await runProbe(session, answersSsh(host())))) {
       session.dispose();
-      throw new Error(`${host} is not answering SSH on port 22.`);
+      throw new Error(`${host()} is not answering SSH on port 22.`);
     }
     return session;
   };

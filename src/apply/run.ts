@@ -22,6 +22,8 @@ export type DeviceRunOptions = {
   /** Checked against board.json when the config declares one. */
   deviceModelId?: string;
   ipAddress: string;
+  /** Where it last answered, which a change to its own address moves. */
+  reachedAt?: () => string | undefined;
   hostname: string;
   /** An already-connected session, reused from device introspection. */
   ssh: Session;

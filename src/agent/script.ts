@@ -708,6 +708,8 @@ disarm() {
 	p="$(cat "$R/${watchdogPidFile}" 2>/dev/null)"; s="$(cat "$R/sleep.pid" 2>/dev/null)"
 	if died_asleep; then say "its watchdog had died before restoring anything: the change stays"; stood_down; return; fi
 	is_watchdog "$p" || { echo ONC_FIRED; return; }
+	# What was applied is on flash before the watchdog drops the copy it would restore.
+	sync
 	stand_down
 	# Disarmed only on evidence: it still sleeps with the flag set (and stands
 	# down when it wakes), or it said so as it stood down. Asked in that

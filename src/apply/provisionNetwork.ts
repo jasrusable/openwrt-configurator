@@ -89,6 +89,9 @@ type Outcome = "confirmed" | "rolled back" | "rolling back" | "untouched";
 
 const summary = (outcomes: [DeviceRun, Outcome][]) => outcomes.map(([run, outcome]) => `  ${run.hostname}: ${outcome}`).join("\n");
 
+/** How long a device never changed gets to answer its first disarm. */
+const quickDisarmMs = 5_000;
+
 /**
  * Undo the run: roll back every committed device (latest first, now rather
  * than at its deadline) and disarm the ones never touched.
@@ -104,6 +107,13 @@ const abort = async ({
   unreachable?: DeviceRun[];
 }) => {
   const outcomes: [DeviceRun, Outcome][] = [];
+  // The ones never changed first, over the session each has: waiting out a
+  // committed device that is lost would outlast their watchdogs too, and
+  // restart devices nothing was done to. One that does not answer now is
+  // asked again below (a disarm twice is one).
+  if (committed.length + unreachable.length > 0) {
+    await Promise.all(untouched.map((run) => Promise.race([agent.call(run.ssh, agent.disarm(run.runId)), run.sleep(quickDisarmMs)]).catch(() => undefined)));
+  }
   for (const { run, session } of [...committed].reverse()) {
     outcomes.push([run, (await rollBackNow(run, session)) ? "rolled back" : "rolling back"]);
   }

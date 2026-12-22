@@ -38,7 +38,7 @@ export const confirmDevice = async (run: DeviceRun): Promise<PhaseResult<Session
     // Started before the settle and the confirming reconnect: what they
     // change (a stopped firewall's rules) is then inside the rollback.
     beforeSettle: (first) => startServices(run, first),
-    confirmWith: reachableSession({ connect, host: ipAddress }),
+    confirmWith: reachableSession({ connect, host: () => run.reachedAt?.() ?? ipAddress }),
     // Leave a margin so the last attempt still lands before the watchdog fires.
     deadline: (run.deadline ?? run.now()) - reconnectIntervalMs * 2,
     sleep,

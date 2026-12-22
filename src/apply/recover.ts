@@ -28,7 +28,7 @@ const reportDisarm = (run: DeviceRun, result: "disarmed" | "fired", { untouched 
 export const waitForRecovery = async (run: DeviceRun) => {
   const { connect, ipAddress, hostname, sleep, rollbackMode, recoverSeconds } = run;
   if (rollbackMode === "reboot") return false;
-  const reachable = reachableSession({ connect, host: ipAddress });
+  const reachable = reachableSession({ connect, host: () => run.reachedAt?.() ?? ipAddress });
   let restarted = false;
   const back = await reconnectUntil({
     // Each attempt a new connection, until one finds the restore done.

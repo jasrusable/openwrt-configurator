@@ -218,6 +218,37 @@ test("not confirmed in time: config, files, packages, boot links, services and s
   t.deepEqual(onc(d.tmp), [], "it cleans up after itself");
 });
 
+test("a rollback leaves root's password file saying the password that is set, so going back to the old one sets it", async (t) => {
+  const d = device();
+  const path = "/etc/onc/root-password";
+  mkdirSync(`${d.root}/etc/onc`, { recursive: true });
+  writeFileSync(`${d.root}${path}`, "one\n");
+  writeFileSync(`${d.root}/etc/other`, "one\n");
+  await d.run("begin");
+  await d.arm([`restore ${path}`, "restore /etc/other"], "--timeout", "60", "--mode", "reload", "--recover", "1");
+  const write = (file: string, content: string): AgentRecord => ({ kind: "write", path: file, mode: "0600", content, runAfter: `cat "${d.root}${file}" >> "${d.state}/set"` });
+  await d.steps("stage", [write(path, "two\n"), write("/etc/other", "two\n")]);
+  await d.run("rollback-now");
+  await until(() => !existsSync(d.agent));
+  t.is(readFileSync(`${d.root}${path}`, "utf8"), "two\n", "what no rollback undoes");
+  t.is(readFileSync(`${d.root}/etc/other`, "utf8"), "one\n", "any other file is as it was");
+});
+
+test("on flash before it counts: the rollback copy before it has its name, what was applied before that copy goes", async (t) => {
+  const d = device();
+  const flash = `${d.root}/etc/onc/rollback`;
+  // What is on flash at each sync.
+  stub(d.bin, "sync", `echo "sync: $(cd "${flash}" 2>/dev/null && ls -d */* | tr '\\n' ' ')" >> "${d.base}/syncs"`);
+  await armed(d, "--timeout", "60", "--mode", "reload", "--recover", "1");
+  const syncs = () => readFileSync(`${d.base}/syncs`, "utf8").trim().split("\n");
+  t.regex(syncs()[1] ?? "", /extra\.onc-new/, "whole, not yet named");
+  const before = syncs().length;
+  t.true((await d.run("disarm")).includes("ONC_DISARMED"));
+  const after = syncs().slice(before);
+  t.regex(after[0], /config/, "written out while the copy is still there");
+  t.is(after[after.length - 1].trim(), "sync:", "and once it is gone");
+});
+
 test("rolled back now: restored at once, and told it recovered only once restored", async (t) => {
   const d = device();
   await armed(d, "--timeout", "60", "--mode", "reload-then-reboot", "--recover", "10");
@@ -554,6 +585,21 @@ test("stage: a dropped file that stood over a stock one gives the stock one back
   t.regex(out.stdout, /^ONC_OK$/m, out.stderr);
   t.is(readFileSync(`${d.root}/usr/libexec/platform/packet-steering.sh`, "utf8"), "stock\n");
   t.false(existsSync(`${d.root}/etc/ours-only`));
+});
+
+test("stage: an init script that stood over the image's gives it back enabled, as it was, and running", async (t) => {
+  const d = device();
+  await d.run("begin");
+  mkdirSync(`${d.root}/rom/etc/init.d`, { recursive: true });
+  const init = (who: string, enabled: boolean) => `echo "${who} $*" >> "${d.base}/log"\ncase "$1" in enabled) ${enabled} ;; esac`;
+  for (const [name, enabled] of [["svc", true], ["other", false]] as const) {
+    stub(`${d.root}/etc/init.d`, name, init(`our-${name}`, enabled));
+    stub(`${d.root}/rom/etc/init.d`, name, init(`stock-${name}`, enabled));
+  }
+  const out = await d.steps("stage", [{ kind: "remove-file", path: "/etc/init.d/svc" }, { kind: "remove-file", path: "/etc/init.d/other" }]);
+  t.regex(out.stdout, /^ONC_OK$/m, out.stderr);
+  t.regex(d.log(), /our-svc disable\nstock-svc enable\nstock-svc start/);
+  t.notRegex(d.log(), /stock-other/, "one that was off stays off");
 });
 
 test("stage: a run_after that leaves a process running never holds the call open", async (t) => {

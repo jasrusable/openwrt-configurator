@@ -64,7 +64,7 @@ const localAddresses = () => {
   return [...stdout.matchAll(/\binet6? ([^/\s]+)/g)].map((m) => m[1]);
 };
 
-const isLocal = (host: string) =>
+export const isLocal = (host: string) =>
   ["localhost", "127.0.0.1", "::1"].includes(host) ||
   localAddresses().includes(host);
 
