@@ -226,11 +226,16 @@ test("on this machine: a detached program is found by its run id while it runs, 
   // It runs until told to stop: no race between its life and the checks.
   const program = `setInterval(() => require("fs").existsSync(${JSON.stringify(stop)}) && process.exit(0), 20)`;
   const pid = nodePlatform.spawnDetached([process.execPath, "-e", program, "--", "--run-id", "abc123"], { log: join(dir, "log") });
-  t.true((await nodePlatform.commandLineOf(pid))?.includes("--run-id abc123"));
+  const settles = async (done: (line: string | undefined) => boolean) => {
+    const until = Date.now() + 10_000;
+    let line = await nodePlatform.commandLineOf(pid);
+    for (; !done(line) && Date.now() < until; line = await nodePlatform.commandLineOf(pid)) await new Promise((r) => setTimeout(r, 50));
+    return line;
+  };
+  // Linux gives an empty command line until the program is loaded, a moment after it was started.
+  t.true((await settles((line) => line !== undefined))?.includes("--run-id abc123"));
   writeFileSync(stop, "");
-  const until = Date.now() + 10_000;
-  while ((await nodePlatform.commandLineOf(pid)) !== undefined && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
-  t.is(await nodePlatform.commandLineOf(pid), undefined);
+  t.is(await settles((line) => line === undefined), undefined);
 });
 
 test("an apply is running while its lock is held by a live run: not before, not once it ended or died", async (t) => {
