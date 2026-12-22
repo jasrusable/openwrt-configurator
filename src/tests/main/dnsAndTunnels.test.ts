@@ -34,6 +34,14 @@ test("encrypted DNS has a fallback provider, asked only when the first does not 
   t.is(dnsmasq.strictorder, true, "in that order: the fallback sees nothing while the provider answers");
 });
 
+test("answers expired up to an hour ago are still given, whoever is asked", (t) => {
+  for (const upstream of [{ type: "provider" }, { type: "encrypted", provider: "cloudflare" }, { type: "custom", servers: ["192.0.2.1"] }] as const) {
+    const intent = sampleIntent();
+    const [dnsmasq] = sections(intentSchema.parse({ ...intent, dns: { ...intent.dns, upstream } }), "dhcp", "dnsmasq");
+    t.is(dnsmasq.extraconftext, "use-stale-cache=3600", upstream.type);
+  }
+});
+
 test("the fallback: chosen, automatic (another provider), or none", (t) => {
   t.is(fallbackOf({ type: "encrypted", provider: "quad9" }), "cloudflare");
   t.is(fallbackOf({ type: "encrypted", provider: "google" }), "cloudflare");

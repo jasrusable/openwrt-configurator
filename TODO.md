@@ -177,6 +177,11 @@ over `src/server/`, and the React UI in `ui/`.
 - [ ] Wi-Fi security choices: PMF optional on WPA2; WPA3 compatibility mode
       (`sae-compat`) over mixed; fast roaming off on MT7981 beyond WPA3
       (openwrt#22308, mt76#1098 with WPA2-PSK).
+- [ ] https-dns-proxy gives no answer when the provider refuses a lookup (a 403
+      from Quad9, 2026-12-22: "Response was faulty, skipping DNS reply"), so
+      the fallback waits for the client to ask again (1 to 5 s). Answered
+      SERVFAIL or REFUSED, dnsmasq goes to the fallback at once (REFUSED
+      verified on 25.12.6, with strictorder): suggest it upstream.
 - [ ] Rig check: a network kept on the router's DNS, with IPv6 (the DNAT
       without `dest_ip` is verified for IPv4 only).
 - [ ] Note only: stmmac's "Timeout accessing MAC_VLAN_Tag_Filter" on the R6S's

@@ -101,9 +101,13 @@ export const dns: Feature = (intent) => {
             domain,
             expandhosts: true,
             nonegcache: false,
-            // Most answers from the router, and still for a while when the
-            // provider blips; ~1 MB at this size.
+            // dnsmasq's most; ~1 MB.
             cachesize: 10000,
+            // An answer expired up to an hour ago is given at once and asked
+            // again behind it, so names in use keep working while the
+            // provider blips (dnsmasq's default is a day: too old). The init
+            // script has no option for it; verified on 25.12.6.
+            extraconftext: "use-stale-cache=3600",
             authoritative: true,
             readethers: true,
             // In RAM, as stock: a lease file on flash is written on every lease.

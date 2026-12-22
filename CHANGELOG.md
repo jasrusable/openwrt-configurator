@@ -11,10 +11,12 @@ Updating changes nothing on your devices until you apply.
 ### Changed
 
 - Encrypted DNS: the automatic fallback is now Google when Cloudflare is the provider, and Cloudflare when Google is. It was Quad9, which fails some lookups. To keep Quad9, choose it as the fallback
+- Names looked up recently keep working when the DNS provider stops answering for a while: the router gives an answer that expired up to an hour ago, and asks for a new one behind it
 
 ### On your devices
 
 - With encrypted DNS and an automatic fallback, the next apply changes the fallback from Quad9 to Google or Cloudflare. That provider then sees the lookups yours does not answer
+- The router's DNS starts giving answers that expired up to an hour ago while it asks again (dnsmasq's `use-stale-cache`)
 
 ## 0.1.8 - 2026-12-22
 
