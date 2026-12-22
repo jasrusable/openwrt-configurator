@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { firmwareRows, RunningFacts, updatesAvailable } from "../../../src/firmware/target";
 import type { Intent } from "../../../src/intent/schema";
 import { useDraftValue } from "../form/draft";
-import { loadReleases, startUpgrade } from "./api";
+import { loadReleases, startUpgrade, stopWaiting } from "./api";
 import { intentKey } from "./intent";
 import { provisionKey } from "./provision";
 import { useDevices } from "./devices";
@@ -33,6 +33,12 @@ export const useStartUpgrade = () => {
     // Refused as the file changed elsewhere: read it again for the next try.
     onError: () => queryClient.invalidateQueries({ queryKey: intentKey }),
   });
+};
+
+/** Stop an upgrade that is still waiting for its images. */
+export const useStopWaiting = () => {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: stopWaiting, onSettled: () => queryClient.invalidateQueries({ queryKey: provisionKey }) });
 };
 
 /** Whether updates are available (src/firmware/target.ts updatesAvailable): what every update dot says. */

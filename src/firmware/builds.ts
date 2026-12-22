@@ -133,10 +133,12 @@ export const buildOnAsu = async ({
   image,
   platform,
   log = () => {},
+  stopped,
 }: {
   image: ImagePlan;
   platform: Pick<Platform, "http" | "sleep">;
   log?: (line: string) => void;
+  stopped?: () => boolean;
 }) => {
   const profile = await findProfile({ version: image.version, target: image.target, board: image.board, platform });
   log(`${image.board} ${image.version}: building on ASU (${image.target}/${profile})`);
@@ -144,6 +146,7 @@ export const buildOnAsu = async ({
     req: { version: image.version, target: image.target, profile, packages: image.packages, defaults: image.defaults },
     platform,
     log: (line) => log(`${image.board} ${image.version}: ${line}`),
+    stopped,
   });
   return { build, sysupgrade: pickSysupgradeImage(build) };
 };

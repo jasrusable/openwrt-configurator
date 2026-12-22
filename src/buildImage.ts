@@ -2,11 +2,9 @@ import { z } from "zod";
 import { attempt, messageOf } from "./result";
 import { downloadsUrl, findProfile } from "./firmware/profiles";
 import { dirname } from "./posixPath";
-import { HttpResponse, Platform } from "./platform";
+import { HttpResponse, NetworkError, Platform } from "./platform";
 
 type Http = Pick<Platform, "http" | "sleep">;
-
-const TRANSIENT_STATUSES = new Set([502, 503, 504]);
 
 /** ASU's answer when its queue is full: nothing was queued, and places open all the time. */
 const queueFullStatus = 529;
@@ -16,57 +14,20 @@ const queueFullStatus = 529;
  * included: when it is full (200 builds) it is half an hour long or more.
  */
 export const buildPatienceMs = 90 * 60_000;
+/** How long the server may go without a usable answer: past it, this is no blip. */
+const troublePatienceMs = 15 * 60_000;
 const queueFullRetryMs = 15_000;
 const queuedPollMs = 10_000;
 const buildingPollMs = 3_000;
+const troubleRetryMaxMs = 30_000;
 /** How often a wait says how far it is. */
 const sayEveryMs = 60_000;
-
-/** One build's wait: until when, on which clock, and where it says how it goes. */
-type Wait = { deadline: number; now: () => number; log: (line: string) => void };
+/** A wait is slept in naps this long, so one asked to stop does at once. */
+const napMs = 2_000;
+/** The most one turn of a wait counts for: the machine slept through the rest (or its clock was set). */
+const turnMaxMs = 120_000;
 
 const minutes = (ms: number) => Math.round(ms / 60_000);
-
-const withRetry = async <T>(
-  fn: () => Promise<T>,
-  {
-    attempts = 4,
-    baseMs = 1000,
-    isTransient,
-    label,
-    sleep,
-  }: {
-    attempts?: number;
-    baseMs?: number;
-    isTransient: (e: unknown) => boolean;
-    label: string;
-    sleep: (ms: number) => Promise<void>;
-  }
-): Promise<T> => {
-  let lastErr: unknown;
-  for (let i = 0; i < attempts; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      lastErr = e;
-      if (!isTransient(e) || i === attempts - 1) throw e;
-      const wait = baseMs * Math.pow(2, i);
-      console.warn(
-        `[${label}] transient error (attempt ${i + 1}/${attempts}): ${
-          messageOf(e)
-        } — retrying in ${wait}ms`
-      );
-      await sleep(wait);
-    }
-  }
-  throw lastErr;
-};
-
-type HttpError = Error & {
-  transient: boolean;
-  status?: number;
-  data?: unknown;
-};
 
 const parseBody = (body: string): unknown => {
   try {
@@ -76,10 +37,7 @@ const parseBody = (body: string): unknown => {
   }
 };
 
-/**
- * One HTTP call. A status outside `accept` throws, and is retryable only if it
- * is one of `TRANSIENT_STATUSES`; network failures carry their own flag.
- */
+/** One HTTP call. A status outside `accept` throws. */
 const request = async ({
   method,
   url,
@@ -96,19 +54,10 @@ const request = async ({
   const response = await platform.http.request({ method, url, json });
   const data = parseBody(response.body);
   if (!accept.includes(response.status)) {
-    throw Object.assign(
-      new Error(`${method} ${url} failed with status ${response.status}`),
-      {
-        transient: TRANSIENT_STATUSES.has(response.status),
-        status: response.status,
-        data,
-      }
-    );
+    throw new Error(`${method} ${url} failed with status ${response.status}`);
   }
   return { ...response, data };
 };
-
-const isTransient = (e: unknown) => (e as HttpError)?.transient === true;
 
 const ASU_BASE = "https://sysupgrade.openwrt.org";
 
@@ -183,139 +132,133 @@ export type BuildRequest = {
   defaults: string;
 };
 
-const requestBuild = async ({
-  req,
-  platform,
-  wait: { deadline, now, log },
-}: {
-  req: BuildRequest;
-  platform: Http;
-  wait: Wait;
-}): Promise<{ requestHash: string }> => {
-  const post = () =>
-    request({
-      method: "POST",
-      url: `${ASU_BASE}/api/v1/build`,
-      json: req,
-      accept: [200, 202, queueFullStatus],
-      platform,
-    });
-
-  try {
-    let saidFull = false;
-    for (;;) {
-      const response = await withRetry(post, {
-        isTransient,
-        label: "asu build",
-        sleep: platform.sleep,
-      });
-      if (response.status === queueFullStatus) {
-        if (now() >= deadline) throw new Error("its queue stayed full: try again later");
-        if (!saidFull) log(`the build server's queue is full: asking again for up to ${minutes(deadline - now())} minutes`);
-        saidFull = true;
-        await platform.sleep(queueFullRetryMs);
-        continue;
-      }
-      const requestHash =
-        (response.data as { request_hash?: string })?.request_hash ||
-        response.headers["x-request-hash"];
-      if (!requestHash) {
-        throw new Error(
-          `ASU build response missing request_hash: ${JSON.stringify(
-            response.data
-          )}`
-        );
-      }
-      return { requestHash };
-    }
-  } catch (e) {
-    const he = e as HttpError;
-    const status = he.status;
-    const data = he.status === undefined ? he.message : he.data;
-    const dataStr = typeof data === "string" ? data : JSON.stringify(data);
-    if (
-      status === 400 &&
-      typeof dataStr === "string" &&
-      dataStr.toLowerCase().includes("defaults")
-    ) {
-      throw new Error(
-        `ASU rejected uci-defaults (status 400): ${dataStr}. The server may have allow_defaults=false; if you control it, enable that setting.`
-      );
-    }
-    throw new Error(`ASU build request failed: ${status === undefined ? "" : `${status} `}${dataStr}`);
-  }
-};
-
 /** Where a build not done yet is: how many are ahead of it, while it is queued. */
 const queuedSchema = z.object({ detail: z.literal("queued"), queue_position: z.number().optional() });
 
-const pollBuild = async ({
-  requestHash,
-  platform,
-  wait: { deadline, now, log },
-}: {
-  requestHash: string;
-  platform: Http;
-  wait: Wait;
-}): Promise<BuildResult> => {
-  let said: { at: number; line: string } | undefined;
-  for (;;) {
-    const response = await withRetry(
-      () =>
-        request({
-          method: "GET",
-          url: `${ASU_BASE}/api/v1/build/${requestHash}`,
-          accept: [200, 202, 400, 500],
-          platform,
-        }),
-      // Two minutes of tries: a dropped connection should not lose a place long waited for.
-      { attempts: 8, isTransient, label: `asu poll ${requestHash}`, sleep: platform.sleep }
-    );
-    if (response.status === 200) {
-      return buildResultSchema.parse(response.data);
-    }
-    if (response.status >= 400) {
-      throw new Error(
-        `ASU build failed (status ${response.status}): ${
-          typeof response.data === "string"
-            ? response.data
-            : JSON.stringify(response.data)
-        }`
-      );
-    }
-    // Asked before giving up: this machine may have slept past the deadline, and the build be done.
-    if (now() >= deadline) {
-      throw new Error(`ASU did not finish the build in time (request ${requestHash}): its queue may be long, try again later`);
-    }
-    const queued = queuedSchema.safeParse(response.data);
-    const line = !queued.success
-      ? "being built"
-      : queued.data.queue_position === undefined
-        ? "queued on the build server"
-        : `queued on the build server, ${queued.data.queue_position} ahead of it`;
-    if (line !== said?.line && (!said || !queued.success || now() - said.at >= sayEveryMs)) {
-      log(line);
-      said = { at: now(), line };
-    }
-    await platform.sleep(queued.success ? queuedPollMs : buildingPollMs);
-  }
+/** ASU's own words for a failure: what it was, and the end of the image builder's output (not of ASU's traceback after it). */
+const asuWords = (data: unknown): string => {
+  if (!data || typeof data !== "object") return String(data);
+  const { detail, stderr } = data as { detail?: unknown; stderr?: unknown };
+  if (typeof detail !== "string") return JSON.stringify(data);
+  const output = typeof stderr === "string" ? stderr.split("Traceback (most recent call last)")[0] : "";
+  return [detail, ...output.split("\n").filter((line) => line.trim()).slice(-8)].join("\n");
 };
 
-/** One image built on ASU, waited for: a place in its queue, its turn, and the build. */
+/** Why an answer is none (a proxy's or a crash's, or asked too often), if so: asked again. ASU's own failures say a `detail`. */
+const notAnswered = ({ status }: HttpResponse, data: unknown): string | undefined =>
+  [429, 502, 503, 504].includes(status) || (status >= 500 && status !== queueFullStatus && !(data as { detail?: unknown } | null)?.detail)
+    ? `status ${status}`
+    : undefined;
+
+/** What a wait that was asked to stop ends with. */
+export const stoppedWaiting = "no longer waited for";
+
+/**
+ * One image built on ASU, waited for: a place in its queue, its turn, and the
+ * build. Whatever goes wrong meanwhile that may pass (this machine asleep or
+ * offline, the server restarting) is asked again: ASU names a build by what
+ * went into it, so asking anew finds the same one, or its place in the queue.
+ */
 export const buildOnServer = async ({
   req,
   platform,
   log = () => {},
   now = Date.now,
+  stopped = () => false,
 }: {
   req: BuildRequest;
   platform: Http;
   log?: (line: string) => void;
   now?: () => number;
+  /** Asked throughout: once true, the wait ends (`stoppedWaiting`). */
+  stopped?: () => boolean;
 }): Promise<BuildResult> => {
-  const wait: Wait = { deadline: now() + buildPatienceMs, now, log };
-  const { requestHash } = await requestBuild({ req, platform, wait });
-  return pollBuild({ requestHash, platform, wait });
+  /** The build asked for; none until ASU took it, or once it forgot it. */
+  let requestHash: string | undefined;
+  let waited = 0;
+  let turnFrom = now();
+  let trouble: { since: number; tries: number } | undefined;
+  let said: { at: number; what: string; line: string } | undefined;
+
+  /** What it waits for, said as that changes; how far it is, once a minute. */
+  const say = (what: string, line: string) => {
+    if (line === said?.line || (what === said?.what && waited - said.at < sayEveryMs)) return;
+    log(line);
+    said = { at: waited, what, line };
+  };
+  const pause = async (ms: number) => {
+    for (let left = ms; left > 0 && !stopped(); left -= napMs) await platform.sleep(Math.min(napMs, left));
+  };
+  const ask = async () => {
+    const url = `${ASU_BASE}/api/v1/build`;
+    const answer = await attempt(
+      () => platform.http.request(requestHash ? { method: "GET", url: `${url}/${requestHash}` } : { method: "POST", url, json: req }),
+      (e) => ({ transient: (e as Partial<NetworkError>)?.transient === true, why: messageOf(e) })
+    );
+    if (!answer.ok) {
+      if (!answer.error.transient) throw new Error(`ASU could not be asked: ${answer.error.why}`);
+      return { status: 0, data: undefined, headers: {} as Record<string, string>, unanswered: answer.error.why };
+    }
+    const data = parseBody(answer.value.body);
+    return { ...answer.value, data, unanswered: notAnswered(answer.value, data) };
+  };
+
+  for (;;) {
+    if (stopped()) throw new Error(stoppedWaiting);
+    const { status, data, headers, unanswered } = await ask();
+    const at = now();
+    waited += Math.min(Math.max(at - turnFrom, 0), turnMaxMs);
+    turnFrom = at;
+    const late = waited >= buildPatienceMs;
+
+    if (unanswered) {
+      trouble = { since: trouble?.since ?? waited, tries: (trouble?.tries ?? 0) + 1 };
+      if (late || waited - trouble.since >= troublePatienceMs) throw new Error(`the build server does not answer (${unanswered}): try again later`);
+      say("trouble", `the build server did not answer (${unanswered}): asking again`);
+      await pause(Math.min(1000 * 2 ** (trouble.tries - 1), troubleRetryMaxMs));
+      continue;
+    }
+    trouble = undefined;
+
+    if (status === queueFullStatus) {
+      if (late) throw new Error("the build server's queue stayed full: try again later");
+      say("full", `the build server's queue is full: asking again for up to ${minutes(buildPatienceMs - waited)} minutes`);
+      await pause(queueFullRetryMs);
+      continue;
+    }
+
+    if (!requestHash) {
+      if (status !== 200 && status !== 202) {
+        const words = asuWords(data);
+        const hint =
+          status === 400 && words.toLowerCase().includes("defaults")
+            ? " The server may have allow_defaults=false; if you control it, enable that setting."
+            : "";
+        throw new Error(`ASU refused the build (status ${status}): ${words}${hint}`);
+      }
+      requestHash = (data as { request_hash?: string } | null)?.request_hash || headers["x-request-hash"];
+      if (!requestHash) throw new Error(`ASU build response missing request_hash: ${JSON.stringify(data)}`);
+      continue;
+    }
+
+    if (status === 200) return buildResultSchema.parse(data);
+    if (status !== 202 && status !== 404) throw new Error(`ASU build failed (status ${status}): ${asuWords(data)}`);
+    if (late) throw new Error(`ASU did not finish the build in time (request ${requestHash}): its queue may be long, try again later`);
+    if (status === 404) {
+      // Done and forgotten (it keeps one with a first-boot script for half an hour), or the server started afresh.
+      say("forgotten", "the build server no longer knows the build: asking for it again");
+      requestHash = undefined;
+      await pause(queuedPollMs);
+      continue;
+    }
+    const queued = queuedSchema.safeParse(data);
+    if (!queued.success) say("building", "being built");
+    else {
+      const ahead = queued.data.queue_position;
+      say("queued", ahead === undefined ? "queued on the build server" : `queued on the build server, ${ahead} ahead of it`);
+    }
+    await pause(queued.success ? queuedPollMs : buildingPollMs);
+  }
 };
 
 const HEAD_BYTES = 512;

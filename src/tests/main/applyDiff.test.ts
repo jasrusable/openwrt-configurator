@@ -380,7 +380,7 @@ test("the plan: a device whose package feeds do not answer is still reviewed, th
   const plan = buildApplyPlan({ reads: [ok(readOf({ space: "no-feeds" }))], edits: [], readAt: 1 });
   t.deepEqual(plan.needs, [{ kind: "feeds", device: "home-ap-1" }]);
   t.is(plan.summary.blocked, undefined);
-  t.regex(planText(plan), /home-ap-1 needs new packages, and OpenWrt's package feeds did not answer it in time/);
+  t.regex(planText(plan), /home-ap-1's packages change, and its package feeds did not give them within a few seconds/);
 });
 
 test("the plan: nothing to change is up to date", (t) => {

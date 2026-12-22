@@ -63,6 +63,12 @@ export type ApplyProgress = {
   firmware?: Record<string, FirmwareStep>;
 };
 
+/** Whether the run only waits for its firmware images, having touched no device yet. */
+export const waitsForImages = ({ firmware = {}, devices, outcome }: ApplyProgress): boolean => {
+  const steps = Object.values(firmware);
+  return !outcome && steps.length > 0 && steps.every((step) => step === "building") && Object.keys(devices).length === 0;
+};
+
 /** The events, as where things stand. Unknown lines (another version's) are skipped. */
 const isWindow = (value: unknown): value is ApplyWindow =>
   !!value &&

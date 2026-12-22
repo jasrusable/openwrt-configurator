@@ -33,12 +33,12 @@ export const useApplyCount = (): number | undefined => {
   return pendingCount(info.changes, draft);
 };
 
-/** The apply button's words: what it does, and beneath it how many changes wait (none on a first apply, which writes everything). */
-/** `opensSheet`: the header's button, which shows what will change first ("…", as a button that opens a dialog says). */
-export const applyActionLabel = (count: number | undefined, running = false, opensSheet = false) =>
-  running
-    ? { title: "Applying…" }
-    : {
-        title: opensSheet ? "Save and Apply…" : "Save and Apply",
-        ...(count === undefined ? {} : { detail: count === 0 ? "No changes" : `${count} change${count === 1 ? "" : "s"}` }),
-      };
+/**
+ * The apply button's words: what it does, and beneath it how many changes
+ * wait (none on a first apply, which writes everything). The header's shows
+ * what will change first ("…", as a button that opens a dialog says).
+ */
+export const applyActionLabel = (count: number | undefined) => ({
+  title: "Save and Apply…",
+  ...(count === undefined ? {} : { detail: count === 0 ? "No changes" : `${count} change${count === 1 ? "" : "s"}` }),
+});

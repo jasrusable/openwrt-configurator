@@ -354,10 +354,13 @@ export const readApplyDiff = async ({
         origins: originsOf(plan, deviceConfig, found.schema),
         intent,
       });
-      // As the run measures it (src/apply/plan.ts), only when something is installed: apk asks its mirror first.
-      const space = changes.packages.added.length
-        ? await runProbe(found.session, packageSpace({ add: changes.packages.added, remove: changes.packages.removed, seconds: feedsSeconds }))
+      // As the run measures it (src/apply/plan.ts), only when packages change: apk asks its mirror first.
+      const { added, removed } = changes.packages;
+      const checked = added.length + removed.length
+        ? await runProbe(found.session, packageSpace({ add: added, remove: removed, seconds: feedsSeconds }))
         : undefined;
+      // What removing frees is no question to ask; that the feeds do not answer is.
+      const space = checked === "no-feeds" || added.length ? checked : undefined;
       return { ...changes, hash: stateHash(now, platform.sha256), ...(space ? { space } : {}) };
     },
   });
