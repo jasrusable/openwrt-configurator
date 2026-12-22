@@ -12,6 +12,7 @@ import type { DeviceFailure } from "../readEach";
 import type { Result } from "../result";
 import { DeviceStatus, InternetCheck } from "./device";
 import type { NetworkEvent } from "./events";
+import { peerConnectedSeconds } from "./values";
 import type { Attention, ClientView, DeviceView, RadioView } from "./views";
 
 
@@ -222,7 +223,7 @@ export const networkStatus = (
             // A tunnel is up when its interface is, and a WireGuard one has a recent handshake.
             tunnels: (intent.vpn.providers ?? []).map((t) => {
               const shake = routerUp.wireguard.find((p) => p.iface === t.id)?.since;
-              return { name: t.name, up: !!iface(t.id)?.up && (t.type !== "wireguard" || (shake !== undefined && shake < 180)) };
+              return { name: t.name, up: !!iface(t.id)?.up && (t.type !== "wireguard" || (shake !== undefined && shake < peerConnectedSeconds)) };
             }),
           },
         }

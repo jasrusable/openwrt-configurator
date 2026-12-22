@@ -1,6 +1,7 @@
 // What a client probably is, for its icon on Status › Clients: from what it
 // says of itself over mDNS (its model, its services) first, then its name,
 // then who made its network card. A guess, shown as an icon only.
+import { isPrivateMac } from "./values";
 
 export const clientKinds = ["phone", "tablet", "watch", "laptop", "computer", "tv", "speaker", "printer", "camera", "console", "iot"] as const;
 export type ClientKind = (typeof clientKinds)[number];
@@ -61,9 +62,6 @@ const byMaker: [string[], ClientKind][] = [
   [["98:b6:e9", "00:d9:d1", "70:9e:29"], "console"],
 ];
 
-/** A MAC its device made up (a phone's private address): no maker to read. */
-const isPrivate = (mac: string) => (parseInt(mac.slice(0, 2), 16) & 0x02) !== 0;
-
 const first = (rules: [RegExp, ClientKind][], value: string | undefined) =>
   value === undefined ? undefined : rules.find(([re]) => re.test(value))?.[1];
 
@@ -81,4 +79,4 @@ export const clientKind = ({
   first(byModel, model) ??
   services.map((s) => first(byService, s)).find(Boolean) ??
   first(byName, name) ??
-  (isPrivate(mac) ? undefined : byMaker.find(([prefixes]) => prefixes.includes(mac.slice(0, 8).toLowerCase()))?.[1]);
+  (isPrivateMac(mac) ? undefined : byMaker.find(([prefixes]) => prefixes.includes(mac.slice(0, 8).toLowerCase()))?.[1]);

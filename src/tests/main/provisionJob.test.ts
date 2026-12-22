@@ -164,7 +164,7 @@ test("one run at a time: requests while one runs, or several at once, start one"
   const intentPath = withIntent();
   const all = await Promise.all([1, 2, 3].map(() => start(intentPath, m)));
   t.is(all.filter((r) => r.started).length, 1, JSON.stringify(all));
-  t.deepEqual(all.filter((r) => !r.started).map((r) => r.reason), ["Settings are being applied: try again once that has finished.", "Settings are being applied: try again once that has finished."]);
+  t.deepEqual(all.filter((r) => !r.started).map((r) => !r.started && r.problem.message), ["Settings are being applied: try again once that has finished.", "Settings are being applied: try again once that has finished."]);
   t.false((await start(intentPath, m)).started, "while it runs");
   m.run().exits(0);
   t.true((await start(intentPath, m)).started, "once it has ended");
@@ -201,7 +201,7 @@ test("a run that could not be started says so, and leaves the lock free", async 
   const platform = { ...m.platform, spawnDetached: () => { throw new Error("qjs: command not found"); } };
   const result = await startProvision({ intentPath, files: platform, now: m.now });
   t.false(result.started);
-  t.regex(!result.started ? result.reason : "", /command not found/);
+  t.regex(!result.started ? result.problem.message : "", /command not found/);
   t.is((await status(intentPath, m)).state, "failed");
   t.true((await start(intentPath, m)).started);
 });
@@ -254,12 +254,12 @@ test("an apply is refused while a Status action holds its lock, and refused when
   m.platform.makeDir(stateLayout(intentPath).actionLock);
   const refused = await start(intentPath, m);
   t.false(refused.started);
-  t.regex(!refused.started ? refused.reason : "", /A Status action is running/);
+  t.regex(!refused.started ? refused.problem.message : "", /A Status action is running/);
   t.false(existsSync(jobPaths(intentPath).lock), "its lock given back");
   m.platform.removeDir(stateLayout(intentPath).actionLock);
   const stale = await startProvision({ intentPath, files: m.platform, now: m.now, version: "0".repeat(64) });
   t.false(stale.started);
-  t.regex(!stale.started ? stale.reason : "", /changed since these changes were reviewed/);
+  t.regex(!stale.started ? stale.problem.message : "", /changed since these changes were reviewed/);
   const version = nodePlatform.sha256(readFileSync(intentPath, "utf8"));
   t.true((await startProvision({ intentPath, files: m.platform, now: m.now, version })).started);
 });

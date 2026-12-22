@@ -9,6 +9,7 @@
 // are many. Pure: the collector (collector.ts) holds them and saves them;
 // pages read a range whole once and then only what is new (`since`).
 import { NetworkStatus } from "./network";
+import { wrapped } from "./values";
 
 /** [the bucket's start, its mean, how many reads made it]. */
 export type Point = [number, number, number];
@@ -244,9 +245,6 @@ export type RadioCounts = Record<string, { active: number; busy: number }>;
 
 /** A radio's counters' name: its access point and interface. */
 const radioId = (r: { accessPoint: string; ifname: string }) => `${r.accessPoint}\n${r.ifname}`;
-
-/** A count this large wrapped (mt7915/mt7981 underflow their survey counters after days: mt76#1135; seen on an NWA50AX Pro). */
-const wrapped = 1e15;
 
 /**
  * How busy each radio's channel was since the last read, %, anyone's

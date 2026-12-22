@@ -365,7 +365,7 @@ export const startProvision = async ({
 }) => {
   const { files, now } = options;
   const claimed = await claim(options);
-  if (!claimed.ok) return { started: false as const, reason: claimed.error.message, problem: claimed.error };
+  if (!claimed.ok) return { started: false as const, problem: claimed.error };
   const { runId, record, paths } = claimed.value;
   // It refreshes the device facts as it reads the devices (deviceFacts.ts).
   const argv = [
@@ -382,8 +382,7 @@ export const startProvision = async ({
   } catch (e) {
     tryWrite(files, outcomeKey(paths.dir), { runId, at: now(), exitCode: 127 });
     releaseLock(files, paths.lock, runId);
-    const reason = `Could not start the provision: ${(e as Error)?.message ?? e}`;
-    return { started: false as const, reason, problem: problem("failed", reason) };
+    return { started: false as const, problem: problem("failed", `Could not start the provision: ${(e as Error)?.message ?? e}`) };
   }
   // Started whatever this says: a record that could not take its pid (a full
   // disk) only makes the run look interrupted a minute on.

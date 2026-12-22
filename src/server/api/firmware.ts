@@ -107,7 +107,7 @@ export const firmwareRoutes = ({ intentPath, platform, now }: ApiContext): Route
         acceptNewSeries: needed.newSeries.length > 0,
         acceptDowngrade: Object.keys(needed.downgrades).length > 0,
       });
-      return result.started ? json(202, { started: true }) : conflict(result.reason);
+      return result.started ? json(202, { started: true }) : problemResponse(result.problem);
     }),
   },
 ];
