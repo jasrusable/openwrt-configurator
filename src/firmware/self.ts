@@ -94,8 +94,9 @@ export const finishSelfUpgrade = async ({
   const kept = intentFileOrNothing(platform, source) !== undefined;
   // The devices it applies to are reached over the network: not before it is up.
   if (kept) await networkUp(platform, now, now() + networkWaitMs);
-  const started = kept ? await startProvision({ intentPath, files: platform, now, source }) : { started: false as const, reason: "the settings it was started with were not kept" };
-  const applying = started.started ? "applying the settings the upgrade was started with" : `applying did not start (${started.reason}): apply again`;
+  const started = kept ? await startProvision({ intentPath, files: platform, now, source }) : undefined;
+  const notStarted = !started ? "the settings it was started with were not kept" : started.started ? undefined : started.problem.message;
+  const applying = notStarted === undefined ? "applying the settings the upgrade was started with" : `applying did not start (${notStarted}): apply again`;
   const result: SelfUpgradeResult =
     running === pending.to
       ? { ...pending, ok: true, message: `The router is on ${pending.to}: ${applying}.` }

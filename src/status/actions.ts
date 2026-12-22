@@ -19,7 +19,7 @@ import { devicesBusy } from "../apply/job";
 import { withLock } from "../lock";
 import { shellQuote } from "../shell";
 import { DeviceView, restartable } from "./views";
-import { arr, bandOf, channelOf, obj } from "./values";
+import { arr, bandOf, channelOf, obj, wrapped } from "./values";
 import { parsePingOutput, pingNumbers } from "./device/internet";
 import { eachHostapd } from "./device/common";
 
@@ -413,9 +413,6 @@ const bandOfScan = (n: Record<string, unknown>, channel: number) => {
 
 type Heard = Survey["neighbours"][number] & { bssid?: string };
 export type SurveyRead = { accessPoint: string; own: string[]; channels: Survey["channels"]; heard: Heard[] };
-
-/** Far past any uptime, in ms: a counter this large wrapped (mt7915/mt7981 underflow them after days: mt76#1135). */
-const wrapped = 1e15;
 
 /** Whether a channel's survey counters can be right: busy no more than the time measured, neither wrapped. */
 const plausible = (active: number, busy: number) => busy <= active && active < wrapped && busy < wrapped;

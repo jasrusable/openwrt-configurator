@@ -1,7 +1,8 @@
 // Every client remembered: first and last seen, new today, forgotten after a
 // month unless you named it, and a made-up MAC never counted as new.
 import test from "ava";
-import { forgetAfterMs, isNew, isPrivateMac, rememberedMax, updateRegistry, withRegistry } from "../../status/registry";
+import { forgetAfterMs, isNew, rememberedMax, updateRegistry, withRegistry } from "../../status/registry";
+import { isPrivateMac } from "../../status/values";
 import type { ClientView } from "../../status/views";
 
 const client = (mac: string, over: Partial<ClientView> = {}): ClientView => ({

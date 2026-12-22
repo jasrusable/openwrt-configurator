@@ -13,7 +13,7 @@ import { bands } from "../intent/radios";
 import { routerBroadcasts } from "../intent/fragment";
 import type { DeviceStatus, InternetCheck, PortLink } from "./device";
 import { lineWorks, memoryUsed, networkOfAddress, type NetworkStatus, Reachability, readDevices, readOf, reached, routerOf, weakMeshLinkMbps, whyUnread } from "./network";
-import { bandOf } from "./values";
+import { bandOf, peerConnectedSeconds } from "./values";
 import { droppableFixes } from "../intent/patches/status";
 
 
@@ -577,9 +577,6 @@ export const meshNodeState = (node: MeshNode | undefined) => {
   if (node?.fragmentsOverCable) return { word: "Linked, splitting over cable", good: false };
   return { word: "Linked", good: true };
 };
-
-/** A WireGuard peer counts as connected within this long of its last handshake (one every 2 minutes while in use). */
-export const peerConnectedSeconds = 180;
 
 /** A VPN client's or site's state, from seconds since its last handshake. */
 export const peerState = (since: number | undefined) => {

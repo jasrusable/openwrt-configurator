@@ -6,6 +6,7 @@
 // otherwise pile up, and are never counted as new. Pure: the collector keeps
 // it, beside the history, and flushes it to flash on a router.
 import { z } from "zod";
+import { isPrivateMac } from "./values";
 import type { ClientView } from "./views";
 
 export const knownClientSchema = z.object({
@@ -38,12 +39,6 @@ export const rememberedMax = 500;
 export const newForMs = 24 * 3600_000;
 /** Seen within this long of remembering beginning: it was already here. */
 const settlingMs = 10 * 60_000;
-
-/**
- * A MAC its device made up (the locally administered bit set): iOS, Android
- * and Windows make one per network, so it says nothing of who is new.
- */
-export const isPrivateMac = (mac: string) => (parseInt(mac.slice(0, 2), 16) & 2) === 2;
 
 const remembered = (c: ClientView, at: number, was?: KnownClient): KnownClient => ({
   ...was,
