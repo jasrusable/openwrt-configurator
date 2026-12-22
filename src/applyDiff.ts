@@ -114,7 +114,7 @@ export const fixSources = ({
 };
 
 /** A device read for review: its changes, the hash of what it held (src/deviceState.ts), and the flash its new packages need. */
-export type DeviceRead = DeviceChanges & { hash: string; space?: PackageSpace };
+export type DeviceRead = DeviceChanges & { hash: string; space?: PackageSpace | "no-feeds" };
 
 /** What the device holds after the apply: kept sections as they are, declared ones merged in or added. */
 export const configsAfter = ({
@@ -303,6 +303,8 @@ export const stampApplied = ({
 
 /** Long enough to find a device and read every config it has. */
 const timeoutMs = 20000;
+/** Of that, for the package feeds: a device they do not answer (no internet) is still reviewed, that said. */
+const feedsSeconds = 8;
 
 /** Every device's changes, read from the devices now (read-only). */
 export const readApplyDiff = async ({
@@ -354,7 +356,7 @@ export const readApplyDiff = async ({
       });
       // As the run measures it (src/apply/plan.ts), only when something is installed: apk asks its mirror first.
       const space = changes.packages.added.length
-        ? await runProbe(found.session, packageSpace({ add: changes.packages.added, remove: changes.packages.removed }))
+        ? await runProbe(found.session, packageSpace({ add: changes.packages.added, remove: changes.packages.removed, seconds: feedsSeconds }))
         : undefined;
       return { ...changes, hash: stateHash(now, platform.sha256), ...(space ? { space } : {}) };
     },

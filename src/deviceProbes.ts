@@ -145,9 +145,12 @@ export const uciConfigs: Probe<ReturnType<typeof parseUciExport>> = {
  * on a stock 25.12 install, so the installed-set comparisons never matched:
  * removals were filtered away entirely and installs were re-issued on every
  * provision.
+ *
+ * Offline: a snapshot's apk fetches the package indexes first when it has
+ * none (after a boot), which takes 40 s and more on a device with no internet.
  */
 export const installedPackages: Probe<string[]> = {
-  command: "apk info",
+  command: "apk info --no-network",
   parse: ({ stdout, code }) => {
     // 127: no apk at all, so nothing is installed through it.
     if (code === 127) return [];
@@ -174,7 +177,7 @@ export const managedFiles = (manifestPath: string): Probe<string[]> => ({
  * staged is refused.
  */
 export const removalCascade = (packages: string[]): Probe<string[]> => ({
-  command: `apk del --simulate --rdepends ${packages
+  command: `apk del --simulate --no-network --rdepends ${packages
     .map(shellQuote)
     .join(" ")}`,
   parse: ({ stdout, code }) => {
@@ -199,24 +202,44 @@ export const apkTotalKb = (line: string): number | undefined => {
 
 export type PackageSpace = { needKb: number; freeKb: number };
 
+const feedsMark = "ONC_FEEDS";
+
 /**
  * What a run's packages would take of the flash, before any is touched: the
  * installed total now, after the removals and after the additions (apk's own
  * simulation, with a fresh index as prepare uses), against the overlay's free
  * space. Installed sizes are uncompressed and the overlay compresses, so it
- * errs on the safe side. Undefined when apk cannot say (no index reachable):
- * the install would then fail on its own, with nothing changed yet.
+ * errs on the safe side. "no-feeds" when the package feeds did not answer
+ * within `seconds`, or none has the packages: with no internet the update alone
+ * takes 40 s to minutes, so it is stopped then, and nothing asked after it (each
+ * would try the feeds again). Killed outright: a snapshot's apk outlives a
+ * SIGTERM, its database locked against the run that follows. Undefined when apk cannot say for another reason.
  */
-export const packageSpace = ({ add, remove }: { add: string[]; remove: string[] }): Probe<PackageSpace | undefined> => ({
+export const packageSpace = ({
+  add,
+  remove,
+  seconds,
+}: {
+  add: string[];
+  remove: string[];
+  seconds: number;
+}): Probe<PackageSpace | "no-feeds" | undefined> => ({
   command: [
-    "apk update > /dev/null 2>&1",
+    "apk update < /dev/null > /dev/null 2>&1 & p=$!",
+    `n=0; while kill -0 $p 2> /dev/null && [ $n -lt ${seconds} ]; do sleep 1; n=$((n+1)); done`,
+    `if kill -9 $p 2> /dev/null; then echo ${feedsMark} slow; else`,
+    `wait $p && echo ${feedsMark} ok || echo ${feedsMark} failed`,
     "apk add --simulate 2>&1 | tail -n 1",
     remove.length ? `apk del --simulate --rdepends ${remove.map(shellQuote).join(" ")} 2>&1 | tail -n 1` : "apk add --simulate 2>&1 | tail -n 1",
     `apk add --simulate ${add.map(shellQuote).join(" ")} 2>&1 | tail -n 1`,
     "{ df -k /overlay 2> /dev/null || df -k /; } | tail -n 1",
-  ].join("; "),
+    "fi",
+  ].join("\n"),
   parse: ({ stdout }) => {
-    const [now, afterRemove, afterAdd, df] = lines(stdout);
+    const [feeds, now, afterRemove, afterAdd, df] = lines(stdout);
+    if (feeds === `${feedsMark} slow`) return "no-feeds";
+    // One feed of several failing is no matter while the others have the packages.
+    if (feeds === `${feedsMark} failed` && apkTotalKb(afterAdd ?? "") === undefined) return "no-feeds";
     const totals = [now, afterRemove, afterAdd].map((line) => apkTotalKb(line ?? ""));
     const freeKb = Number((df ?? "").trim().split(/\s+/)[3]);
     if (totals.some((t) => t === undefined) || !Number.isFinite(freeKb)) return undefined;

@@ -228,7 +228,9 @@ The plan refuses, before anything changes: a declared config the device
 lacks that OpenWrt does not ship (`knownConfigs.ts`) and the file does not
 list in `new_configs` (a typo would stage its own config while the real one
 is wiped); and packages that would not fit the flash (`apk add --simulate`
-totals against the overlay's free space, `packageSpace`). It also reads
+totals against the overlay's free space, `packageSpace`), or that the package feeds do not give it (no internet: an
+apply that installs nothing needs none, and the review says so rather than
+fail). It also reads
 which configs each service's procd reload triggers watch: the agent's
 `services` step restarts a declared service with none for its config when
 this run changed it (finalise lists the changed configs by
@@ -649,5 +651,5 @@ named.
 - **`$secret` refs are resolved once at load** (`loadConfig`), before schema parse, and only in low-level files. The rest of the pipeline still sees plaintext strings. `secrets set` prompts for a value and stores it; there is no `get`.
 - **`images/` is gitignored** — built sysupgrade images bake hostnames and LAN IPs into the artifact.
 - **`uci batch` exits 0 even when an operation fails**, reporting the error only on stderr. The agent's stage therefore captures its stderr and fails the step if it is non-empty. Don't switch that back to checking the exit code. The wipe's deletes go through the same batch: each names a section read from the device after the prepare step, so a failed one is a real error.
-- **The `installedPackages` probe uses `apk info`**, which prints bare names. It previously parsed `apk list --installed` by splitting on the last `-`, which mangled 86% of names (`curl-8.19.0-r2` → `curl-8.19.0`) so nothing ever matched: removals were silently dropped and installs re-ran every provision.
+- **The `installedPackages` probe uses `apk info --no-network`**, which prints bare names (without the flag, a snapshot's apk fetches the indexes first: 40 s and more with no internet). It previously parsed `apk list --installed` by splitting on the last `-`, which mangled 86% of names (`curl-8.19.0-r2` → `curl-8.19.0`) so nothing ever matched: removals were silently dropped and installs re-ran every provision.
 - **Code style:** heavy functional composition — `reduce`/spread over mutation, arrow-function exports, object-destructured named parameters (`({ plan, deviceConfig })`). Match it. Comments are sparse and explain *why*, usually a device-level quirk worth preserving.

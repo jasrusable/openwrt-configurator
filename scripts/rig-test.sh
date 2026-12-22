@@ -96,7 +96,8 @@ boot_device() {
   # hung on OrbStack. The password is hex, so it needs no quoting.
   device "printf '%s\\n%s\\n' $password $password | passwd root >/dev/null 2>&1"
   docker cp "$work/key.pub" "$dev:/etc/dropbear/authorized_keys" >/dev/null
-  device 'chmod 600 /etc/dropbear/authorized_keys'
+  # Root's: docker cp keeps this machine's user, and a snapshot's dropbear refuses a key file of another's.
+  device 'chown root:root /etc/dropbear/authorized_keys; chmod 600 /etc/dropbear/authorized_keys'
   # A scratch package for the hostile UCI value.
   device 'touch /etc/config/onctest'
 }

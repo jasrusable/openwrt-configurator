@@ -423,6 +423,14 @@ test.serial("packages that would not fit the flash are refused at plan, before a
   t.false(device.events.includes("arm"), "nothing armed, nothing changed");
 });
 
+test.serial("a device that needs packages and has no internet is refused at plan, saying so; one that needs none is applied", async (t) => {
+  const device = fakeDevice({ hostname: "ap", newPackages: ["mwan3"], noFeeds: true });
+  const error = await failure(t, run([device]));
+  t.regex(error!.message, /ap needs new packages \(mwan3\) and could not get them .* check that it has internet and DNS\. Nothing was changed/);
+  t.false(device.events.includes("arm"), "nothing armed, nothing changed");
+  t.true((await run([fakeDevice({ hostname: "ap", noFeeds: true })])).ok);
+});
+
 test.serial("a package that needs one the app removes is refused at plan: each apply would undo the last", async (t) => {
   const device = fakeDevice({ hostname: "ap", newPackages: ["banip"], removes: ["dnsmasq"], dependencies: ["banip", "ca-bundle", "dnsmasq"] });
   const error = await failure(t, run([device]));

@@ -121,6 +121,7 @@ export const fakeDevice = ({
   dropsDuringConfigure = false,
   stalls,
   freeKb = 100_000,
+  noFeeds = false,
   extraConfig,
   newConfigs,
   otherRunArmed,
@@ -142,6 +143,8 @@ export const fakeDevice = ({
   newConfigs?: string[];
   /** The overlay's free space; each new package takes 1 MiB of it. */
   freeKb?: number;
+  /** Its package feeds do not answer (no internet). */
+  noFeeds?: boolean;
   /**
    * This agent verb never answers (the client stalls, the link up): the call
    * runs out its time limit on the clock, the device untouched by it.
@@ -391,14 +394,15 @@ export const fakeDevice = ({
             network: { lan: { protocol: "static" } },
           })
         );
-      if (command === "apk info") return ok("dnsmasq\n");
+      if (command === "apk info --no-network") return ok("dnsmasq\n");
       // Other runs' watchdogs still alive (apply/plan.ts).
       if (command.startsWith("for f in /tmp/onc-run-")) return ok(otherRunArmed === undefined ? "" : `other1 ${otherRunArmed} 60\n`);
       // packageSpace: totals now, after removals, after additions; then df.
       if (command.startsWith("apk update")) {
+        if (noFeeds) return ok("ONC_FEEDS slow\n");
         const now = 10;
         const added = (newPackages ?? []).length;
-        return ok(`OK: ${now} MiB in 131 packages\nOK: ${now} MiB in 131 packages\nOK: ${now + added} MiB in ${131 + added} packages\noverlay 200000 100000 ${freeKb} 50% /overlay\n`);
+        return ok(`ONC_FEEDS ok\nOK: ${now} MiB in 131 packages\nOK: ${now} MiB in 131 packages\nOK: ${now + added} MiB in ${131 + added} packages\noverlay 200000 100000 ${freeKb} 50% /overlay\n`);
       }
       if (command.startsWith("deps() { apk fetch --simulate")) return ok(dependencies.map((p) => `Downloading ${p}-2025.03.17~b6e51575-r2`).join("\n"));
       if (command.startsWith("apk del --simulate")) return ok((removes ?? []).map((p, i) => `(${i + 1}/${removes!.length}) Purging ${p} (1.0)`).join("\n"));
