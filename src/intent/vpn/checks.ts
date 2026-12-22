@@ -61,7 +61,7 @@ export const vpnChecks: FeatureModule["check"] = (intent, issue) => {
     const mine = range && local.find((l) => overlaps(l, range));
     if (mine) issue(["vpn", "providers", i, "address"], `${range} overlaps this site's ${mine}`);
     // Its DNS server among ours: asked here, not through the tunnel.
-    ((provider.type === "wireguard" && provider.dns) || []).forEach((server) => {
+    (provider.dns ?? []).forEach((server) => {
       const ours = local.find((l) => covers(l, server));
       if (ours) issue(["vpn", "providers", i, "dns"], `${server} is in this site's ${ours}, so it would not be asked through the tunnel`);
     });

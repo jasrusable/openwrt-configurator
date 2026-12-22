@@ -170,6 +170,8 @@ test("ranges and servers that would be asked in the wrong place are refused", (t
     (i.vpn = { ...i.vpn, providers: [{ id: "tun1", name: "P", type: "wireguard", private_key: newPrivateKey(), address: "10.64.0.2/32", dns: [server], peer: { public_key: publicKeyOf(newPrivateKey()), endpoint: "203.0.113.5:51820" } }] });
   t.regex(refused(tunnel(main)), /not be asked through the tunnel/);
   t.is(refused(tunnel("10.64.0.1")), "");
+  const openvpn = (i: any) => (i.vpn = { ...i.vpn, providers: [{ id: "tun1", name: "P", type: "openvpn", config: "client\ndev tun\nremote vpn.example.com 1194\n", dns: [main] }] });
+  t.regex(refused(openvpn), /not be asked through the tunnel/);
 });
 
 test("a linked site's devices are answered by the router's DNS, as its firewall lets them", (t) => {
