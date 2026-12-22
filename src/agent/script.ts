@@ -334,10 +334,14 @@ stage_record() {
 			uci "$kind" "$rest=$v" >&2 ;;
 		remove-file)
 			step "remove $rest"
+			on=; case "$rest" in /etc/init.d/*/*) ;; /etc/init.d/*) "$ROOT$rest" enabled > /dev/null 2>&1 && on=1 ;; esac
 			stop_init "$rest"
 			# One that stood over a stock file gives it back: an rm on the
 			# overlay would hide the image's copy too.
-			if [ -e "$ROOT/rom$rest" ]; then cp -a "$ROOT/rom$rest" "$ROOT$rest"; else rm -f "$ROOT$rest"; fi ;;
+			if [ -e "$ROOT/rom$rest" ]; then
+				cp -a "$ROOT/rom$rest" "$ROOT$rest" || return 1
+				if [ -n "$on" ]; then { "$ROOT$rest" enable; "$ROOT$rest" start; } > /dev/null 2>&1; fi
+			else rm -f "$ROOT$rest"; fi ;;
 		write) write_file ;;
 		*) echo "onc-agent stage: unexpected $kind" >&2; return 1 ;;
 	esac
@@ -359,6 +363,10 @@ write_file() {
 			step "run_after $rest"
 			sed -n "$((n1+1)),\\$p" "$W/body" > "$W/after"
 			detached sh "$W/after" || return 1
+			# This app's own note of what it set (root's password): no rollback
+			# undoes that, so none puts the old note back over it, or the next
+			# apply would find nothing to set.
+			case "$rest" in /etc/onc/*) rm -f "$R/files$rest" "$BOOT/extra/files$rest" ;; esac
 		fi
 	fi
 }
@@ -589,7 +597,7 @@ arm() {
 	if [ -d "$BOOT" ]; then
 		{ mkdir -p "$BOOT/extra.onc-new" && cp "$R/delete" "$BOOT/extra.onc-new/delete" &&
 			{ [ ! -d "$R/files" ] || cp -a "$R/files" "$BOOT/extra.onc-new/files"; } &&
-			{ [ ! -d "$R/rc.d" ] || cp -a "$R/rc.d" "$BOOT/extra.onc-new/rc.d"; } &&
+			{ [ ! -d "$R/rc.d" ] || cp -a "$R/rc.d" "$BOOT/extra.onc-new/rc.d"; } && sync &&
 			mv "$BOOT/extra.onc-new" "$BOOT/extra"; } ||
 			{ rm -rf "$BOOT/extra.onc-new"; say "no room on flash for the boot-time copy of the managed files: a restart restores the config only"; }
 	fi
@@ -691,8 +699,9 @@ died_asleep() { [ -f "$R/sleep.pid" ] && [ ! -f "$R/restoring" ] && ! is_watchdo
 
 # Confirmed: this config is the one a restart must keep, so every run's
 # boot-time copy goes (an earlier one reverted, say, whose watchdog has not
-# woken yet), or a restart would restore it over this.
-stood_down() { rm -rf "$BOOT_ROOT"; mark_applied; echo ONC_DISARMED; }
+# woken yet), or a restart would restore it over this. What was applied is on
+# flash before they go, and their going before it is said.
+stood_down() { sync; rm -rf "$BOOT_ROOT"; mark_applied; sync; echo ONC_DISARMED; }
 
 disarm() {
 	if [ -f "$DISARMED" ]; then stood_down; return; fi

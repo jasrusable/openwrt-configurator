@@ -40,7 +40,7 @@ export const sectionTypes: Record<string, { types: string[]; pattern?: RegExp }>
   system: { types: ["system", "timeserver", "led", "button", "rngd", "gpio_switch", "rssid"] },
   // WireGuard's peers: their type is the interface's name after "wireguard_".
   network: {
-    types: ["switch", "switch_vlan", "switch_port", "device", "bridge-vlan", "interface", "rule", "rule6", "route", "route6", "globals"],
+    types: ["switch", "switch_vlan", "switch_port", "device", "bridge-vlan", "interface", "rule", "rule6", "route", "route6", "globals", "dsl", "atm-bridge"],
     pattern: /^wireguard_[A-Za-z0-9_]+$/,
   },
   firewall: { types: ["defaults", "zone", "forwarding", "rule", "redirect", "include", "ipset", "nat"] },

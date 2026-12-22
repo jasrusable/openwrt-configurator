@@ -9,6 +9,7 @@ const dropped = () => console.log(`Connection dropped during commit (expected wh
 export const commitDevice = async (run: DeviceRun): Promise<PhaseResult> => {
   const { ssh, hostname, runId, finaliseRecords } = run;
   if (!finaliseRecords) throw new Error(`${hostname}: commitDevice before configureDevice`);
+  const left = { committed: true, ranAfter: run.ranAfter ?? false };
   return guarded(
     async () => {
       // Committing can drop the connection, since reload_config reconfigures
@@ -28,8 +29,8 @@ export const commitDevice = async (run: DeviceRun): Promise<PhaseResult> => {
       // `uci commit` may have persisted before the failing step, and `uci
       // revert` cannot undo a commit: only the watchdog can.
       await revertStaged(run);
-      return err(failure(`Failed to commit configuration on ${hostname}: ${scrubbed(run, finalised.value.stderr) || finalised.value.step}`, { committed: true }));
+      return err(failure(`Failed to commit configuration on ${hostname}: ${scrubbed(run, finalised.value.stderr) || finalised.value.step}`, left));
     },
-    { committed: true }
+    left
   );
 };

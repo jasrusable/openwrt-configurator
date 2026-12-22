@@ -117,16 +117,17 @@ export const writeFacts = (files: StoreFiles, intentPath: string, facts: DeviceF
 /**
  * A device renamed in Hardware keeps what is known of it under its new name:
  * its pinned host key above all, without which it could only be found at the
- * address its settings give (src/locate.ts) and never be re-adopted. Nothing
- * moves onto a name that has facts of its own.
+ * address its settings give (src/locate.ts) and never be re-adopted. Facts
+ * already there under the new name are of a device since removed: its key and
+ * address would strand this one, so they go.
  */
 export const renameFacts = (files: StoreFiles, intentPath: string, from: string, to: string) => {
   // As stored, pins and all, even facts that no longer parse; their hostname
   // inside is the old one, which readFacts always takes from the name asked.
   const known = (hostname: string) => read(files, pinsKeyAt(factsPath(intentPath, hostname))) !== undefined;
-  if (!known(from) || known(to)) return;
+  if (!known(from)) return;
   move(files, factsKey(intentPath, from), factsKey(intentPath, to));
-  remove(files, attemptKey(intentPath, from));
+  [from, to].forEach((hostname) => remove(files, attemptKey(intentPath, hostname)));
 };
 
 /** The facts last read for each of `hostnames`; a device never read has none. */

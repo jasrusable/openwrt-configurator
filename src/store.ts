@@ -68,20 +68,6 @@ export const tryWrite = <T>(files: StoreFiles, key: StoreKey<T>, value: T): Resu
   }
 };
 
-/**
- * Keep what `change` makes of the value kept (undefined when there is none).
- * Not locked: two processes updating one key at once (a status read and an
- * apply, say) can lose one update, never corrupt the file (each write is
- * whole, through its own temporary file). Every value kept this way is what
- * a device said, read again on its next read, so a lost update heals itself;
- * a value that must not be lost needs a lock (src/lock.ts) around it.
- */
-export const update = <T>(files: StoreFiles, key: StoreKey<T>, change: (current: T | undefined) => T) => {
-  const next = change(read(files, key));
-  write(files, key, next);
-  return next;
-};
-
 /** A value moved to another key as it is, whatever its format: renaming what it belongs to. */
 export const move = (files: StoreFiles, from: StoreKey<unknown>, to: StoreKey<unknown>) => {
   const text = files.readTextFile(from.path);
@@ -91,21 +77,6 @@ export const move = (files: StoreFiles, from: StoreKey<unknown>, to: StoreKey<un
 };
 
 export const remove = (files: Pick<Platform, "removeFile">, key: StoreKey<unknown>) => files.removeFile(key.path);
-
-/**
- * Every value kept in a directory of one key per item (devices' facts, say):
- * each file's key from its name, and only those that read.
- */
-export const list = <T>(
-  files: Pick<Platform, "readTextFile" | "listDir">,
-  dir: string,
-  keyOf: (name: string) => StoreKey<T> | undefined
-): T[] =>
-  files.listDir(dir).flatMap((name) => {
-    const key = keyOf(name);
-    const value = key && read(files, key);
-    return value === undefined ? [] : [value];
-  });
 
 /** A file name for an item named by anyone (a hostname, an address): one plain name, never a path or a dot file. */
 export const fileName = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "_");

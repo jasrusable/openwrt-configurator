@@ -76,7 +76,7 @@ export const system: Feature = (intent) => {
         when: everyDevice,
         // LuCI's own state, and what is per model: LEDs, the pins that power
         // things (gpio_switch: a port's PoE, a modem) and signal LEDs (rssid).
-        // The board's own:
+        // The board's own: a built-in DSL modem's line settings, and
         // where U-Boot keeps its environment (fw_setenv: the boot counter and
         // partition of dual-firmware boards) and what is mounted (extroot).
         entries: [
@@ -86,6 +86,8 @@ export const system: Feature = (intent) => {
           { config: "system", type: "led" },
           { config: "system", type: "gpio_switch", optional: true },
           { config: "system", type: "rssid", optional: true },
+          { config: "network", type: "dsl", optional: true },
+          { config: "network", type: "atm-bridge", optional: true },
           { config: "ubootenv", optional: true },
           { config: "fstab", optional: true },
         ],

@@ -111,7 +111,8 @@ const configureSteps = async (run: DeviceRun): Promise<PhaseResult> => {
 export const configureDevice = async (run: DeviceRun): Promise<PhaseResult> => {
   // Anything thrown (a dropped session, an unreadable answer): what the device
   // did is unknown, so only its watchdog can be trusted to put it back.
-  const result = await guarded(() => configureSteps(run), { leftArmed: true });
+  const mayHaveRun = (run.state.files ?? []).some((file) => file.runAfter);
+  const result = await guarded(() => configureSteps(run), { leftArmed: true, ranAfter: mayHaveRun });
   if (!result.ok) await revertStaged(run);
   return result;
 };
