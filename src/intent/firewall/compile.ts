@@ -103,7 +103,8 @@ const blockedMacs = (intent: Intent, rule: Rule, earlier: Rule[]): string[] => {
       r.action === "allow" &&
       r.enabled !== false &&
       !r.to_addresses?.length &&
-      [rule.to, anywhere].includes(r.to) &&
+      // Anywhere is fw4's forwarding: not the router itself, which is its input.
+      (r.to === rule.to || (r.to === anywhere && rule.to !== router)) &&
       (r.protocol === "any" || (r.protocol === rule.protocol && (!r.ports || r.ports === rule.ports)))
   );
   return intent.networks
