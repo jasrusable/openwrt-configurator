@@ -28,6 +28,14 @@ const identityOf = (lists: unknown[][]): ((item: unknown) => string) | undefined
   return key && lists.every((list) => new Set(list.map(key)).size === list.length) ? key : undefined;
 };
 
+/** Where the item at `index` of a list is in that list as it is now, told by what it is; undefined once it is gone. */
+export const placeAfter = (before: unknown[], after: unknown[], index: number): number | undefined => {
+  const key = identityOf([before, after]);
+  if (!key) return before.length === after.length ? index : undefined;
+  const place = after.findIndex((item) => key(item) === key(before[index]));
+  return place < 0 ? undefined : place;
+};
+
 const at = (path: string, key: string | number) => (path ? `${path}.${key}` : String(key));
 
 const mergeLists = (base: unknown[], mine: unknown[], theirs: unknown[], path: string): Merged<unknown[]> => {

@@ -196,9 +196,9 @@ const ClientList = () => {
           <Select size="xs" placeholder="Every network" clearable data={intent.networks.map((n) => ({ value: n.id, label: n.name || "Unnamed" }))} value={network} onChange={setNetwork} w={150} />
         )}
         {accessPoints.length > 1 && (
-          <Select size="xs" placeholder="Every access point" clearable data={accessPoints} value={accessPoint} onChange={setAccessPoint} w={170} />
+          <Select size="xs" aria-label="Access point" placeholder="Every access point" clearable data={accessPoints} value={accessPoint} onChange={setAccessPoint} w={170} />
         )}
-        <TextInput size="xs" placeholder="Name, address, MAC or model" leftSection={<IconSearch size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={230} />
+        <TextInput size="xs" aria-label="Find a client" placeholder="Name, address, MAC or model" leftSection={<IconSearch size={14} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={230} />
       </Group>
       <Panel padded={false}>
         <StatusTable

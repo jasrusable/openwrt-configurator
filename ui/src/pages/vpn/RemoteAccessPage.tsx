@@ -68,6 +68,7 @@ const NewClientPage = () => {
         <Section>
           <SettingRow label="Name" description="The phone or laptop." error={error}>
             <TextInput
+              aria-label="Name"
               value={name}
               onChange={(e) => {
                 setName(e.currentTarget.value);

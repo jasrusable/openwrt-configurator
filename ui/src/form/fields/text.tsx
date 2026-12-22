@@ -1,9 +1,11 @@
 // Text controls bound to a setting: a line of text, a password, a list of
 // passwords, a subnet (typed as the router's address), tags.
 import { Button, Group, PasswordInput, Stack, TagsInput, Text, TextInput } from "@mantine/core";
-import { useReducer } from "react";
+import { useReducer, useRef } from "react";
+import { withAddressesMoved } from "../../../../src/intent/edits";
 import { parseSubnet } from "../../../../src/intent/validators";
 import { control, RowProps, FieldRow, asText, asTexts, useField } from "./binding";
+import { getAt, useDraft } from "../draft";
 import { RemoveItem } from "./rows";
 
 export const TextField = ({
@@ -106,6 +108,19 @@ export const PasswordListField = ({
  */
 export const SubnetField = (row: RowProps) => {
   const field = useField(row.name);
+  const draft = useDraft();
+  // The subnet its addresses are in, until they are moved to the one typed:
+  // on leaving the field, as half-typed ones are subnets too (10.0.2.1 on the way to 10.0.20.1).
+  const from = useRef<string>(undefined);
+  const isSubnet = (value: unknown): value is string => typeof value === "string" && !!parseSubnet(value);
+  const move = () => {
+    const to = getAt(draft.get(), row.name);
+    if (from.current === undefined || !isSubnet(to)) return;
+    const moved = withAddressesMoved(draft.get(), from.current, to);
+    if (moved === draft.get() && from.current !== to) return;
+    from.current = undefined;
+    if (moved !== draft.get()) draft.replace(moved);
+  };
   const toRouter = (subnet: unknown) =>
     typeof subnet === "string" && parseSubnet(subnet)
       ? subnet.replace(/\.0\/24$/, ".1")
@@ -135,6 +150,10 @@ export const SubnetField = (row: RowProps) => {
           const candidate = m && `${m[1]}.${m[2]}.${m[3]}.0/24`;
           field.onChange(candidate && parseSubnet(candidate) ? candidate : typed);
         }}
+        onFocus={() => {
+          if (from.current === undefined && isSubnet(field.value)) from.current = field.value;
+        }}
+        onBlur={move}
         placeholder="10.0.20.1"
         rightSection={<Text size="sm" c="dimmed">/24</Text>}
         rightSectionWidth={44}

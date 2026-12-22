@@ -127,10 +127,17 @@ export const VariantField = <T extends { type: string }>({
 }) => {
   const field = useField(row.name);
   const variantKeys = new Set(variants.flatMap((v) => Object.keys(v.initial)));
-  const switched = (initial: T) =>
-    within
+  // Switching to another type and back brings back what this one held (a
+  // login typed in), while the page is open; the file has only the type in use.
+  const held = useRef<Record<string, Partial<T>>>({});
+  const own = Object.fromEntries(Object.entries((field.value ?? {}) as object).filter(([key]) => variantKeys.has(key))) as Partial<T>;
+  if (own.type) held.current[own.type] = own;
+  const switched = (variant: T) => {
+    const initial = { ...variant, ...held.current[variant.type] };
+    return within
       ? { ...Object.fromEntries(Object.entries((field.value ?? {}) as object).filter(([key]) => !variantKeys.has(key))), ...initial }
       : initial;
+  };
   // The rules are about the variant's type (e.g. dns.upstream.type).
   const types = useRules(
     // A variant field's name is an object with a type; its type's rules are by that path.

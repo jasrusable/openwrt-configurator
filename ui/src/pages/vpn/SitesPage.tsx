@@ -68,18 +68,19 @@ const NewSitePage = () => {
       }
     >
       <Section title="Its invitation" description="From the other site's Sites page: paste it, and the rest is filled in.">
-        <Textarea value={code} onChange={(e) => read(e.currentTarget.value)} minRows={3} autosize ff="monospace" p="sm" placeholder="onc-site:…" />
+        <Textarea aria-label="Its invitation" value={code} onChange={(e) => read(e.currentTarget.value)} minRows={3} autosize ff="monospace" p="sm" placeholder="onc-site:…" />
       </Section>
       {error && <Alert color="red">{error}</Alert>}
       <Section title="Or by hand">
         <SettingRow label="Name">
-          <TextInput value={site.name} onChange={(e) => setSite({ ...site, name: e.currentTarget.value })} w={260} />
+          <TextInput aria-label="Name" value={site.name} onChange={(e) => setSite({ ...site, name: e.currentTarget.value })} w={260} />
         </SettingRow>
         <SettingRow label="Its key" description="Its public WireGuard key.">
-          <TextInput value={site.public_key} onChange={(e) => setSite({ ...site, public_key: e.currentTarget.value.trim() })} w={260} ff="monospace" />
+          <TextInput aria-label="Its key" value={site.public_key} onChange={(e) => setSite({ ...site, public_key: e.currentTarget.value.trim() })} w={260} ff="monospace" />
         </SettingRow>
         <SettingRow label="Its address" description="host:port; unset, it connects here.">
           <TextInput
+            aria-label="Its address"
             value={site.endpoint ?? ""}
             onChange={(e) => {
               const { endpoint: _, ...rest } = site;
@@ -89,7 +90,7 @@ const NewSitePage = () => {
           />
         </SettingRow>
         <SettingRow label="Its networks" description="Comma-separated ranges, like 192.168.50.0/24.">
-          <TextInput value={subnets} onChange={(e) => setSubnets(e.currentTarget.value)} w={260} />
+          <TextInput aria-label="Its networks" value={subnets} onChange={(e) => setSubnets(e.currentTarget.value)} w={260} />
         </SettingRow>
       </Section>
     </SettingsPage>

@@ -12,13 +12,16 @@ import { intentKey } from "../data/intent";
 import { countryOptions, timezoneOptions } from "../pages/SystemPage";
 import { ReplaceFlow } from "./ReplaceFlow";
 
-/** The browser's own zone and region, when the lists hold them: a likely start. */
+/**
+ * The browser's own zone, when the list holds it. Not the country, which its
+ * language only seems to say (en-US is used the world over), and which decides
+ * the Wi-Fi channels and power that are legal: that is asked.
+ */
 const guess = () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const region = navigator.language.split("-")[1]?.toUpperCase();
   return {
     timezone: timezoneOptions.some((o) => o.value === zone) ? zone : null,
-    country: countryOptions.some((o) => o.value === region) ? region! : null,
+    country: null as string | null,
   };
 };
 
@@ -41,7 +44,7 @@ const StartNew = ({ overNothing }: { overNothing: boolean }) => {
   return (
     <Stack gap="sm">
       <TextInput label="Network name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
-      <Select label="Country" data={countryOptions} value={country} onChange={(v) => setPlace((p) => ({ ...p, country: v }))} searchable />
+      <Select label="Country" placeholder="Where these devices are" data={countryOptions} value={country} onChange={(v) => setPlace((p) => ({ ...p, country: v }))} searchable />
       <Select label="Time zone" data={timezoneOptions} value={timezone} onChange={(v) => setPlace((p) => ({ ...p, timezone: v }))} searchable />
       <PasswordInput
         label="Root password"

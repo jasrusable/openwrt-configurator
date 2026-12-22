@@ -13,7 +13,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import { IntentField, useDraft, useDraftList, useDraftValue } from "../form/draft";
-import { withNetworkAdded, withoutNetwork } from "../../../src/intent/edits";
+import { freshId, withNetworkAdded, withoutNetwork } from "../../../src/intent/edits";
 import { availability } from "../../../src/intent/choices";
 import { reachableNetworks } from "../../../src/intent/networks";
 import {
@@ -33,6 +33,7 @@ import {
   DurationField,
   ItemColumns,
   ItemRow,
+  itemFlex,
   ItemText,
   MultiSelectField,
   NumberField,
@@ -98,10 +99,7 @@ const newNetwork = (
   );
   const guest = templateSettings("guest", []);
   return {
-    id: free(
-      Array.from({ length: 99 }, (_, i) => `net${i + 2}`),
-      networks.map((n) => n.id),
-    ),
+    id: freshId(intent, Array.from({ length: 998 }, (_, i) => `net${i + 2}`))!,
     name: "",
     vlan,
     subnet,
@@ -389,17 +387,17 @@ const HostInput = ({ name, prefix }: { name: IntentField; prefix: string }) => {
         </Text>
       }
       leftSectionWidth={prefix.length * 8 + 16}
-      value={host === "" ? "" : Number(host)}
-      min={2}
-      max={254}
-      clampBehavior="strict"
+      // As typed; the schema says what is no address of this network. Clamped,
+      // the "1" a longer number starts with would not go in.
+      value={host}
+      clampBehavior="none"
       allowDecimal={false}
       allowNegative={false}
       hideControls
       onChange={(n) => field.onChange(`${prefix}.${n}`)}
       error={field.error}
       ff="monospace"
-      style={{ flex: 1.2 }}
+      style={{ flex: itemFlex(1.2) }}
     />
   );
 };

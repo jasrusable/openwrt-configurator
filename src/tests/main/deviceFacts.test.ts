@@ -85,7 +85,7 @@ test("a device that cannot be reached keeps its facts, says why, and rests befor
   t.deepEqual(readFacts(nodePlatform, path, ["home-router"])["home-router"], old);
   t.deepEqual(readFailures(nodePlatform, path, ["home-ap-1"])["home-ap-1"], {
     at: now,
-    error: "home-ap-1.lan (where your settings put it): not tried, no host key on record to check it against: add it in Hardware › Add",
+    error: "home-ap-1.lan (where your settings put it): not tried, no host key on record to check it against: open it in Hardware and confirm its key",
   });
   await refreshStale({ intentPath: path, platform: offline, now: () => now + 1000 });
   t.is(attempts, 1, "not tried again so soon");

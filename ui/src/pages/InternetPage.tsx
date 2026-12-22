@@ -6,7 +6,7 @@ import { Button, Text } from "@mantine/core";
 import { IconWorld } from "@tabler/icons-react";
 import { useLocation, useNavigate } from "react-router";
 import { lineRole, portTakenBy, withMain } from "../../../src/intent/connections";
-import { withoutLine } from "../../../src/intent/edits";
+import { freshId, withoutLine } from "../../../src/intent/edits";
 import { Intent } from "../../../src/intent/schema";
 import { netmask } from "../../../src/intent/addresses";
 import { useDevices } from "../data/devices";
@@ -165,8 +165,8 @@ const PriorityRow = ({ index }: { index: number }) => {
   );
 };
 
-const newConnection = (items: Connection[]): Connection => ({
-  id: [..."bcdefghijklmnopqrstuvwxyz"].map((l) => `wan${l}`).find((id) => !items.some((c) => c.id === id))!,
+const newConnection = (intent: Intent): Connection => ({
+  id: freshId(intent, [..."bcdefghijklmnopqrstuvwxyz"].map((l) => `wan${l}`))!,
   name: "",
   type: "dhcp",
   // The networks' IPv6 comes from the main line.
@@ -184,7 +184,7 @@ const connections = defineList({
   useNewItem: () => {
     const ports = useRouterPorts();
     return (items, intent) => {
-      const item = newConnection(items);
+      const item = newConnection(intent);
       if (!items.some((c) => c.port === undefined)) return item;
       const last = lastLanPort(ports?.lan ?? [], intent, -1);
       const free = [...(ports?.wan.slice(1) ?? []), ...(ports?.usb ?? []), ...(ports?.lan ?? [])].find(
@@ -263,7 +263,7 @@ const connections = defineList({
             description="Only if your provider says the line needs one."
             initial={10}
           >
-            <NumberField name={`${at}.vlan`} label="VLAN ID" min={1} max={4094} integer />
+            <NumberField name={`${at}.vlan`} label="VLAN ID" min={1} max={4094} integer required />
           </OptionalField>
         </Section>
         <Section>

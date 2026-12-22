@@ -49,6 +49,7 @@ const AuthorizedKeys = () => {
       <SettingRow label="Add a key" description="Paste a public key, like ssh-ed25519 AAAA… you@computer.">
         <Group gap={6} wrap="nowrap">
           <TextInput
+            aria-label="Add a key"
             value={adding}
             onChange={(e) => setAdding(e.currentTarget.value)}
             placeholder="ssh-ed25519 AAAA…"

@@ -124,6 +124,8 @@ export class Draft {
   saveError?: string;
   /** The last merge of a change saved elsewhere, until the next edit or save. */
   merged?: MergeNote;
+  /** The draft as it was before the last merge: where a page's item was. */
+  mergedOver?: Intent;
 
   constructor(
     public saved: Intent,
@@ -214,6 +216,7 @@ export class Draft {
     if (saved === this.saved && base === this.saved) return;
     const { value, conflicts } = merge3(base, this.value, saved);
     if (this.differs(this.value, base) && this.differs(saved, base)) this.merged = { conflicts };
+    this.mergedOver = this.value;
     this.value = value;
     this.saved = saved;
     this.emit();

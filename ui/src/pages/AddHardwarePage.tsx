@@ -135,6 +135,7 @@ const Found = ({
           error={choice.name ? nameProblem(intent, choice.name) : undefined}
         >
           <TextInput
+            aria-label="Name"
             value={choice.name}
             onChange={(e) => onChange({ ...choice, name: e.currentTarget.value.toLowerCase() })}
             w={260}
@@ -160,6 +161,7 @@ const Found = ({
         </SettingRow>
         <SettingRow label="Location" description="Where it is, for you.">
           <TextInput
+            aria-label="Location"
             value={choice.location}
             onChange={(e) => onChange({ ...choice, location: e.currentTarget.value })}
             placeholder="Living room"
@@ -288,7 +290,7 @@ export const AddHardwarePage = () => {
           <Section title="Or its address">
             <SettingRow label="Address" description="If it is not listed: its IP address (a name can be claimed by any device).">
               <Group gap={6} wrap="nowrap">
-                <TextInput value={typed} onChange={(e) => setTyped(e.currentTarget.value)} placeholder="10.0.0.143" w={180} />
+                <TextInput aria-label="Address" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} placeholder="10.0.0.143" w={180} />
                 <Button variant="default" disabled={!typed.trim()} onClick={() => pick(typed.trim())}>
                   Read
                 </Button>

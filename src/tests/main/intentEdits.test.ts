@@ -1,6 +1,6 @@
 import test from "ava";
 import { sampleIntent } from "../helpers/fixtures";
-import { keepSiteSeed, withNetworkAdded, withoutLine, withoutNetwork, withoutProvider } from "../../intent/edits";
+import { freshId, keepSiteSeed, withAddressesMoved, withNetworkAdded, withoutLine, withoutNetwork, withoutProvider } from "../../intent/edits";
 import { compileIntent } from "../../intent/compile";
 import { meshId } from "../../intent/mesh";
 import { lineRole } from "../../intent/connections";
@@ -124,4 +124,29 @@ test("renaming the site keeps its derived ids: the first name stays their seed",
   t.is(ula(kept), ula(saved), "the ULA prefix is as it was");
   t.is(meshId(kept), meshId(saved), "and the mesh id");
   t.not(ula(renamed), ula(saved), "where nothing kept it, the rename would have moved it");
+});
+
+test("a new item's id is one nothing mentions, removed items' included, and two pages rarely pick the same", (t) => {
+  const intent = withIot();
+  intent.wifi.networks[0].network = "net3";
+  t.is(freshId(intent, ["net2", "net3", "net4"], () => 0), "net4", "net2 is taken; net3 is gone, but a Wi-Fi still names it");
+  const many = Array.from({ length: 50 }, (_, i) => `net${i + 2}`);
+  t.not(freshId(intent, many, () => 0.1), freshId(intent, many, () => 0.9));
+  t.is(freshId(intent, ["net2"]), undefined);
+});
+
+test("a network's new subnet takes every address in the old one with it, and no other", (t) => {
+  const intent = withIot();
+  const [from, to] = [intent.networks[0].subnet, "192.168.77.0/24"];
+  const was = from.replace(/0\/24$/, "");
+  intent.networks[0].dhcp.reservations = [{ name: "nas", mac: "02:00:00:00:00:01", address: `${was}150` }];
+  intent.dns = { ...intent.dns, local_names: [{ name: "nas", address: `${was}150` }, { name: "far", address: `1${was}15` }] } as typeof intent.dns;
+  intent.networks[0].subnet = to;
+  const moved = withAddressesMoved(intent, from, to);
+  t.is(moved.networks[0].dhcp.reservations[0].address, "192.168.77.150");
+  t.deepEqual((moved.dns as unknown as { local_names: { address: string }[] }).local_names.map((n) => n.address), ["192.168.77.150", `1${was}15`]);
+  t.deepEqual(moved.networks.slice(1).map((n) => n.subnet), intent.networks.slice(1).map((n) => n.subnet));
+  // Onto another network's subnet: whose address each is could not be told after.
+  intent.networks[0].subnet = "10.0.30.0/24";
+  t.is(withAddressesMoved(intent, from, "10.0.30.0/24"), intent);
 });

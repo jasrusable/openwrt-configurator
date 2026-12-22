@@ -204,10 +204,13 @@ const Shell = () => {
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group gap={10} wrap="nowrap" style={{ minWidth: 0 }}>
             <Burger opened={navOpen} onClick={nav.toggle} hiddenFrom="sm" size="sm" aria-label="Menu" />
-            <Mark />
-            <Text fw={600} size="md" truncate>
-              {site}
-            </Text>
+            {/* On a phone, Save and what it says take their room while there are edits. */}
+            <Group gap={10} wrap="nowrap" style={{ minWidth: 0 }} visibleFrom={dirty ? "sm" : undefined}>
+              <Mark />
+              <Text fw={600} size="md" truncate>
+                {site}
+              </Text>
+            </Group>
           </Group>
           <Group gap="xs" wrap="nowrap">
             <Finder />

@@ -5,7 +5,7 @@ import { Alert, Button, PasswordInput, SegmentedControl, Text, Textarea, TextInp
 import { IconShieldLock } from "@tabler/icons-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { withoutProvider } from "../../../../src/intent/edits";
+import { freshId, withoutProvider } from "../../../../src/intent/edits";
 import { ovpnUnsafe } from "../../../../src/intent/vpn";
 import { where } from "../../../../src/intent/places";
 import { Intent } from "../../../../src/intent/schema";
@@ -67,7 +67,7 @@ const NewProviderPage = () => {
   const error = failed?.inputs === inputs ? failed.message : undefined;
   const setError = (message: string) => setFailed({ message, inputs });
   const back = () => navigate("/settings/vpn/providers");
-  const free = [...Array(9).keys()].map((n) => `tun${n + 1}`).find((id) => !intent.vpn.providers.some((t) => t.id === id));
+  const [free] = useState(() => freshId(intent, [...Array(9).keys()].map((n) => `tun${n + 1}`)));
   const add = () => {
     try {
       if (!free) throw new Error("Nine providers at most.");
@@ -95,7 +95,7 @@ const NewProviderPage = () => {
     >
       <Section>
         <SettingRow label="Name">
-          <TextInput value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="Mullvad" w={260} />
+          <TextInput aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="Mullvad" w={260} />
         </SettingRow>
         <SettingRow label="Kind" description="As your provider gives it.">
           <SegmentedControl
@@ -110,10 +110,11 @@ const NewProviderPage = () => {
         {kind === "openvpn" && (
           <>
             <SettingRow label="Username" description="If your provider asks for one.">
-              <TextInput value={login.username} onChange={(e) => setLogin({ ...login, username: e.currentTarget.value })} w={260} />
+              <TextInput aria-label="Username" value={login.username} onChange={(e) => setLogin({ ...login, username: e.currentTarget.value })} w={260} />
             </SettingRow>
             <SettingRow label="Password">
               <PasswordInput
+                aria-label="Password"
                 value={login.password}
                 onChange={(e) => setLogin({ ...login, password: e.currentTarget.value })}
                 w={260}
@@ -124,6 +125,7 @@ const NewProviderPage = () => {
       </Section>
       <Section title={kind === "wireguard" ? "Its .conf" : "Its .ovpn"} description="Paste the file your provider gives you.">
         <Textarea
+          aria-label="The file's text"
           value={text}
           onChange={(e) => setText(e.currentTarget.value)}
           minRows={10}

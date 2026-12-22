@@ -14,6 +14,10 @@ export type Column = {
   width?: number | string;
 };
 
+/** The narrowest a table is: its columns' widths, and room to read those without one; and the arrow's. */
+const widthOf = (columns: Column[]) =>
+  Math.max(520, columns.reduce((sum, { width }) => sum + (typeof width === "number" ? width : 150), 48));
+
 export const DataTable = ({
   columns,
   rowCount,
@@ -35,7 +39,7 @@ export const DataTable = ({
       <EmptyState>{empty}</EmptyState>
     ) : (
       // Scrolls sideways on a phone rather than squeezing its columns.
-      <Table.ScrollContainer minWidth={520} type="native">
+      <Table.ScrollContainer minWidth={widthOf(columns)} type="native">
         <Table layout="fixed" verticalSpacing="sm" horizontalSpacing="md" withRowBorders={false}>
           <Table.Thead>
             <Table.Tr>

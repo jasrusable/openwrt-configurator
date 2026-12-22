@@ -237,7 +237,7 @@ const locate = async (
         : undefined);
     if (!pin && !(configured && isAddress(address))) {
       failures.push(
-        `${address} (${why}): not tried, no host key on record to check it against${configured ? `: add it in ${where("hardware", "Add")}` : ""}`
+        `${address} (${why}): not tried, no host key on record to check it against${configured ? `: open it in ${where("hardware")} and confirm its key` : ""}`
       );
       continue;
     }

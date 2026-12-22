@@ -214,7 +214,7 @@ const DeviceFacts = ({ index }: { index: number }) => {
   return (
     <>
       <DeviceRead index={index} />
-      {name && unreached && keyRefused(unreached.error) && <ResetDevice name={name} address={known?.address} />}
+      {name && unreached && keyRefused(unreached.error) && <ResetDevice name={name} address={known?.address} known={!!known?.hostKey} />}
     </>
   );
 };
