@@ -30,13 +30,15 @@ export const dohPorts = { provider: proxyPort, fallback: fallbackPort } as const
 
 /**
  * The provider asked when the chosen one does not answer: the one set, or
- * by default another (Quad9, or Cloudflare when Quad9 is the provider);
- * undefined with "none".
+ * by default another (Cloudflare, or Google when Cloudflare is the provider);
+ * undefined with "none". Not Quad9: through https-dns-proxy some of its
+ * lookups fail (https://github.com/openwrt/packages/issues/29241), and it
+ * refused a burst of them with a 403, which the proxy leaves unanswered (2026-12-22).
  */
 export const fallbackOf = (upstream: Extract<Intent["dns"]["upstream"], { type: "encrypted" }>): DohProvider | undefined =>
   upstream.fallback === "none"
     ? undefined
-    : (upstream.fallback ?? (upstream.provider === "quad9" ? "cloudflare" : "quad9"));
+    : (upstream.fallback ?? (upstream.provider === "cloudflare" ? "google" : "cloudflare"));
 
 /**
  * Names that tell a device's own encrypted DNS to stand aside on this

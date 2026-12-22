@@ -26,7 +26,7 @@ test("encrypted DNS has a fallback provider, asked only when the first does not 
     proxies.map((p) => [p.resolver_url, p.listen_port]),
     [
       ["https://cloudflare-dns.com/dns-query", "5053"],
-      ["https://dns.quad9.net/dns-query", "5054"],
+      ["https://dns.google/dns-query", "5054"],
     ]
   );
   const [dnsmasq] = sections(encrypted(), "dhcp", "dnsmasq");
@@ -36,8 +36,9 @@ test("encrypted DNS has a fallback provider, asked only when the first does not 
 
 test("the fallback: chosen, automatic (another provider), or none", (t) => {
   t.is(fallbackOf({ type: "encrypted", provider: "quad9" }), "cloudflare");
-  t.is(fallbackOf({ type: "encrypted", provider: "google" }), "quad9");
-  t.is(fallbackOf({ type: "encrypted", provider: "cloudflare", fallback: "google" }), "google");
+  t.is(fallbackOf({ type: "encrypted", provider: "google" }), "cloudflare");
+  t.is(fallbackOf({ type: "encrypted", provider: "cloudflare" }), "google");
+  t.is(fallbackOf({ type: "encrypted", provider: "cloudflare", fallback: "quad9" }), "quad9");
   const alone = encrypted("none");
   t.is(sections(alone, "https-dns-proxy", "https-dns-proxy").length, 1);
   const [dnsmasq] = sections(alone, "dhcp", "dnsmasq");

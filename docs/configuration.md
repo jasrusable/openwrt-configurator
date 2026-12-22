@@ -393,7 +393,7 @@ Where names are looked up, and names of your own.
 | --- | --- | --- | --- |
 | `upstream.type` | `"provider"`, `"encrypted"`, `"custom"` | `"provider"` | Where names are looked up: your internet provider, over encrypted DNS (DoH), or servers you choose. |
 | `upstream.provider` | `"cloudflare"`, `"google"`, `"quad9"` | **required** | With `"encrypted"`: who answers encrypted lookups. |
-| `upstream.fallback` | `"cloudflare"`, `"google"`, `"quad9"`, `"none"` | – | With `"encrypted"`: asked only while the provider doesn't answer. Unset, Quad9, or Cloudflare when Quad9 is the provider. |
+| `upstream.fallback` | `"cloudflare"`, `"google"`, `"quad9"`, `"none"` | – | With `"encrypted"`: asked only while the provider doesn't answer. Unset, Cloudflare, or Google when Cloudflare is the provider. |
 | `upstream.servers` | list, each an IP address, like 9.9.9.9 | **required** | With `"custom"`: the servers to ask. |
 | `domain` | like lan or home.arpa | `"lan"` | Local names end in this: `<name>.lan`. Never a real internet domain ending. |
 | `rebind_protection` | `true`, `false` | `true` | Stops web pages from reaching devices at home. |

@@ -27,7 +27,7 @@ export const dnsFields: FieldInfo[] = [
     description: "Asked only when the provider does not answer.",
     openwrt: "https-dns-proxy (a second instance) · dnsmasq strictorder",
     explain:
-      "A second encrypted provider, asked only while the first does not answer, so a provider that is down does not take all lookups with it. Its trade-off: while it answers, that provider sees your lookups too. Automatic is Quad9, or Cloudflare when Quad9 is the provider; None keeps every lookup with one provider. It does not help when the router's DNS-over-HTTPS proxy itself fails, as both run on it.",
+      "A second encrypted provider, asked only while the first does not answer, so a provider that is down does not take all lookups with it. Its trade-off: while it answers, that provider sees your lookups too. Automatic is Cloudflare, or Google when Cloudflare is the provider; None keeps every lookup with one provider. It does not help when the router's DNS-over-HTTPS proxy itself fails, as both run on it.",
   },
   { path: "dns.upstream.servers", label: "Servers" },
   {

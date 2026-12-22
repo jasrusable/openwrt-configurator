@@ -147,7 +147,7 @@ const notes: Record<string, { text?: string; value?: string; required?: true }> 
   "dns.domain": { text: "Local names end in this: `<name>.lan`. Never a real internet domain ending." },
   "dns.upstream.type": { text: "Where names are looked up: your internet provider, over encrypted DNS (DoH), or servers you choose." },
   "dns.upstream.provider": { text: "Who answers encrypted lookups." },
-  "dns.upstream.fallback": { text: "Asked only while the provider doesn't answer. Unset, Quad9, or Cloudflare when Quad9 is the provider." },
+  "dns.upstream.fallback": { text: "Asked only while the provider doesn't answer. Unset, Cloudflare, or Google when Cloudflare is the provider." },
   "dns.upstream.servers": { text: "The servers to ask." },
   "dns.hosts.*.name": { text: "A name of your own: `<name>.<dns.domain>`." },
   "dns.hosts.*.address": { value: "an IP address", text: "The address it answers with." },

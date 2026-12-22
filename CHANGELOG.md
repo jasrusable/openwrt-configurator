@@ -8,6 +8,14 @@ Updating changes nothing on your devices until you apply.
 
 ## Unreleased
 
+### Changed
+
+- Encrypted DNS: the automatic fallback is now Google when Cloudflare is the provider, and Cloudflare when Google is. It was Quad9, which fails some lookups. To keep Quad9, choose it as the fallback
+
+### On your devices
+
+- With encrypted DNS and an automatic fallback, the next apply changes the fallback from Quad9 to Google or Cloudflare. That provider then sees the lookups yours does not answer
+
 ## 0.1.8 - 2026-12-22
 
 Many fixes, from a first tester's report and a review of the whole app.
