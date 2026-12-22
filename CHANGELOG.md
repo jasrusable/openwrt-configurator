@@ -8,6 +8,8 @@ Updating changes nothing on your devices until you apply.
 
 ## Unreleased
 
+## 0.1.9 - 2026-12-22
+
 Fixes from a second review of the whole app, each one checked by a second reader or in OpenWrt itself.
 
 ### Before you update
