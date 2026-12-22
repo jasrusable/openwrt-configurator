@@ -226,6 +226,17 @@ const readText = (files: Pick<Platform, "readTextFile">, path: string) => {
 export const jobProgress = (intentPath: string, files: Pick<Platform, "readTextFile">): ApplyProgress =>
   progressOf(parseEvents(readText(files, jobPaths(intentPath).events) ?? ""));
 
+/**
+ * Whether the run is only waiting for its images: an upgrade asks for them
+ * all before it touches a device, and that can take over an hour
+ * (src/buildImage.ts), so devices are still read meanwhile.
+ */
+export const onlyBuilding = (intentPath: string, files: Pick<Platform, "readTextFile">): boolean => {
+  const { firmware = {}, devices, outcome } = jobProgress(intentPath, files);
+  const steps = Object.values(firmware);
+  return !outcome && steps.length > 0 && steps.every((step) => step === "building") && Object.keys(devices).length === 0;
+};
+
 /** A file's JSON, key order aside (the file is rewritten on every save); undefined if it does not parse. */
 const canonicalFile = (text: string | undefined) => {
   if (text === undefined) return undefined;

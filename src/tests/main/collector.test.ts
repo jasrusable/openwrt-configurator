@@ -100,6 +100,24 @@ test("while an apply runs, status is what was read before, marked so, and no dev
   t.deepEqual(JSON.parse(kept.body), { ...status, applying: true });
 });
 
+test("while an upgrade only waits for its images, status is still read; from its first step on a device, not", async (t) => {
+  const dir = tempDir("collector");
+  const intentPath = join(dir, "missing.json");
+  const paths = jobPaths(intentPath);
+  mkdirSync(paths.lock, { recursive: true });
+  write(nodePlatform, jobRecordKey(paths.dir), { runId: "r", startedAt: Date.now() });
+  const says = (...events: object[]) => writeFileSync(paths.events, events.map((e) => JSON.stringify({ at: 1, ...e })).join("\n") + "\n");
+  const handle = api(dir);
+  const building = [{ device: "ap", firmware: "building" }, { device: "router", firmware: "building" }];
+  says(...building);
+  // Read for itself, as with no apply (here, with no settings to read by).
+  t.is((await handle(get("/api/status"))).status, 404);
+  says(...building, { device: "ap", firmware: "downloading" });
+  t.is((await handle(get("/api/status"))).status, 409);
+  says(...building, { device: "ap", step: "planning" });
+  t.is((await handle(get("/api/status"))).status, 409);
+});
+
 test.serial("the collector goes on after a read that throws, and says it once", async (t) => {
   const dir = tempDir("collector");
   let clock = 0;

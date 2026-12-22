@@ -27,8 +27,12 @@ const sha256Pattern = /^[0-9a-f]{64}$/;
 const urlPattern = /^https:\/\/sysupgrade\.openwrt\.org\/store\/[A-Za-z0-9._/-]+$/;
 
 /** One image built on ASU (nothing downloaded): where it is, its sha256 and size. */
-export const requestImage = async (image: ImagePlan, platform: Pick<Platform, "http" | "sleep">): Promise<Requested> => {
-  const { build, sysupgrade } = await buildOnAsu({ image, platform });
+export const requestImage = async (
+  image: ImagePlan,
+  platform: Pick<Platform, "http" | "sleep">,
+  log?: (line: string) => void
+): Promise<Requested> => {
+  const { build, sysupgrade } = await buildOnAsu({ image, platform, log });
   const requested = {
     url: asuImageUrl(build.bin_dir, sysupgrade.name),
     sha256: sysupgrade.sha256,
@@ -44,9 +48,10 @@ export const requestImage = async (image: ImagePlan, platform: Pick<Platform, "h
 /** Every image at once; any that cannot be built is said, each with why, and none is flashed. */
 export const requestImages = async (
   images: ImagePlan[],
-  platform: Pick<Platform, "http" | "sleep">
+  platform: Pick<Platform, "http" | "sleep">,
+  log?: (line: string) => void
 ): Promise<Result<Record<string, Requested>, Problem>> => {
-  const each = await Promise.all(images.map((image) => attempt(() => requestImage(image, platform), messageOf)));
+  const each = await Promise.all(images.map((image) => attempt(() => requestImage(image, platform, log), messageOf)));
   const failed = images.flatMap((image, i) => {
     const outcome = each[i];
     return outcome.ok ? [] : [`${image.board} (${image.devices.join(", ")}), OpenWrt ${image.version}: ${outcome.error}`];

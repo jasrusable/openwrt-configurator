@@ -12,7 +12,7 @@ import { z } from "zod";
 import { Platform } from "../platform";
 import { fail, Problem, problem } from "../problem";
 import { Result, attempt, map, messageOf, ok } from "../result";
-import { applyRunning, jobProgress, jobState } from "../apply/job";
+import { applyRunning, jobProgress, jobState, onlyBuilding } from "../apply/job";
 import { withLock } from "../lock";
 import { read, StoreFiles, StoreKey, tryWrite, write } from "../store";
 import { eventSchema, eventsBetween, keepEvents, NetworkEvent, Observed, observe } from "./events";
@@ -119,9 +119,9 @@ const readHistories = (files: Pick<Platform, "readTextFile">, dir: string): Hist
   month: readHistory(files, dir, "month"),
 });
 
-/** Whether an apply is running: its devices are mid-change, and nothing reads them meanwhile. */
+/** Whether an apply is running: its devices are mid-change, and nothing reads them meanwhile (but while an upgrade only waits for its images). */
 const applying = async (intentPath: string, platform: Platform) =>
-  await applyRunning({ intentPath, files: platform }).catch(() => false);
+  (await applyRunning({ intentPath, files: platform }).catch(() => false)) && !onlyBuilding(intentPath, platform);
 
 /**
  * What the status pages show now: the snapshot, when it is fresh or an apply

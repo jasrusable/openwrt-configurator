@@ -37,36 +37,47 @@ const stepWords: Record<FirmwareStep, string> = {
 const targetOf = (row: FirmwareRow) => (row.target.kind === "release" ? row.target.version : "");
 
 /** Where each device is in the run, and how it ended. */
-const Progress = ({ steps, running, failed, log }: { steps: Record<string, FirmwareStep>; running: boolean; failed: boolean; log: string }) => (
-  <Section
-    title={running ? "Upgrading" : "Last upgrade"}
-    description={
-      running
-        ? "One device at a time; each is offline while it restarts."
-        : failed
-          ? undefined
-          : "Finished. How the settings applied after it went is the apply's own result."
-    }
-  >
-    {Object.entries(steps).map(([device, step]) => (
-      <SettingRow key={device} label={device}>
-        <Group gap={6} wrap="nowrap">
-          {running && !["upgraded", "failed"].includes(step) && <Loader size={12} />}
-          <Text size="sm" c={step === "failed" ? "red" : step === "upgraded" ? "green" : "dimmed"}>
-            {stepWords[step]}
-          </Text>
-        </Group>
-      </SettingRow>
-    ))}
-    {failed && (
-      <Alert color="red" title="The upgrade stopped">
-        <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
-          {log.trim().split("\n").slice(-3).join("\n")}
+const Progress = ({ steps, running, failed, log }: { steps: Record<string, FirmwareStep>; running: boolean; failed: boolean; log: string }) => {
+  const building = running && Object.values(steps).every((step) => step === "building");
+  const lastLine = log.trim().split("\n").slice(-1)[0];
+  return (
+    <Section
+      title={running ? "Upgrading" : "Last upgrade"}
+      description={
+        running
+          ? building
+            ? "Waiting for OpenWrt's build server: with a long queue, over an hour. Nothing changes on any device until every image is built."
+            : "One device at a time; each is offline while it restarts."
+          : failed
+            ? undefined
+            : "Finished. How the settings applied after it went is the apply's own result."
+      }
+    >
+      {Object.entries(steps).map(([device, step]) => (
+        <SettingRow key={device} label={device}>
+          <Group gap={6} wrap="nowrap">
+            {running && !["upgraded", "failed"].includes(step) && <Loader size={12} />}
+            <Text size="sm" c={step === "failed" ? "red" : step === "upgraded" ? "green" : "dimmed"}>
+              {stepWords[step]}
+            </Text>
+          </Group>
+        </SettingRow>
+      ))}
+      {building && lastLine && (
+        <Text size="sm" c="dimmed">
+          {lastLine}
         </Text>
-      </Alert>
-    )}
-  </Section>
-);
+      )}
+      {failed && (
+        <Alert color="red" title="The upgrade stopped">
+          <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+            {log.trim().split("\n").slice(-3).join("\n")}
+          </Text>
+        </Alert>
+      )}
+    </Section>
+  );
+};
 
 export const UpgradeSection = () => {
   const intent: Intent = useDraftValue();
@@ -154,7 +165,10 @@ export const UpgradeSection = () => {
             description={`${r.running} → ${r.target.kind === "release" ? r.target.version : ""}`}
           />
         ))}
-        <SettingRow label="Each device is offline for a few minutes while it upgrades">
+        <SettingRow
+          label="Each device is offline for a few minutes while it upgrades"
+          description="It starts as soon as every image is built: usually minutes, but up to an hour and a half when OpenWrt's build server is busy."
+        >
           <Checkbox
             aria-label="Each device is offline for a few minutes while it upgrades"
             checked={understood}

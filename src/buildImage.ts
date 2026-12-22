@@ -6,7 +6,26 @@ import { HttpResponse, Platform } from "./platform";
 
 type Http = Pick<Platform, "http" | "sleep">;
 
-const TRANSIENT_STATUSES = new Set([502, 503, 504, 529]);
+const TRANSIENT_STATUSES = new Set([502, 503, 504]);
+
+/** ASU's answer when its queue is full: nothing was queued, and places open all the time. */
+const queueFullStatus = 529;
+
+/**
+ * How long one image may take, waiting for a place in ASU's queue and in it
+ * included: when it is full (200 builds) it is half an hour long or more.
+ */
+export const buildPatienceMs = 90 * 60_000;
+const queueFullRetryMs = 15_000;
+const queuedPollMs = 10_000;
+const buildingPollMs = 3_000;
+/** How often a wait says how far it is. */
+const sayEveryMs = 60_000;
+
+/** One build's wait: until when, on which clock, and where it says how it goes. */
+type Wait = { deadline: number; now: () => number; log: (line: string) => void };
+
+const minutes = (ms: number) => Math.round(ms / 60_000);
 
 const withRetry = async <T>(
   fn: () => Promise<T>,
@@ -164,39 +183,51 @@ export type BuildRequest = {
   defaults: string;
 };
 
-export const requestBuild = async ({
+const requestBuild = async ({
   req,
   platform,
+  wait: { deadline, now, log },
 }: {
   req: BuildRequest;
   platform: Http;
+  wait: Wait;
 }): Promise<{ requestHash: string }> => {
   const post = () =>
     request({
       method: "POST",
       url: `${ASU_BASE}/api/v1/build`,
       json: req,
-      accept: [200, 202],
+      accept: [200, 202, queueFullStatus],
       platform,
     });
 
   try {
-    const response = await withRetry(post, {
-      isTransient,
-      label: "asu build",
-      sleep: platform.sleep,
-    });
-    const requestHash =
-      (response.data as { request_hash?: string })?.request_hash ||
-      response.headers["x-request-hash"];
-    if (!requestHash) {
-      throw new Error(
-        `ASU build response missing request_hash: ${JSON.stringify(
-          response.data
-        )}`
-      );
+    let saidFull = false;
+    for (;;) {
+      const response = await withRetry(post, {
+        isTransient,
+        label: "asu build",
+        sleep: platform.sleep,
+      });
+      if (response.status === queueFullStatus) {
+        if (now() >= deadline) throw new Error("its queue stayed full: try again later");
+        if (!saidFull) log(`the build server's queue is full: asking again for up to ${minutes(deadline - now())} minutes`);
+        saidFull = true;
+        await platform.sleep(queueFullRetryMs);
+        continue;
+      }
+      const requestHash =
+        (response.data as { request_hash?: string })?.request_hash ||
+        response.headers["x-request-hash"];
+      if (!requestHash) {
+        throw new Error(
+          `ASU build response missing request_hash: ${JSON.stringify(
+            response.data
+          )}`
+        );
+      }
+      return { requestHash };
     }
-    return { requestHash };
   } catch (e) {
     const he = e as HttpError;
     const status = he.status;
@@ -211,23 +242,24 @@ export const requestBuild = async ({
         `ASU rejected uci-defaults (status 400): ${dataStr}. The server may have allow_defaults=false; if you control it, enable that setting.`
       );
     }
-    throw new Error(`ASU build request failed: ${status} ${dataStr}`);
+    throw new Error(`ASU build request failed: ${status === undefined ? "" : `${status} `}${dataStr}`);
   }
 };
 
-export const pollBuild = async ({
+/** Where a build not done yet is: how many are ahead of it, while it is queued. */
+const queuedSchema = z.object({ detail: z.literal("queued"), queue_position: z.number().optional() });
+
+const pollBuild = async ({
   requestHash,
-  timeoutMs = 10 * 60 * 1000,
-  intervalMs = 3000,
   platform,
+  wait: { deadline, now, log },
 }: {
   requestHash: string;
-  timeoutMs?: number;
-  intervalMs?: number;
   platform: Http;
+  wait: Wait;
 }): Promise<BuildResult> => {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
+  let said: { at: number; line: string } | undefined;
+  for (;;) {
     const response = await withRetry(
       () =>
         request({
@@ -236,7 +268,8 @@ export const pollBuild = async ({
           accept: [200, 202, 400, 500],
           platform,
         }),
-      { isTransient, label: `asu poll ${requestHash}`, sleep: platform.sleep }
+      // Two minutes of tries: a dropped connection should not lose a place long waited for.
+      { attempts: 8, isTransient, label: `asu poll ${requestHash}`, sleep: platform.sleep }
     );
     if (response.status === 200) {
       return buildResultSchema.parse(response.data);
@@ -250,11 +283,39 @@ export const pollBuild = async ({
         }`
       );
     }
-    await platform.sleep(intervalMs);
+    // Asked before giving up: this machine may have slept past the deadline, and the build be done.
+    if (now() >= deadline) {
+      throw new Error(`ASU did not finish the build in time (request ${requestHash}): its queue may be long, try again later`);
+    }
+    const queued = queuedSchema.safeParse(response.data);
+    const line = !queued.success
+      ? "being built"
+      : queued.data.queue_position === undefined
+        ? "queued on the build server"
+        : `queued on the build server, ${queued.data.queue_position} ahead of it`;
+    if (line !== said?.line && (!said || !queued.success || now() - said.at >= sayEveryMs)) {
+      log(line);
+      said = { at: now(), line };
+    }
+    await platform.sleep(queued.success ? queuedPollMs : buildingPollMs);
   }
-  throw new Error(
-    `ASU build did not complete within ${timeoutMs}ms (request_hash=${requestHash})`
-  );
+};
+
+/** One image built on ASU, waited for: a place in its queue, its turn, and the build. */
+export const buildOnServer = async ({
+  req,
+  platform,
+  log = () => {},
+  now = Date.now,
+}: {
+  req: BuildRequest;
+  platform: Http;
+  log?: (line: string) => void;
+  now?: () => number;
+}): Promise<BuildResult> => {
+  const wait: Wait = { deadline: now() + buildPatienceMs, now, log };
+  const { requestHash } = await requestBuild({ req, platform, wait });
+  return pollBuild({ requestHash, platform, wait });
 };
 
 const HEAD_BYTES = 512;
