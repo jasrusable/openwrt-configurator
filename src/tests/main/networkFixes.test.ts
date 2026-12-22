@@ -5,6 +5,7 @@ import { availability } from "../../intent/choices";
 import { compileIntent } from "../../intent/compile";
 import { Intent, intentSchema } from "../../intent/schema";
 import { newPrivateKey, publicKeyOf } from "../../wireguard";
+import { printPlan } from "../../lowLevel/print";
 import { sampleIntent } from "../helpers/fixtures";
 
 type Options = Record<string, unknown>;
@@ -135,4 +136,27 @@ test("refused: WireGuard on a port the router uses, one key for two, UPnP behind
     }),
     /internet\.upnp: Your main network goes out through Provider/
   );
+});
+
+test("a device blocked by its reserved IPv4 address is blocked over IPv6 too, by its MAC; an allowed one is not", (t) => {
+  const s = sampleIntent();
+  const [main] = s.networks;
+  const mac = "02:00:00:00:00:50";
+  const address = main.subnet.replace(/\.\d+\/\d+$/, ".50");
+  const rules = (rule: object) => {
+    const intent = intentSchema.parse({
+      ...s,
+      networks: s.networks.map((n) => (n === main ? { ...n, dhcp: { ...n.dhcp, reservations: [{ name: "tablet", mac, address }] } } : n)),
+      firewall: { ...s.firewall, rules: [{ name: "Tablet", from: main.id, to: "internet", from_addresses: [address], protocol: "any", action: "block", ...rule }] },
+    });
+    return (printPlan(compileIntent(intent)).config as any).firewall.rule.filter((r: any) => String(r.name).startsWith("Tablet"));
+  };
+  const [ipv4, ipv6, ...more] = rules({});
+  t.is(more.length, 0);
+  t.like(ipv4, { family: "ipv4", target: "REJECT" });
+  t.like(ipv6, { name: "Tablet (IPv6)", family: "ipv6", target: "REJECT", src: main.id });
+  t.deepEqual(ipv6.src_mac, [mac]);
+  t.is(ipv6.src_ip, undefined);
+  t.is(rules({ action: "allow" }).length, 1, "an allowed device gets no more than was asked");
+  t.is(rules({ from_addresses: [address.replace(/50$/, "51")] }).length, 1, "nobody's reserved address: nothing says whose it is");
 });

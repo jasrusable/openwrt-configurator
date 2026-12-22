@@ -79,3 +79,16 @@ test("each band's radio settings are named by their band, 2.4 GHz included", (t)
   t.deepEqual(describePath(["wifi", "radios", "2g", "power"], intent).slice(-2), ["2.4 GHz", "Transmit power"]);
   t.deepEqual(describePath(["wifi", "radios", "6g", "power"], intent).slice(-2), ["6 GHz", "Transmit power"]);
 });
+
+test("firewall rules changing places is a change, as the first that matches decides; one added or gone is only that", (t) => {
+  const rule = (name: string) => ({ name, from: "lan", to: "internet", action: "block" });
+  const [a, b, c] = ["Allow printer", "Block all", "Guests"].map(rule);
+  const rules = (...list: object[]) => ({ ...base, firewall: { rules: list } });
+  const [moved, ...others] = diffIntent(rules(a, b, c), rules(b, a, c));
+  t.is(others.length, 0);
+  t.deepEqual(moved.label, ["Firewall", "Rules", "Order"]);
+  t.is(moved.before, "Allow printer, Block all, Guests");
+  t.is(moved.after, "Block all, Allow printer, Guests");
+  t.deepEqual(diffIntent(rules(a, b, c), rules(a, c)).map((x) => x.kind), ["removed"]);
+  t.deepEqual(diffIntent(rules(a, c), rules(b, a, c)).map((x) => x.kind), ["added"]);
+});

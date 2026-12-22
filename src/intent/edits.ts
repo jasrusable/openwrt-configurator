@@ -93,6 +93,19 @@ const releasedFrom = (networks: Intent["networks"], via: string | undefined) =>
     return { ...network, access: { ...access, fallback: true } };
   });
 
+/**
+ * The networks an edit moves off the line or VPN provider they were kept to:
+ * their devices then go out by whichever line is up, so it is said first.
+ */
+export const releasedBy = (before: Intent, after: Intent): { name: string; from: string }[] =>
+  before.networks.flatMap((network) => {
+    const { via } = network.access;
+    const now = after.networks.find((n) => n.id === network.id);
+    if (via === undefined || !now || now.access.via === via) return [];
+    const gone = [...before.vpn.providers, ...before.internet.lines].find((x) => x.id === via);
+    return [{ name: network.name, from: gone?.name ?? via }];
+  });
+
 /** Remove internet line `index`; networks kept to it go back to Automatic. */
 export const withoutLine = (intent: Intent, index: number): Intent => ({
   ...intent,

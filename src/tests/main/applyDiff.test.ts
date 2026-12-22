@@ -401,3 +401,18 @@ test("an edit to one Wi-Fi network takes its own lines, though another's name be
   t.deepEqual(plan.items.map((i) => i.title), ["Wi-Fi › “Home Guests” › Isolate clients"]);
   t.true(plan.items[0].lines.length > 0);
 });
+
+test("firewall rules in another order are a change to apply, and to the device's state", (t) => {
+  const at = (names: string[]) => {
+    const intent = sample();
+    intent.firewall.rules = names.map((name) => ({ name, enabled: true, from: intent.networks[0].id, to: "internet", protocol: "any", action: "block" }));
+    return intent;
+  };
+  const before = stateFor(at(["One", "Two"]), "home-router");
+  const now = appliedWith(before);
+  const moved = classified({ intent: at(["Two", "One"]), now, last: before, stamp: stampFor(before) });
+  t.deepEqual(moved.config.map((c) => [c.label, c.why]), [["Order of the firewall rules", "edit"]]);
+  t.deepEqual(classified({ intent: at(["One", "Two"]), now, last: before, stamp: stampFor(before) }).config, []);
+  const swapped = appliedWith(stateFor(at(["Two", "One"]), "home-router"));
+  t.not(stateHash(now, nodePlatform.sha256), stateHash(swapped, nodePlatform.sha256), "a reviewed plan is stale once they moved");
+});

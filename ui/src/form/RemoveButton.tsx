@@ -4,6 +4,7 @@
 import { Button, List, Modal, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { describePath } from "../../../src/intent/diff";
+import { releasedBy } from "../../../src/intent/edits";
 import { Intent } from "../../../src/intent/schema";
 import { settingPages } from "../settingPages";
 import { getAt, issuesOf, useDraft } from "./draft";
@@ -58,7 +59,7 @@ export const RemoveButton = ({
   onRemoved: () => void;
 }) => {
   const draft = useDraft();
-  const [pending, setPending] = useState<{ before: Intent; after: Intent; also: string[]; broken: string[] }>();
+  const [pending, setPending] = useState<{ before: Intent; after: Intent; also: string[]; released: string[]; broken: string[] }>();
   const apply = (after: Intent) => {
     draft.replace(after);
     setPending(undefined);
@@ -72,7 +73,8 @@ export const RemoveButton = ({
     const after = remove(before);
     const also = removedWith(before, after, path);
     const broken = brokenBy(before, after);
-    if (also.length || broken.length) setPending({ before, after, also, broken });
+    const released = releasedBy(before, after).map(({ name, from }) => `${name}: no longer kept to ${from}`);
+    if (also.length || released.length || broken.length) setPending({ before, after, also, released, broken });
     else apply(after);
   };
   return (
@@ -94,6 +96,18 @@ export const RemoveButton = ({
                 </Text>
                 <List size="sm">
                   {pending.also.map((label) => (
+                    <List.Item key={label}>{label}</List.Item>
+                  ))}
+                </List>
+              </div>
+            )}
+            {pending.released.length > 0 && (
+              <div>
+                <Text size="sm" fw={500}>
+                  Will use the normal internet connection instead:
+                </Text>
+                <List size="sm">
+                  {pending.released.map((label) => (
                     <List.Item key={label}>{label}</List.Item>
                   ))}
                 </List>

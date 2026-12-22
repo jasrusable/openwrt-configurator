@@ -1,6 +1,6 @@
 import test from "ava";
 import { sampleIntent } from "../helpers/fixtures";
-import { freshId, keepSiteSeed, withAddressesMoved, withNetworkAdded, withoutLine, withoutNetwork, withoutProvider } from "../../intent/edits";
+import { freshId, keepSiteSeed, releasedBy, withAddressesMoved, withNetworkAdded, withoutLine, withoutNetwork, withoutProvider } from "../../intent/edits";
 import { compileIntent } from "../../intent/compile";
 import { meshId } from "../../intent/mesh";
 import { lineRole } from "../../intent/connections";
@@ -149,4 +149,13 @@ test("a network's new subnet takes every address in the old one with it, and no 
   // Onto another network's subnet: whose address each is could not be told after.
   intent.networks[0].subnet = "10.0.30.0/24";
   t.is(withAddressesMoved(intent, from, "10.0.30.0/24"), intent);
+});
+
+test("removing a line or VPN provider names the networks that were kept to it, and no others", (t) => {
+  const intent = twoLines();
+  const [line] = intent.internet.lines.slice(1);
+  intent.networks[0].access = { ...intent.networks[0].access, via: line.id, fallback: false };
+  t.deepEqual(releasedBy(intent, withoutLine(intent, 1)), [{ name: intent.networks[0].name, from: line.name }]);
+  t.deepEqual(releasedBy(intent, withoutLine(intent, 2)), [], "kept to another line");
+  t.deepEqual(releasedBy(intent, intent), []);
 });

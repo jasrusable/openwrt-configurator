@@ -15,7 +15,7 @@ import type { Intent } from "./intent/schema";
 import { getPackagesToRemove, packagesToAdd } from "./getDeviceScript";
 import { readFacts } from "./deviceFacts";
 import { PackageSpace, packageSpace, runProbe } from "./deviceProbes";
-import { DeviceNow, keyed, Line, readDeviceNow, stateHash, uciLines } from "./deviceState";
+import { DeviceNow, keyed, Line, readDeviceNow, ruleOrder, stateHash, uciLines } from "./deviceState";
 import { getOpenWrtState } from "./engine/getOpenWrtState";
 import { OpenWrtState } from "./engine/openWrtState";
 import { Platform } from "./platform";
@@ -201,6 +201,12 @@ export const diffLines = (before: Map<string, Line>, after: Map<string, Line>): 
       return [{ key, before: shown(a), after: shown(b) }];
     });
 
+/** The firewall rules on both sides, where they changed places: each side's order of them, else nothing. */
+const movedRules = (before: string[], after: string[]) => {
+  const [was, will] = [before.filter((r) => after.includes(r)).join(", "), after.filter((r) => before.includes(r)).join(", ")];
+  return was === will ? undefined : { before: was, after: will };
+};
+
 /** The lines a state leaves on a device that holds `current`, over the wipe and its keeps. */
 export const linesAfter = (state: OpenWrtState, current: UciConfigs) =>
   uciLines(configsAfter({ current, declared: declaredConfigs(state.config), keep: state.keep }));
@@ -243,7 +249,20 @@ export const deviceDiff = ({
   const packageFixes = Object.fromEntries([...added, ...removed].flatMap((p) => (fixes.packages[p] ? [[p, fixes.packages[p]]] : [])));
   const nowLines = renamed(uciLines(now.config), pairs);
   const afterLines = uciLines(after);
+  const order = movedRules(ruleOrder(now.config), ruleOrder(after));
+  const lastOrder = last && ruleOrder(configsAfter({ current: now.config, declared: declaredConfigs(last.state.config), keep: last.state.keep }));
   const config = [
+    ...(order
+      ? [
+          {
+            key: "firewall.@rule[]",
+            ...order,
+            why: !lastOrder ? "first" : movedRules(lastOrder, ruleOrder(after)) ? "edit" : stamp ? "device" : "unknown",
+            label: "Order of the firewall rules",
+            setting: "firewall.rules",
+          } as UciChange,
+        ]
+      : []),
     ...pairs.map(({ from, to }): UciChange => ({ key: to, renamedFrom: from, why: renameWhy(from, to, context), ...describeLine(to, origins, intent) })),
     ...diffLines(nowLines, afterLines).map(
       (change): UciChange => ({

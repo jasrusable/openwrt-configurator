@@ -75,6 +75,18 @@ export const diffIntent = (before: unknown, after: unknown): Change[] => {
         const j = pairOf.get(i);
         walk(j === undefined ? undefined : b[j], item, [...path, String(i)], [...from, String(j ?? i)]);
       });
+      // Those on both sides, moved among each other: one change, by name.
+      const was = a.flatMap((_, i) => pairOf.get(i) ?? []);
+      if (fieldInfo(path)?.ordered && was.some((j, k) => k > 0 && j < was[k - 1])) {
+        const names = (list: unknown[], at: number[]) => at.map((i) => keyOf(list[i]) ?? `${i + 1}`).join(", ");
+        changes.push({
+          path: path.join("."),
+          label: [...labelFor(path, after, after), "Order"],
+          kind: "changed",
+          before: names(b, [...was].sort((x, y) => x - y)),
+          after: names(b, was),
+        });
+      }
       b.forEach((item, j) => {
         if (![...pairOf.values()].includes(j)) walk(item, undefined, [...path, String(j)], [...from, String(j)]);
       });

@@ -6,6 +6,7 @@ export const firewallFields: FieldInfo[] = [
   {
     path: "firewall.rules",
     label: "Rules",
+    ordered: true,
     openwrt: "firewall rules",
     explain:
       "Exceptions to what each network's access allows, checked in order, between your networks, the internet and the router.",
@@ -15,7 +16,7 @@ export const firewallFields: FieldInfo[] = [
   { path: "firewall.rules.*.enabled", label: "Enabled" },
   { path: "firewall.rules.*.from", label: "From" },
   { path: "firewall.rules.*.to", label: "To" },
-  { path: "firewall.rules.*.from_addresses", label: "From devices", description: "Addresses or ranges, like 10.0.0.20 or 10.0.0.0/28." },
+  { path: "firewall.rules.*.from_addresses", label: "From devices", description: "Addresses or ranges, like 10.0.0.20 or 10.0.0.0/28. Blocking an IPv4 address covers the device's IPv6 only where that address is reserved for it." },
   { path: "firewall.rules.*.to_addresses", label: "To devices" },
   { path: "firewall.rules.*.protocol", label: "Protocol" },
   { path: "firewall.rules.*.ports", label: "Ports", description: "Like 443, 8000-8100 or 80 443." },

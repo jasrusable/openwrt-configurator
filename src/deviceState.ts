@@ -37,6 +37,10 @@ export const uciLines = (configs: UciConfigs) => {
   return lines;
 };
 
+/** The firewall's rules by name, in order: the first that matches decides, which `uciLines` does not show. */
+export const ruleOrder = ({ firewall = [] }: UciConfigs) =>
+  firewall.flatMap((s) => (s.type === "rule" ? [String(s.options.name ?? s.name ?? "")] : []));
+
 /** What a device holds now, as read. */
 export type DeviceNow = {
   config: UciConfigs;
@@ -91,6 +95,7 @@ export const stateHash = (now: DeviceNow, sha256: (text: string) => string) =>
   sha256(
     JSON.stringify({
       config: [...uciLines(now.config)].sort(([a], [b]) => a.localeCompare(b)).map(([key, line]) => [key, line.secret ? "" : line.value]),
+      rules: ruleOrder(now.config),
       installed: [...now.installed].sort(),
       files: now.managed
         .map((path) => [path, now.secret?.includes(path) && path in now.hashes ? "present" : now.hashes[path] ?? ""])

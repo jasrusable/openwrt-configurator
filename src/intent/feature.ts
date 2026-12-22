@@ -59,6 +59,8 @@ export type FieldInfoAt<P extends SettingPath> = {
   /** Its name; for a list item, from the item's value. */
   label: string | ((item: PatternValue<Intent, P> | undefined) => string);
   description?: string;
+  /** A list whose order decides: items moved among each other are a change (intent/diff.ts). */
+  ordered?: boolean;
   /** Never shown, even in a diff. */
   secret?: boolean;
   unit?: string;

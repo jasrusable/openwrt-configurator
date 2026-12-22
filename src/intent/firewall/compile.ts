@@ -5,7 +5,7 @@
 // port forwards (DNAT) into the zone of their target's network.
 import { anywhere, internet, router, wanZone as wan } from "../access";
 import { fw4Ports, portsApply, Rule } from "./schema";
-import { isIpv6, networkHolding } from "../addresses";
+import { isIpv6, networkHolding, overlaps } from "../addresses";
 import { ipv6Interface, networkHasIpv6, tunnelOf } from "../connections";
 import { Feature, mainNetwork, onRouter, routerOnly } from "../fragment";
 import { named } from "../names";
@@ -79,8 +79,33 @@ const tunnelsTo = (intent: Intent, rule: Rule) =>
 const userRules = (intent: Intent): Options[] =>
   intent.firewall.rules.flatMap((rule) => {
     const compiled = userRule(rule);
-    return [compiled, ...tunnelsTo(intent, rule).map((t) => ({ ...compiled, name: `${rule.name} (${t.id})`, dest: t.id }))];
+    const everywhere: Options[] = [compiled, ...tunnelsTo(intent, rule).map((t) => ({ ...compiled, name: `${rule.name} (${t.id})`, dest: t.id }))];
+    const macs = blockedMacs(intent, rule);
+    return [
+      ...everywhere,
+      ...(macs.length ? everywhere.map(({ src_ip: _, ...r }) => ({ ...r, name: `${r.name} (IPv6)`, src_mac: macs, family: "ipv6" })) : []),
+    ];
   });
+
+/** An address or range as a range. */
+const asRange = (value: string) => (value.includes("/") ? value : `${value}/32`);
+
+/**
+ * The devices a rule blocks by IPv4 address, by MAC: they have IPv6 addresses
+ * too, which that rule does not match, so one blocked from the internet
+ * stayed online over IPv6. Known where the address is reserved, the one
+ * place that says whose it is. Not for a block of some destinations only:
+ * theirs are IPv4 as well.
+ */
+const blockedMacs = (intent: Intent, rule: Rule): string[] => {
+  const from = (rule.from_addresses ?? []).filter((a) => !isIpv6(a)).map(asRange);
+  if (rule.action !== "block" || rule.to_addresses?.length) return [];
+  return intent.networks
+    .filter((n) => (rule.from === anywhere || rule.from === n.id) && networkHasIpv6(intent, n))
+    .flatMap((n) => n.dhcp.reservations)
+    .filter((r) => from.some((range) => overlaps(asRange(r.address), range)))
+    .map((r) => r.mac);
+};
 
 const userRule = (rule: Rule): Options => {
   const addresses = [...(rule.from_addresses ?? []), ...(rule.to_addresses ?? [])];
