@@ -17,7 +17,7 @@ import {
 import { Options, Origin, placeholder, section, SectionMeta, Value } from "../../plan/types";
 import { when, When } from "../../plan/when";
 import { uniqueNames } from "../names";
-import { broadcastBands, radios, radioWidth } from "../radios";
+import { bandLegal, broadcastBands, pinnedWidth, radios, radioWidth } from "../radios";
 import type { Band } from "../radios";
 import type { Intent } from "../schema";
 import {
@@ -149,13 +149,18 @@ export const wifi: Feature = (intent) => {
             // Pinned in the bands Hardware offers it for (no 6 GHz).
             const pins: Partial<Record<Band, { channel?: number | "auto" }>> = device.radios ?? {};
             const channel = meshBand === band ? undefined : pins[band]?.channel;
-            return channel !== undefined ? [{ when: onDevice(device.name), options: { channel } as Options }] : [];
+            if (channel === undefined) return [];
+            // As wide as the country allows around that channel.
+            const most = Number(radioWidth(intent, band));
+            const width = band === "5g" && typeof channel === "number" ? pinnedWidth(intent.system.country, channel, most) : most;
+            return [{ when: onDevice(device.name), options: { channel, ...(width < most ? { htmode: placeholder.bestMode(width) } : {}) } as Options }];
           });
           return section(
             { name, when: onRadioDevices, overrides: [...routerOff(band), ...pinned], origin: radioOrigin(band) },
             {
               band,
-              ...(settings.enabled ? {} : { disabled: true }),
+              // On where the country has channels in the band: hostapd finds none otherwise.
+              ...(settings.enabled && bandLegal(intent.system.country, band) ? {} : { disabled: true }),
               // The best the radio can do at this width: Wi-Fi 7, 6, 5 or 4.
               // The mesh's band at most 80 MHz: wider reaches radar channels.
               htmode: placeholder.bestMode(Number(radioWidth(intent, band))),
@@ -229,7 +234,8 @@ export const wifi: Feature = (intent) => {
           return [
             ...(legacy.length ? [ap({ name, origin }, { ...common, device: legacy, encryption: encryption[ssid.security] })] : []),
             // 6 GHz allows WPA3 (SAE) only: its encryption no setting's.
-            ...(sixGhz.length ? [ap({ name, origin: sixGhzOrigin(origin) }, { ...common, device: sixGhz, encryption: "sae" })] : []),
+            // One password: with more (WPA2's), hostapd takes only theirs.
+            ...(sixGhz.length ? [ap({ name, origin: sixGhzOrigin(origin) }, { ...common, stations: undefined, device: sixGhz, encryption: "sae" })] : []),
           ];
         }),
       },

@@ -42,7 +42,12 @@ export const getOpenWrtConfig = ({
             sections.map((s, index) =>
               written(configKey, type, s.name || sanitizeName(`${type}${index}`), {
                 ...s.options,
-                ...(configKey === "system" && type === "system" ? { hostname } : portOptions(configKey, type, s)),
+                // The board's compat_version, as first boot sets it and the
+                // wipe would remove: without it, sysupgrade refuses every
+                // image for boards past 1.0 (mt7621, ipq40xx, the BPI-R3).
+                ...(configKey === "system" && type === "system"
+                  ? { hostname, ...(deviceSchema.compat_version && !s.options.compat_version ? { compat_version: deviceSchema.compat_version } : {}) }
+                  : portOptions(configKey, type, s)),
               })
             ),
           ])

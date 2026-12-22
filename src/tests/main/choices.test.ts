@@ -106,6 +106,8 @@ test("why a value is not available, in words the UI and the schema share", (t) =
   t.is(availability(intent, "wifi.roaming.steering").option("push").unavailable, undefined);
   const lone = sample();
   lone.wifi.radios["2g"].enabled = false;
+  t.is(availability(lone, "wifi.roaming.steering").option("nudge").unavailable, undefined, "the router broadcasts too");
+  lone.hardware[0].wifi = false;
   t.regex(availability(lone, "wifi.roaming.steering").option("nudge").unavailable!, /nowhere to steer/);
   t.regex(availability(lone, "wifi.roaming.prefer_5g").option(true).unavailable!, /Needs 2.4 GHz/);
 

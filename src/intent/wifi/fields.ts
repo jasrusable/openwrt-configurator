@@ -31,7 +31,7 @@ export const wifiFields: FieldInfo[] = [
     secret: true,
     openwrt: "wifi-station keys (multi-PSK)",
     explain:
-      "More passwords for the same SSID, each with the same access. Hand one out (to a guest, a smart plug) and remove it later without changing the main one. WPA2 only: WPA3 allows a single password.",
+      "More passwords for the same SSID, each with the same access. Hand one out (to a guest, a smart plug) and remove it later without changing the main one. WPA2 only: WPA3 allows a single password, so on 6 GHz (always WPA3) only the main one works.",
   },
   { path: "wifi.networks.*.enabled", label: "Enabled", description: "Off: kept here, but no access point broadcasts it." },
   {
@@ -99,7 +99,7 @@ export const wifiFields: FieldInfo[] = [
     openwrt: "wifi-device htmode (EHT, HE, VHT or HT)",
     explain: `Wider channels are faster, but there are fewer of them, so they overlap neighbours more. Auto is ${radios
       .map((r) => `${r.width} MHz on ${bandLabels[r.band]}`)
-      .join(", ")}, at the newest standard each radio supports (Wi-Fi 7, 6, 5 or 4).`,
+      .join(", ")}, at the newest standard each radio supports (Wi-Fi 7, 6, 5 or 4). A device pinned to a 5 GHz channel is as wide as your country allows there.`,
   },
   {
     path: "wifi.radios.*.power",

@@ -200,7 +200,7 @@ const groups: Group[] = [
     intro: "A list of your Wi-Fi networks (SSIDs), broadcast by every device with Wi-Fi.",
     example: [{ ssid: "Home", network: "lan", password: "a-wifi-password", security: "wpa2-wpa3" }],
   },
-  { title: "wifi.radios", at: "wifi.radios", intro: "Each band's radios on every device. `<band>` is `2g`, `5g` or `6g`.", example: { "5g": { width: "160", avoid_radar: true } } },
+  { title: "wifi.radios", at: "wifi.radios", intro: "Each band's radios on every device. `<band>` is `2g`, `5g` or `6g`.", example: { "5g": { width: "80", avoid_radar: true } } },
   { title: "wifi.roaming", at: "wifi.roaming", intro: "How access points move devices between them." },
   { title: "wifi.mesh", at: "wifi.mesh", intro: "Access points linked over Wi-Fi. Experimental.", example: { enabled: true, band: "5g", channel: 36, key: "a-mesh-password" } },
   {

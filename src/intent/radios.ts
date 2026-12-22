@@ -61,15 +61,17 @@ export const radios: { band: Band; name: string; width: string }[] = [
 
 /**
  * The widest a band's radio is set to (MHz): its setting, else the band's
- * usual; the mesh's band at most 80 MHz on 5 GHz, as wider reaches radar
- * channels. One rule for every node's radio, the router's mesh one included,
+ * usual; at most 80 MHz on 5 GHz for the mesh's band, or to avoid radar, as
+ * every wider channel reaches radar's (hostapd finds none, and the radio
+ * stays down). One rule for every node's radio, the router's mesh one included,
  * or the mesh's links would differ by node.
  */
 export const radioWidth = (intent: Intent, band: Band) => {
   const settings = intent.wifi.radios[band];
   const usual = radios.find((r) => r.band === band)!.width;
   const width = settings.width === "auto" ? usual : settings.width;
-  return intent.wifi.mesh.enabled && intent.wifi.mesh.band === band && band === "5g" ? String(Math.min(80, Number(width))) : width;
+  const noRadar = band === "5g" && (settings.avoid_radar || (intent.wifi.mesh.enabled && intent.wifi.mesh.band === band));
+  return noRadar ? String(Math.min(80, Number(width))) : width;
 };
 
 /** Why these Wi-Fi settings may not be: an SSID broadcast now would be on no band. */
@@ -96,6 +98,26 @@ const channelLegal = (country: string, band: Band, channel: number) => {
   if (!ranges) return true;
   const centre = centreOf(band, channel);
   return ranges.some(([start, end]) => start <= centre - 10 && centre + 10 <= end);
+};
+
+/** A band's channels an access point may use somewhere in a country. */
+export const bandLegal = (country: string, band: Band) =>
+  !regdb[country] || regdb[country].some(([start, end]) => (band === "2g" ? start < 2500 : band === "5g" ? start < 5900 && end > 5000 : end > 5945));
+
+/**
+ * The width (MHz) a 5 GHz radio pinned to `channel` can have, up to `most`:
+ * the kernel holds every 20 MHz of a wide channel to the country's rules, so
+ * 165 is 20 MHz wide in the US, and 132 40 in Europe.
+ */
+export const pinnedWidth = (country: string, channel: number, most: number) => {
+  // Wide channels start at fixed places: 36, 52, 100, …, and 149, 165.
+  const first = channel >= 149 ? 149 : channel >= 100 ? 100 : 36;
+  const fits = (width: number) => {
+    const count = width / 20;
+    const start = first + Math.floor((channel - first) / 4 / count) * count * 4;
+    return Array.from({ length: count }, (_, i) => start + i * 4).every((c) => channelsOf["5g"].includes(c) && channelLegal(country, "5g", c));
+  };
+  return [160, 80, 40].find((width) => width <= most && fits(width)) ?? 20;
 };
 
 /** Why a channel cannot be used in the intent's country, if it cannot. */

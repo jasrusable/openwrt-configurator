@@ -56,7 +56,8 @@ test("a fresh router comes up on the main network with its pool; an access point
   t.regex(apScript, /network\.\$br\.stp=1/);
   t.notRegex(apScript, /10\.0\.0\./);
   for (const script of [routerScript, apScript]) {
-    t.true(script.includes(key), "the authorized keys, so the app can reach it");
+    t.true(script.includes(key.replace(" you@mac", "")), "the authorized keys, so the app can reach it");
+    t.false(script.includes("you@mac"), "without the comment: the script goes to OpenWrt's build server");
     t.regex(script, /PasswordAuth='off'/);
     t.regex(script, new RegExp(`\\[ -f ${appliedMarker} \\] && exit 0`), "an upgrade that kept the settings leaves them");
     t.notRegex(script, /home-router|home-ap/, "nothing per device");
@@ -130,7 +131,7 @@ test("under plain sh: fresh, the access point's script bridges the WAN port and 
   t.regex(fresh.log, /^-q add_list network\.@device\[0\]\.ports=wan$/m);
   t.regex(fresh.log, /^-q set network\.@device\[0\]\.stp=1$/m);
   t.regex(fresh.log, /^commit$/m);
-  t.is(readFileSync(join(fresh.root, "etc", "dropbear", "authorized_keys"), "utf8"), `${key}\n`);
+  t.is(readFileSync(join(fresh.root, "etc", "dropbear", "authorized_keys"), "utf8"), `${key.replace(" you@mac", "")}\n`);
   // Root a password no one knows: with none, LuCI would let anyone in.
   const [user, password, again] = fresh.passwd.split("\n");
   t.is(user, "root");

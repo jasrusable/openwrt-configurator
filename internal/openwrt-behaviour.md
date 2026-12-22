@@ -12,6 +12,15 @@ it was checked.
   refreshed first (`agent/script.ts`, prepare).
 - `uci batch` exits 0 on failure; only stderr tells (agent, stage).
 - `uci commit`/`revert` exit 1 on a missing config (agent, finalise).
+- hostapd counts an SSID (32) and a password (63) in bytes, and one bad SSID
+  keeps every other on its radio down (`intent/wifi/schema.ts`, 25.12.6).
+- Every 20 MHz of a wide channel must be allowed by the country, or the
+  radio does not start (`pinnedWidth`, `intent/radios.ts`, 25.12.6); with
+  `wifi-station` sections, `sae` takes only their passwords
+  (`intent/wifi/compile.ts`, 25.12.6).
+- sysupgrade reads the device's compatibility from uci
+  (`system.@system[0].compat_version`, 1.0 if missing), which only first
+  boot copies from board.json (`engine/getOpenWrtConfig.ts`; from source).
 - uci refuses a hyphen in a section name (`plan/rules.ts`).
 - dropbear never signals a command on disconnect; refuses exec requests
   over ~9 KB (`agent/script.ts` header, `agent/records.ts`).

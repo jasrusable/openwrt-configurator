@@ -226,10 +226,12 @@ export const parseDeviceFacts = ({
   });
   const model = string(system.model) ?? string(object(board.model).name);
   const target = string(object(system.release).target);
+  const compat = string(object(board.system).compat_version);
   return {
     name,
     ...(model ? { model } : {}),
     version,
+    ...(compat && /^\d+\.\d+$/.test(compat) ? { compat_version: compat } : {}),
     ...(target ? { target } : {}),
     sw_config: !!fromSwitch,
     ...(fromSwitch ? { switch: switches[0] } : {}),

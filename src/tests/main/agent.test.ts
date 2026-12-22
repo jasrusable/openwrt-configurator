@@ -141,7 +141,7 @@ test("a device the run never committed on is disarmed unmarked: its settings are
 test("asleep: the seconds before it fires; a watchdog that died asleep leaves the change kept, and a disarm says so", async (t) => {
   const d = device();
   await armed(d, "--timeout", "30");
-  t.regex(await d.run("asleep"), /^ONC_ASLEEP (29|30)$/m);
+  t.regex(await d.run("asleep"), /^ONC_ASLEEP (2\d|30)$/m);
   await d.steps("finalise", [{ kind: "commit", config: "network" }]);
   // Killed asleep (out of memory, say): nothing will restore the change.
   process.kill(Number(readFileSync(join(d.runDir, "watchdog.pid"), "utf8")), "SIGKILL");

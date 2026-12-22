@@ -9,7 +9,7 @@
 import { Feature, onAccessPoints, onDevice, onDsa, onRouter, onSwConfig } from "../fragment";
 import { placeholder, section } from "../../plan/types";
 import { when } from "../../plan/when";
-import { meshWiredVlan, radios, radioWidth } from "../radios";
+import { meshWiredVlan, radios } from "../radios";
 import { sshLogin } from "../system";
 import type { Intent } from "../schema";
 import { meshHopPenalty, meshId, meshInterface, meshMtu, meshRouting, meshRssiThreshold, rescueAddress, rescueAfterMinutes, rescueSsid } from "./constants";
@@ -22,7 +22,7 @@ const rescueService = "onc-mesh-rescue";
 export const meshNode = (intent: Pick<Intent, "wifi">) => when.meshRadio(intent.wifi.mesh.band);
 
 export const mesh: Feature = (intent) => {
-  const { enabled, band, channel, key } = intent.wifi.mesh;
+  const { enabled, band, key } = intent.wifi.mesh;
   const node = meshNode(intent);
   const radio = radios.find((r) => r.band === band)!;
   const repeater = when.tag("uplink", "mesh");
@@ -108,7 +108,7 @@ start_service() {
         }
       : {}),
     // Installed whether on or not, where a node could be: every access
-    // point, and a router with Wi-Fi (which also needs the full wpad, for SAE).
+    // point, and a router with Wi-Fi (its full wpad, for SAE, is wifi/compile.ts's).
     // On every device that could be a node, mesh on or off, as every
     // feature's packages are (about 0.4 MiB; the full wpad, which access
     // points have anyway, 0.8 MiB more on a router): turning it on is then a
@@ -117,8 +117,7 @@ start_service() {
       { when: onAccessPoints, add: ["kmod-batman-adv", "batctl-default"] },
       {
         when: when.all(onRouter, when.any(when.radio("2g"), when.radio("5g"), when.radio("6g"))),
-        add: ["kmod-batman-adv", "batctl-default", "wpad-mbedtls"],
-        remove: ["wpad-basic-mbedtls"],
+        add: ["kmod-batman-adv", "batctl-default"],
       },
     ],
     // Off: nothing declared, and the wipe leaves no batman interface.
@@ -196,14 +195,7 @@ start_service() {
                 : {}),
             },
             wireless: {
-              // The router configures its radio only for the mesh: Wi-Fi for
-              // devices is the access points' (wifi/compile.ts sets theirs).
-              "wifi-device": [
-                section(
-                  { name: radio.name, when: when.all(onRouter, node) },
-                  { band, channel, htmode: placeholder.bestMode(Number(radioWidth(intent, band))), country: intent.system.country }
-                ),
-              ],
+              // Its radio is wifi/compile.ts's, as every device's.
               "wifi-iface": [
                 section({ name: "mesh", when: node }, {
                   device: [radio.name],

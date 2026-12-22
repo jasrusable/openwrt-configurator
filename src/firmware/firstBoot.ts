@@ -56,6 +56,9 @@ export const missingKey = (intent: Pick<Intent, "system">, appKey: string | unde
     : `Add this app's own key to the authorized keys (${where("general", "Authorized keys")}): a device that comes up fresh from an image lets in only those, so this app could not log in to it.`;
 };
 
+/** A public key without its comment: its type and its data (after any options, which can hold spaces in quotes). */
+const withoutComment = (line: string) => /^(.*?(?:ssh-|ecdsa-|sk-)\S+ +[A-Za-z0-9+/=]+)(?: .*)?$/.exec(line.trim())?.[1] ?? line;
+
 export const firstBootOf = (intent: Intent, role: Role): FirstBoot => {
   const main = mainNetwork(intent);
   return {
@@ -64,7 +67,8 @@ export const firstBootOf = (intent: Intent, role: Role): FirstBoot => {
       ? { lan: { address: gatewayOf(main), netmask: netmask(24), start: poolStart(main), limit: main.dhcp.pool_size } }
       : {}),
     time: { timezone: timezones[intent.system.timezone] ?? "UTC0", zonename: intent.system.timezone },
-    authorizedKeys: intent.system.ssh.authorized_keys,
+    // Without their comments, often a name and a computer: the script goes to OpenWrt's build server.
+    authorizedKeys: intent.system.ssh.authorized_keys.map(withoutComment),
   };
 };
 

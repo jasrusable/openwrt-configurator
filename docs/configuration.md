@@ -203,7 +203,7 @@ A list of your Wi-Fi networks (SSIDs), broadcast by every device with Wi-Fi.
 
 | Setting | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `ssid` | text, up to 32 characters | **required** | The name people see. |
+| `ssid` | text | **required** | The name people see. |
 | `enabled` | `true`, `false` | `true` | `false` keeps it in the file without broadcasting it. |
 | `network` | a network's id | **required** | Id of the network its devices join. |
 | `bands` | list of `"2g"`, `"5g"`, `"6g"` | – | Where it is broadcast. Unset, on every band that is on. |
@@ -220,7 +220,7 @@ A list of your Wi-Fi networks (SSIDs), broadcast by every device with Wi-Fi.
 Each band's radios on every device. `<band>` is `2g`, `5g` or `6g`.
 
 ```json
-"wifi": { "radios": { "5g": { "width": "160", "avoid_radar": true } } }
+"wifi": { "radios": { "5g": { "width": "80", "avoid_radar": true } } }
 ```
 
 | Setting | Value | Default | What it does |
