@@ -19,7 +19,11 @@ remote=/etc/onc/intent.json
 base_file=$local.router
 
 local_hash() { shasum -a 256 "$1" | cut -d' ' -f1; }
-remote_hash() { ssh "root@$host" "sha256sum $remote" 2>/dev/null | grep -o '^[0-9a-f]\{64\}'; }
+# Nothing for no file there yet; failing only where the router was not reached.
+remote_hash() {
+  answer=$(ssh "root@$host" "[ ! -e $remote ] || sha256sum $remote") || { echo "Could not read $host:$remote." >&2; return 1; }
+  printf '%s' "${answer%% *}"
+}
 base=$(cat "$base_file" 2>/dev/null || true)
 
 case $action in

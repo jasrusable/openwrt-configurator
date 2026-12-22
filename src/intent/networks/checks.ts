@@ -1,9 +1,31 @@
 // The networks' rules across settings: one main network, each id, VLAN and
 // subnet once, a line or tunnel to keep to that exists, access to networks
 // that exist, reservations inside their network, and DNS servers it can reach.
-import { vpnZoneIds } from "../access";
-import { networkHolding, overlaps, prefixOf } from "../addresses";
+import { anywhere, vpnZoneIds } from "../access";
+import { fw4Ports } from "../firewall/schema";
+import type { Intent } from "../schema";
+import { covers, networkHolding, overlaps, prefixOf } from "../addresses";
 import type { FeatureModule } from "../feature";
+
+/**
+ * Whether a firewall rule lets a network's devices ask the DNS server at
+ * `server`: over UDP and TCP both, before any that blocks between the two.
+ */
+const ruleAllowsDns = (intent: Intent, from: string, to: string, server: string) => {
+  const between = intent.firewall.rules.filter((r) => r.enabled && [from, anywhere].includes(r.from) && [to, anywhere].includes(r.to));
+  const allows = between.findIndex(
+    (r) =>
+      r.action === "allow" &&
+      !r.from_addresses?.length &&
+      (!r.to_addresses?.length || r.to_addresses.some((a) => covers(a, server))) &&
+      (r.protocol === "any" || (r.protocol === "tcp+udp" && (!r.ports || fw4Ports(r.ports).split(" ").some((p) => holdsPort(p, 53)))))
+  );
+  return allows >= 0 && !between.slice(0, allows).some((r) => r.action === "block");
+};
+const holdsPort = (range: string, port: number) => {
+  const [first, last = first] = range.split("-").map(Number);
+  return first <= port && port <= last;
+};
 
 export const networksChecks: FeatureModule["check"] = (intent, issue) => {
   intent.networks.forEach((network, i) => {
@@ -70,8 +92,8 @@ export const networksChecks: FeatureModule["check"] = (intent, issue) => {
   intent.networks.forEach((network, i) =>
     (network.dhcp.dns_servers ?? []).forEach((server, j) => {
       const on = networkHolding(intent.networks, server);
-      if (on && on.id !== network.id && !network.access.networks.includes(on.id)) {
-        issue(["networks", i, "dhcp", "dns_servers", j], `on ${on.name}, which this network cannot reach: give it access, or pick another`);
+      if (on && on.id !== network.id && !network.access.networks.includes(on.id) && !ruleAllowsDns(intent, network.id, on.id, server)) {
+        issue(["networks", i, "dhcp", "dns_servers", j], `on ${on.name}, which this network cannot reach: allow it with a firewall rule (port 53), give it access, or pick another`);
       }
     })
   );

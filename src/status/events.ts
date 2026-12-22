@@ -27,7 +27,7 @@ export const eventSchema = z.object({
 export type NetworkEvent = z.infer<typeof eventSchema>;
 
 /** A line's state as last read, and since when it has been so (ms). */
-type LineSeen = { name: string; works: boolean; inUse: boolean; since: number };
+type LineSeen = { name: string; works: boolean; inUse: boolean; since: number; /** By mwan3's word, not only its interface's. */ byMwan3?: boolean };
 type DeviceSeen = {
   reachable: boolean;
   /** Seconds since boot, when it last answered. */
@@ -72,10 +72,13 @@ export const observe = (status: NetworkStatus, at: number, previous?: Observed):
         status.connections.map((c) => {
           const works = !!c.works;
           const was = previous?.lines[c.id];
+          // mwan3 said which works at the last read and nothing at this one: a
+          // read missed, once, and its interface being up is no news of the line.
+          if (was?.byMwan3 && !c.line) return [c.id, { ...was, byMwan3: false }];
           const seconds = lineSeconds(c);
           const since =
             seconds !== undefined ? at - seconds * 1000 : was && was.works === works ? was.since : at;
-          return [c.id, { name: c.name || c.id, works, inUse: !!c.inUse, since }];
+          return [c.id, { name: c.name || c.id, works, inUse: !!c.inUse, since, ...(c.line ? { byMwan3: true } : {}) }];
         })
       )
     : // The router not read: nothing is known of the lines; what was is kept.

@@ -61,7 +61,7 @@ export const radios: { band: Band; name: string; width: string }[] = [
 
 /**
  * The widest a band's radio is set to (MHz): its setting, else the band's
- * usual; at most 80 MHz on 5 GHz for the mesh's band, or to avoid radar, as
+ * usual; on 5 GHz at most what the country allows, and 80 MHz for the mesh's band, or to avoid radar, as
  * every wider channel reaches radar's (hostapd finds none, and the radio
  * stays down). One rule for every node's radio, the router's mesh one included,
  * or the mesh's links would differ by node.
@@ -70,13 +70,14 @@ export const radioWidth = (intent: Intent, band: Band) => {
   const settings = intent.wifi.radios[band];
   const usual = radios.find((r) => r.band === band)!.width;
   const width = settings.width === "auto" ? usual : settings.width;
-  const noRadar = band === "5g" && (settings.avoid_radar || (intent.wifi.mesh.enabled && intent.wifi.mesh.band === band));
-  return noRadar ? String(Math.min(80, Number(width))) : width;
+  if (band !== "5g") return width;
+  const noRadar = settings.avoid_radar || (intent.wifi.mesh.enabled && intent.wifi.mesh.band === band);
+  return String(Math.min(Number(width), widest5g(intent.system.country), noRadar ? 80 : 160));
 };
 
 /** Why these Wi-Fi settings may not be: an SSID broadcast now would be on no band. */
 export const strandedReason = (intent: Intent, wifi: WifiSettings) => {
-  const stranded = intent.wifi.networks.find((w) => broadcastBands(intent.wifi, w).length && !broadcastBands(wifi, w).length);
+  const stranded = intent.wifi.networks.find((w) => w.enabled && broadcastBands(intent.wifi, w).length && !broadcastBands(wifi, w).length);
   return stranded && `“${stranded.ssid || "Unnamed"}” would be broadcast nowhere: give it another band first (${where("ssids")}).`;
 };
 
@@ -93,11 +94,11 @@ const centreOf = (band: Band, channel: number) =>
  * table, so a channel outside it leaves the radio down. A country the table
  * lacks: no limit known.
  */
-const channelLegal = (country: string, band: Band, channel: number) => {
+const channelLegal = (country: string, band: Band, channel: number, width = 20) => {
   const ranges = regdb[country];
   if (!ranges) return true;
   const centre = centreOf(band, channel);
-  return ranges.some(([start, end]) => start <= centre - 10 && centre + 10 <= end);
+  return ranges.some(([start, end, widest]) => start <= centre - 10 && centre + 10 <= end && width <= widest);
 };
 
 /** A band's channels an access point may use somewhere in a country. */
@@ -107,7 +108,7 @@ export const bandLegal = (country: string, band: Band) =>
 /**
  * The width (MHz) a 5 GHz radio pinned to `channel` can have, up to `most`:
  * the kernel holds every 20 MHz of a wide channel to the country's rules, so
- * 165 is 20 MHz wide in the US, and 132 40 in Europe.
+ * 165 is 20 MHz wide in the US, 132 40 in Europe, and all of them 20 in Guam.
  */
 export const pinnedWidth = (country: string, channel: number, most: number) => {
   // Wide channels start at fixed places: 36, 52, 100, …, and 149, 165.
@@ -115,10 +116,13 @@ export const pinnedWidth = (country: string, channel: number, most: number) => {
   const fits = (width: number) => {
     const count = width / 20;
     const start = first + Math.floor((channel - first) / 4 / count) * count * 4;
-    return Array.from({ length: count }, (_, i) => start + i * 4).every((c) => channelsOf["5g"].includes(c) && channelLegal(country, "5g", c));
+    return Array.from({ length: count }, (_, i) => start + i * 4).every((c) => channelsOf["5g"].includes(c) && channelLegal(country, "5g", c, width));
   };
   return [160, 80, 40].find((width) => width <= most && fits(width)) ?? 20;
 };
+
+/** The widest (MHz) any 5 GHz channel can be in a country: wider, and an automatic channel finds none. */
+const widest5g = (country: string) => Math.max(20, ...channelsOf["5g"].filter((c) => channelLegal(country, "5g", c)).map((c) => pinnedWidth(country, c, 160)));
 
 /** Why a channel cannot be used in the intent's country, if it cannot. */
 export const illegalChannelReason = (country: string, band: Band, channel: number | "auto" | undefined) =>

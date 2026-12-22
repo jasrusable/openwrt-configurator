@@ -36,7 +36,8 @@ export const maxRateGapMs = 120_000;
 export const withSample = (history: History, key: string, at: number, value: number, range: RangeRule = ranges.day): History => {
   if (!Number.isFinite(value)) return history;
   const bucket = at - (at % range.bucketMs);
-  const points = (history[key] ?? []).filter(([t]) => t > at - range.keepMs);
+  // Nor any from well after now: a clock since set back, which would hold the series up until then.
+  const points = (history[key] ?? []).filter(([t]) => t > at - range.keepMs && t <= bucket + range.bucketMs);
   const last = points[points.length - 1];
   const next: Point[] =
     last && last[0] === bucket
@@ -185,7 +186,7 @@ export const withReadingsEverywhere = (histories: Histories, at: number, reading
 });
 
 /** Each client's byte counts at a read (the router's month totals, else its access point's), for its rate at the next. */
-export type ClientCounts = Record<string, { down: number; up: number; at: number }>;
+export type ClientCounts = Record<string, { down: number; up: number; at: number; over: "month" | "connection" }>;
 
 /**
  * Each client's numbers this read (signal, the access point's rate to it,
@@ -200,13 +201,14 @@ export const clientReadingsOf = (
 ): { readings: Record<string, number>; counts: ClientCounts } => {
   const online = clients.filter((c) => c.state === "online");
   const counts: ClientCounts = Object.fromEntries(
-    online.flatMap((c) => (c.traffic ? [[c.mac, { down: c.traffic.down, up: c.traffic.up, at }] as const] : []))
+    online.flatMap((c) => (c.traffic ? [[c.mac, { down: c.traffic.down, up: c.traffic.up, over: c.traffic.over, at }] as const] : []))
   );
   const readings = Object.fromEntries(
     online.flatMap((c) => {
       const wifi = c.connection.kind === "wifi" ? c.connection : undefined;
-      const was = before[c.mac];
       const now = counts[c.mac];
+      // Only from the same count: the month's less the connection's is no traffic.
+      const was = before[c.mac]?.over === now?.over ? before[c.mac] : undefined;
       const down = now && rate(was && { v: was.down, at: was.at }, { v: now.down, at });
       const up = now && rate(was && { v: was.up, at: was.at }, { v: now.up, at });
       return [

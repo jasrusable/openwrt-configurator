@@ -63,7 +63,7 @@ The network as a whole, and who logs in to its devices.
 | `timezone` | an IANA zone, like `Europe/Zurich` | **required** | The devices' time zone. |
 | `country` | a two-letter code, like `CH` | **required** | Sets the Wi-Fi channels and power allowed. |
 | `app_login.key` | text | – | Path of the SSH private key to log in to devices with, or of a `.pub` whose private half an SSH agent holds. |
-| `app_login.password` | text | **required** | Root's password, set on every device by each apply. Also used to log in over SSH. |
+| `app_login.password` | text, up to 128 characters | **required** | Root's password, set on every device by each apply. Also used to log in over SSH. |
 | `ssh.authorized_keys` | list of public keys, like `ssh-ed25519 AAAA… you@computer` | `[]` | Public keys that may log in as root, installed on every device. |
 | `ssh.password_login` | `true`, `false` | `true` | Whether root may log in over SSH with a password. Turning it off needs an authorized key. |
 | `patches.off` | list of ids | `[]` | Ids of [fixes](fixes.md) to turn off. |

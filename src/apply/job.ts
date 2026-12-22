@@ -31,6 +31,7 @@
 import { z } from "zod";
 import { ApplyProgress, parseEvents, progressOf, waitsForImages } from "../applyEvents";
 import { appliedExits, appliedWithProblemsExit } from "./outcome";
+import { appUpdating } from "../appUpdate";
 import { where } from "../intent/places";
 import { holderOf, LockFiles, lockFresh, releaseLock, takeLock } from "../lock";
 import { Platform } from "../platform";
@@ -327,6 +328,9 @@ const claim = async ({ intentPath, files, now, source = intentPath, undo = false
   const refused = (why: Problem) => (releaseLock(files, paths.lock, runId), err(why));
   if (lockFresh(files, stateLayout(intentPath).actionLock, now)) {
     return refused(problem("busy", "A Status action is running: apply when it has finished."));
+  }
+  if (appUpdating(files, intentPath, now())) {
+    return refused(problem("busy", "This app is updating itself: apply when it has finished."));
   }
   if (version !== undefined && files.sha256(readText(files, intentPath) ?? "") !== version) {
     return refused(problem("conflict", "The settings were changed since these changes were reviewed: review them again."));

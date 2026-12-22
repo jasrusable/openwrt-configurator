@@ -36,7 +36,7 @@ export type NetworkStatus = {
     ipv4: string[];
     ipv6: string[];
     uptime?: number;
-    line?: { state: string; since: number };
+    line?: { state: string; since?: number };
     /** Whether it works (lineWorks): not only its interface being up. Absent when the router was not reached. */
     works?: boolean;
     inUse?: boolean;
@@ -169,7 +169,7 @@ export const networkStatus = (
       ipv4: v4?.ipv4 ?? [],
       ipv6: [...(v4?.ipv6 ?? []), ...(v6?.ipv6 ?? [])],
       ...(v4?.uptime !== undefined ? { uptime: v4.uptime } : {}),
-      ...(line ? { line: { state: line.state, since: line.since } } : {}),
+      ...(line ? { line: { state: line.state, ...(line.since === undefined ? {} : { since: line.since }) } } : {}),
       ...(v4?.proto ? { proto: v4.proto } : {}),
       ...(v4?.gateway ? { gateway: v4.gateway } : {}),
       ...(v6?.prefixes?.length ? { prefixes: v6.prefixes } : v4?.prefixes?.length ? { prefixes: v4.prefixes } : {}),

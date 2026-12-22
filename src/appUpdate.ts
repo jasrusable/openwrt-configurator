@@ -120,6 +120,9 @@ const lastRun = (files: Pick<Platform, "readTextFile">, intentPath: string, now:
   return { ...run, running: now - run.at < runLimitMs, ...(now - run.at >= runLimitMs ? { done: { ok: false, at: run.at + runLimitMs } } : {}) };
 };
 
+/** Whether the update runs now: apk is taken, and this app's files are being replaced. */
+export const appUpdating = (files: Pick<Platform, "readTextFile">, intentPath: string, now: number) => !!lastRun(files, intentPath, now)?.running;
+
 /** Where this app stands, for the page; undefined where it is not on a router. */
 export const appUpdate = async ({
   intentPath,

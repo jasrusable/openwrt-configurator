@@ -193,6 +193,6 @@ export type LineStatus = {
   id: string;
   /** online, offline, connecting (coming back), disconnecting (failing), or mwan3's other words. */
   state: string;
-  /** Seconds in that state: online for, or offline for. */
-  since: number;
+  /** Seconds in that state: online for, or offline for; none where mwan3 does not know. */
+  since?: number;
 };

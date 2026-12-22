@@ -12,6 +12,7 @@ import {
   readFileSync,
   readSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -73,6 +74,15 @@ const fileError = (path: string, e: unknown) => {
     ...(code && code in reasons ? { code } : {}),
   });
 };
+/** The file a link names, so that writing it anew does not put a file in the link's place; `path` where it is none (or not there yet). */
+const linkedFile = (path: string) => {
+  try {
+    return lstatSync(path).isSymbolicLink() ? realpathSync(path) : path;
+  } catch {
+    return path;
+  }
+};
+
 const withPath = <T>(path: string, fn: () => T): T => {
   try {
     return fn();
@@ -423,8 +433,9 @@ export const nodePlatform: Platform = {
     return limitedSession(ssh);
   },
 
-  writeFileAtomic: (path, data, mode) =>
-    withPath(path, () => {
+  writeFileAtomic: (named, data, mode) =>
+    withPath(named, () => {
+      const path = linkedFile(named);
       // A name of its own: writers in several processes (the server, a job,
       // the collector) never share one. Made new, with its mode from the
       // start (writeFileSync sets a mode only on creation).

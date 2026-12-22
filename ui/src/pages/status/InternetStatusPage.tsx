@@ -191,7 +191,7 @@ export const InternetStatusPage = () => {
           tone={tone}
           detail={
             onBackup
-              ? `${main!.name} is down${main!.line ? ` (${duration(main!.line.since)})` : ""}: ${carrying!.name} carries the traffic meanwhile.`
+              ? `${main!.name} is down${main!.line?.since !== undefined ? ` (${duration(main!.line.since)})` : ""}: ${carrying!.name} carries the traffic meanwhile.`
               : now.down !== undefined
                 ? `↓ ${bitsWords(now.down)} · ↑ ${bitsWords(now.up)} now`
                 : undefined

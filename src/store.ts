@@ -151,6 +151,8 @@ export const stateLayout = (intentPath: string) => {
     applied: `${root}/applied`,
     /** The lock every Status action takes: one action at a time, of any kind. */
     actionLock: `${root}/action.lock`,
+    /** Held while the settings are checked against the saved file and written over it (src/server/api/intent.ts). */
+    saveLock: `${root}/save.lock`,
   };
 };
 

@@ -3,7 +3,10 @@
 // (src/backup.ts). A review answers the version of the saved file it was
 // of; a restore names it, and one changed since is refused.
 import { BackupSource, backupFileName, restoreBackup, reviewBackup } from "../../backup";
+import { withLock } from "../../lock";
+import { problem } from "../../problem";
 import { intentFileOrNothing, readIntentFile } from "../../settings";
+import { stateLayout } from "../../store";
 import { ApiContext, json, problemResponse, refuse, respond, Route, withBody } from "../router";
 import { versionOf, versionHeader, withVersion } from "./intent";
 
@@ -68,7 +71,13 @@ export const backupRoutes = ({ intentPath, platform, now }: ApiContext): Route[]
     POST: withBody(async (input, request) => {
       const source = sourceOf(input);
       if (!source) return unasked();
-      const restored = restoreBackup({ source, files: platform, intentPath, now, version: request.headers[versionHeader] });
+      const restored = await withLock(
+        platform,
+        stateLayout(intentPath).saveLock,
+        1,
+        async () => restoreBackup({ source, files: platform, intentPath, now, version: request.headers[versionHeader] })
+      );
+      if (restored === "busy") return problemResponse(problem("busy", "A save is under way: try again."));
       if (!restored.ok) return problemResponse(restored.error);
       // As GET /api/intent answers it, so the page carries on from what is now saved.
       return respond(readIntentFile(platform, intentPath), (intent) =>

@@ -44,6 +44,10 @@ export const internetChecks: FeatureModule["check"] = (intent, issue) =>
         ? undefined
         : intent.networks.find((n) => overlaps(rangeOf(`${connection.address}/${connection.prefix_length}`) ?? "", n.subnet));
     if (clash) issue(at("address"), `the provider's range overlaps “${clash.name}” (${clash.subnet}): give one of them another range`);
+    const remote = intent.vpn.remote_access;
+    if (address !== undefined && remote.enabled && overlaps(rangeOf(`${connection.address}/${connection.prefix_length}`) ?? "", remote.subnet)) {
+      issue(at("address"), `the provider's range overlaps remote access's ${remote.subnet}: give remote access another (${where("vpnRemote")})`);
+    }
     if (!connection.dns?.length && intent.dns.upstream.type === "provider") {
       issue(at("dns"), `add a DNS server, or choose other DNS servers under ${where("dns")}`);
     }

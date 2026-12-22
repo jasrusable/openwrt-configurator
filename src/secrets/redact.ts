@@ -47,7 +47,11 @@ export const redactSecretFields = (value: unknown): unknown =>
     ? Object.fromEntries(
         Object.entries(value).map(([key, child]) => [
           key,
-          isSecretField(key, child, value) ? redactedText : redactSecretFields(child),
+          Array.isArray(child)
+            ? child.map((item) => (isSecretField(key, item, value) ? redactedText : redactSecretFields(item)))
+            : isSecretField(key, child, value)
+            ? redactedText
+            : redactSecretFields(child),
         ])
       )
     : value;

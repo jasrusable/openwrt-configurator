@@ -152,7 +152,9 @@ export const currentStatus = async ({
       ? ok({ ...kept.status, applying: true })
       : fail("conflict", "Settings are being applied: the devices are read again once that has finished.");
   }
-  if (kept && now() - kept.at < snapshotFreshMs) return ok(kept.status);
+  // Made in the future: the clock was set back since.
+  const age = kept ? now() - kept.at : Infinity;
+  if (kept && age >= 0 && age < snapshotFreshMs) return ok(kept.status);
   const read = await readOnce({ intentPath, platform, dir, now });
   // Another process is reading: what was kept will do until it has.
   if (!read.ok && read.error.kind === "busy" && kept) return ok(kept.status);
@@ -463,7 +465,8 @@ export const runCollector = async ({
     const wanted = read(platform, wantedKey(dir));
     const watched = wanted !== undefined && t - wanted < watchingForMs;
     const every = watched ? watchedEveryMs : unwatchedEveryMs;
-    if (t - lastRead >= every) {
+    // Or the clock was set back (a router's, once it asks the time).
+    if (t - lastRead >= every || t < lastRead) {
       // An apply's devices are mid-change: leave them to it.
       if (!(await applying(intentPath, platform))) {
         lastRead = t;

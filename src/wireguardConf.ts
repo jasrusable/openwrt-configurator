@@ -25,7 +25,10 @@ export const parseWgConf = (text: string): WgConf => {
       continue;
     }
     const pair = /^(\w+)\s*=\s*(.*)$/.exec(line);
-    if (pair && current) current[pair[1].toLowerCase()] = pair[2].trim();
+    if (!pair || !current) continue;
+    const [key, value] = [pair[1].toLowerCase(), pair[2].trim()];
+    // These may be given on several lines, each adding to the last (wg-quick(8), wg(8)).
+    current[key] = current[key] && ["address", "dns", "allowedips"].includes(key) ? `${current[key]}, ${value}` : value;
   }
   const list = (value?: string) => (value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
   const iface = sections.interface;

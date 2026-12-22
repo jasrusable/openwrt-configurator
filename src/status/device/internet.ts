@@ -28,8 +28,10 @@ export const parseLines = (status: unknown): LineStatus[] =>
     const line = obj(value);
     const state = typeof line.status === "string" ? line.status : "unknown";
     const online = state === "online" || state === "disconnecting";
+    // Not known: nan (25.12's mwan3 at times), and the 0 later ones give for
+    // it. Taken as "just now", every read would say the line had dropped.
     const since = Number(online ? line.online : line.offline);
-    return { id, state, since: Number.isFinite(since) ? since : 0 };
+    return { id, state, ...(Number.isFinite(since) && since > 0 ? { since } : {}) };
   });
 
 /** busybox ping's output: each reply's time, and how many were sent and answered. */

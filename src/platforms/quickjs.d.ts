@@ -56,6 +56,7 @@ interface QuickJsOs {
   lstat(path: string): [{ mode: number; uid: number } | null, number];
   mkdir(path: string, mode?: number): number;
   remove(path: string): number;
+  realpath(path: string): [string, number];
   rename(oldPath: string, newPath: string): number;
   readdir(path: string): [string[], number];
   O_WRONLY: number;

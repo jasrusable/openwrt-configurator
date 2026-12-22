@@ -45,9 +45,14 @@ const mergeLists = (base: unknown[], mine: unknown[], theirs: unknown[], path: s
   const [b, m, t] = [base, mine, theirs].map((list) => new Map(list.map((item) => [key(item), item])));
   const changed = (side: Map<string, unknown>, k: string) => !same(b.get(k), side.get(k));
   const clash = [...b.keys()].some((k) => (!m.has(k) && t.has(k) && changed(t, k)) || (!t.has(k) && m.has(k) && changed(m, k)));
+  // An item gone from both, with one new on each side, may be one item renamed
+  // twice: kept as two, a device or a Wi-Fi name would be there double.
+  const fresh = (side: Map<string, unknown>) => [...side.keys()].filter((k) => !b.has(k));
+  const gone = [...b.keys()].some((k) => !m.has(k) && !t.has(k));
+  const renamedTwice = gone && fresh(m).some((k) => !t.has(k)) && fresh(t).some((k) => !m.has(k));
   // Their order is kept below, so an order the edit changed would be lost.
   const order = (list: unknown[]) => list.map(key).filter((k) => b.has(k) && m.has(k));
-  if (clash || !same(order(base), order(mine))) return conflict;
+  if (clash || renamedTwice || !same(order(base), order(mine))) return conflict;
   // Their order, each item merged (one removed on either side stays removed); then items only mine added.
   const kept = theirs.filter((item) => m.has(key(item)) || !b.has(key(item)));
   const merged = kept.map((item, i) => (m.has(key(item)) ? merge(b.get(key(item)), m.get(key(item)), item, at(path, i)) : { value: item, conflicts: [] }));
@@ -58,7 +63,9 @@ const mergeLists = (base: unknown[], mine: unknown[], theirs: unknown[], path: s
 const merge = (base: unknown, mine: unknown, theirs: unknown, path: string): Merged<unknown> => {
   if (same(mine, base)) return { value: theirs, conflicts: [] };
   if (same(theirs, base) || same(mine, theirs)) return { value: mine, conflicts: [] };
-  if (isObject(base) && isObject(mine) && isObject(theirs)) {
+  // Of another type, its other settings are another type's: never mixed.
+  const typeOf = (value: unknown) => (isObject(value) ? value.type : undefined);
+  if (isObject(base) && isObject(mine) && isObject(theirs) && typeOf(mine) === typeOf(theirs)) {
     const keys = [...new Set([...Object.keys(theirs), ...Object.keys(mine)])];
     const parts = keys.map((key) => [key, merge(base[key], mine[key], theirs[key], at(path, key))] as const);
     return {

@@ -133,7 +133,10 @@ export const dns: Feature = (intent) => {
             // (a second instance does not help when the binary itself fails).
             ...(fallback ? { strictorder: true } : {}),
             nonwildcard: true,
-            localservice: true,
+            // Only its own networks are answered; a linked site's devices come
+            // from ranges of their own, so with sites the firewall alone says
+            // who may ask (its zone for them; never the internet's).
+            localservice: intent.vpn.sites.peers.length === 0,
             // DNS flag day 2020: replies small enough never to be fragmented.
             ednspacket_max: 1232,
             filter_aaaa: false,

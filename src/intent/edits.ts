@@ -53,6 +53,9 @@ export const withNetworkAdded = (intent: Intent, index: number): Intent => {
   };
 };
 
+/** DHCP settings whose list of DNS servers is empty, without it: the router again. */
+const withoutEmpty = ({ dns_servers, ...dhcp }: Intent["networks"][number]["dhcp"]) => (dns_servers?.length ? { ...dhcp, dns_servers } : dhcp);
+
 /**
  * Remove network `index`, and every trace of it: no network reaches it any
  * more, and the rules and port forwards that name it go with it.
@@ -60,12 +63,20 @@ export const withNetworkAdded = (intent: Intent, index: number): Intent => {
 export const withoutNetwork = (intent: Intent, index: number): Intent => {
   const removed = intent.networks[index];
   const { id } = removed;
+  const left = (servers: string[]) => servers.filter((s) => !networkHolding([removed], s));
+  const { upstream } = intent.dns;
   return {
     ...intent,
+    // A DNS server on it (a Pi-hole) is gone too: asked still, no name would be found.
+    dns:
+      upstream.type !== "custom"
+        ? intent.dns
+        : { ...intent.dns, upstream: left(upstream.servers).length ? { ...upstream, servers: left(upstream.servers) } : { type: "provider" } },
     networks: intent.networks
       .filter((_, i) => i !== index)
       .map((network) => ({
         ...network,
+        dhcp: withoutEmpty({ ...network.dhcp, dns_servers: network.dhcp.dns_servers && left(network.dhcp.dns_servers) }),
         access: { ...network.access, networks: network.access.networks.filter((n) => n !== id) },
       })),
     // Remote access and the sites no longer reach it either.

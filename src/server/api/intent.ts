@@ -7,7 +7,9 @@ import { keepSiteSeed } from "../../intent/edits";
 import { Intent, intentSchema } from "../../intent/schema";
 import { HttpRequest, HttpResponse, Platform } from "../../platform";
 import { renameFacts } from "../../deviceFacts";
+import { withLock } from "../../lock";
 import { problem } from "../../problem";
+import { stateLayout } from "../../store";
 import { checkedIntent, intentFileOrNothing, readIntentFile, writeIntentFile } from "../../settings";
 import { ApiContext, json, problemResponse, respond, Route, withBody } from "../router";
 
@@ -49,7 +51,27 @@ const keepRenamedFacts = (files: Parameters<typeof renameFacts>[0], intentPath: 
   }
 };
 
-export const intentRoutes = ({ intentPath, platform, now }: ApiContext): Route[] => [
+/** A save: refused over a file changed since the page read it, or with settings that do not hold. */
+const save = ({ intentPath, platform, now }: ApiContext, input: unknown, request: HttpRequest): HttpResponse => {
+  if (changedElsewhere(platform, intentPath, request)) {
+    return problemResponse(
+      problem("conflict", "The settings were changed elsewhere since this page read them: yours are kept, check them, then save again.", {
+        details: { changedElsewhere: true },
+      })
+    );
+  }
+  // Valid and compiling, as every write of the settings is (checkedIntent).
+  const checked = checkedIntent(input);
+  if (!checked.ok) return problemResponse(checked.error);
+  const before = intentSchema.safeParse(intentFileOrNothing(platform, intentPath));
+  const intent = before.success ? keepSiteSeed(before.data, checked.value) : checked.value;
+  const written = writeIntentFile(platform, intentPath, intent, { keepOld: "older-format", at: now() });
+  if (!written.ok) return problemResponse(written.error);
+  if (before.success) keepRenamedFacts(platform, intentPath, before.data, intent);
+  return withVersion(json(200, intent), versionOf(platform, intentPath));
+};
+
+export const intentRoutes = ({ intentPath, platform, now, ...context }: ApiContext): Route[] => [
   {
     path: "/api/intent",
     // In the current format, the only one the UI knows, and with the
@@ -57,23 +79,11 @@ export const intentRoutes = ({ intentPath, platform, now }: ApiContext): Route[]
     // its default, or saving would write whatever the control showed. An
     // invalid file comes back as written, for the UI to flag.
     GET: async () => respond(readIntentFile(platform, intentPath), (intent) => withVersion(json(200, intent), versionOf(platform, intentPath))),
+    // One save at a time: checked against the saved file, then written over
+    // it, two at once would both pass and the first be lost.
     PUT: withBody(async (input, request) => {
-      if (changedElsewhere(platform, intentPath, request)) {
-        return problemResponse(
-          problem("conflict", "The settings were changed elsewhere since this page read them: yours are kept, check them, then save again.", {
-            details: { changedElsewhere: true },
-          })
-        );
-      }
-      // Valid and compiling, as every write of the settings is (checkedIntent).
-      const checked = checkedIntent(input);
-      if (!checked.ok) return problemResponse(checked.error);
-      const before = intentSchema.safeParse(intentFileOrNothing(platform, intentPath));
-      const intent = before.success ? keepSiteSeed(before.data, checked.value) : checked.value;
-      const written = writeIntentFile(platform, intentPath, intent, { keepOld: "older-format", at: now() });
-      if (!written.ok) return problemResponse(written.error);
-      if (before.success) keepRenamedFacts(platform, intentPath, before.data, intent);
-      return withVersion(json(200, intent), versionOf(platform, intentPath));
+      const saved = await withLock(platform, stateLayout(intentPath).saveLock, 1, async () => save({ intentPath, platform, now, ...context }, input, request));
+      return saved === "busy" ? problemResponse(problem("busy", "Another save is under way: try again.")) : saved;
     }),
   },
 ];

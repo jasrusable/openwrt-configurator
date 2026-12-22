@@ -49,7 +49,10 @@ const writeWith = (how: "w" | "a") => (path: string, data: string) => {
 export const writeTextFile = writeWith("w");
 export const appendTextFile = writeWith("a");
 
-export const writeFileAtomic = (path: string, data: string, mode: number) => {
+export const writeFileAtomic = (named: string, data: string, mode: number) => {
+  // The file a link names, not the link; as named where there is none yet.
+  const [real, missing] = os.realpath(named);
+  const path = missing ? named : real;
   // A name of its own (QuickJS has no getpid: chance does it, and O_EXCL
   // refuses a clash): writers in several processes (CGI requests, the
   // collector, a job) never share one. Made new, with its mode, before
