@@ -2,7 +2,8 @@
 // IPv6, a port carries one line per VLAN, and the settings about several lines only
 // mean something with several.
 import type { Choice } from "../feature";
-import { internetIpv6, multiWan, networkHasIpv6, primaryConnection, roomIn, samePort } from "../connections";
+import { internetIpv6, multiWan, networkHasIpv6, primaryConnection, roomIn, samePort, tunnelOf } from "../connections";
+import { mainNetwork } from "../fragment";
 import type { Intent } from "../schema";
 
 /** An earlier line on `port` with line `c`'s VLAN. */
@@ -10,6 +11,15 @@ const earlierOnPort = (intent: Intent, c: number, port: string | undefined) =>
   intent.internet.lines.slice(0, c).find((o) => samePort(o, { port, vlan: intent.internet.lines[c]?.vlan }));
 
 export const internetRules: Choice[] = [
+  {
+    // As a port forward there is (firewall/checks.ts).
+    path: "internet.upnp",
+    values: [true],
+    unavailable: (intent) => {
+      const tunnel = tunnelOf(intent, mainNetwork(intent));
+      return tunnel && `Your main network goes out through ${tunnel.name}: replies would leave through the tunnel, so an opened port could never work.`;
+    },
+  },
   {
     path: "internet.lines.*.ipv6.prefix",
     values: ["48", "56", "60", "64"],

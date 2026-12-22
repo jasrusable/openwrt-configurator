@@ -58,7 +58,7 @@ test("a client's preshared key: the same on the router and in its file; one with
   const [key, preshared_key] = [newPrivateKey(), newPresharedKey()];
   t.is(Buffer.from(preshared_key, "base64").length, 32);
   const phone = { id: "c1", name: "Phone", public_key: publicKeyOf(key), preshared_key, host: 2, route: "home" as const };
-  const { preshared_key: _, ...older } = { ...phone, id: "c2", host: 3 };
+  const { preshared_key: _, ...older } = { ...phone, id: "c2", host: 3, public_key: publicKeyOf(newPrivateKey()) };
   const on = intentSchema.parse({ ...intent, vpn: { ...intent.vpn, remote_access: { ...remote, clients: [phone, older] } } });
   t.deepEqual(compileIntent(on).config.network.wireguard_vpn.map((p) => p.options.preshared_key), [preshared_key, undefined]);
   t.is(parseWgConf(clientConf(on, phone, key)).peer.presharedKey, preshared_key);
@@ -99,7 +99,7 @@ test("an .ovpn that would run or write things on the router is refused, and neve
 test("a site may claim only private ranges, none overlapping another site's or this one's", (t) => {
   const intent = sample();
   const key = publicKeyOf(newPrivateKey());
-  const peer = (id: string, subnets: string[]) => ({ id, name: id, public_key: key, subnets });
+  const peer = (id: string, subnets: string[]) => ({ id, name: id, public_key: id === "s1" ? key : publicKeyOf(newPrivateKey()), subnets });
   const issues = (peers: unknown[]) =>
     JSON.stringify(intentSchema.safeParse({ ...intent, vpn: { ...intent.vpn, sites: { private_key: newPrivateKey(), peers } } }).error?.issues ?? []);
   t.regex(issues([peer("s1", ["8.8.0.0/16"])]), /8\.8\.0\.0\/16 is not a private range/);

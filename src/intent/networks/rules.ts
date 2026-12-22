@@ -2,7 +2,7 @@
 // access, IPv6 needs the internet's (and room in its prefix), and a line to
 // keep to needs internet access and somewhere else to go.
 import type { Choice } from "../feature";
-import { internetIpv6, multiWan, networkHasIpv6, primaryConnection, roomIn } from "../connections";
+import { internetIpv6, multiWan, networkHasIpv6, primaryConnection, roomIn, tunnelOf } from "../connections";
 import { isMain } from "../fragment";
 import { where } from "../places";
 import type { Intent } from "../schema";
@@ -68,7 +68,7 @@ export const networksRules: Choice[] = [
     values: [true],
     unavailable: (intent, [i]) => {
       const via = intent.networks[Number(i)]?.access.via;
-      const tunnel = intent.vpn.providers?.find((t) => t.id === via);
+      const tunnel = tunnelOf(intent, intent.networks[Number(i)]);
       const line = intent.internet.lines.find((c, j) => j > 0 && c.id === via);
       return (
         (tunnel && `It goes out through ${tunnel.name}: IPv6 would go around the tunnel.`) ||

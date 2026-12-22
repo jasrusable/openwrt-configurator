@@ -5,7 +5,7 @@ import { anywhere, internet, router } from "../access";
 import { isIpv6, networkHolding, parseIpv4 } from "../addresses";
 import type { FeatureModule } from "../feature";
 import { gatewayOf } from "../fragment";
-import { networkHasIpv6 } from "../connections";
+import { networkHasIpv6, tunnelOf } from "../connections";
 
 /** A port or a range as [from, to]: "8000-8100" and "8080" are the same port twice. */
 const range = (ports: string) => {
@@ -50,11 +50,15 @@ export const firewallChecks: FeatureModule["check"] = (intent, issue) => {
     // Into a network that goes out through a VPN provider's tunnel: its
     // replies would take the tunnel (policy routing by source), never
     // reaching whoever called in over the line.
-    if (target?.access.via && intent.vpn.providers.some((t) => t.id === target.access.via)) {
+    if (target && tunnelOf(intent, target)) {
       issue(
         toAddress,
         `on ${target.name}, which goes out through a VPN provider: replies would leave through the tunnel, so the forward could never work`
       );
+    }
+    // Port by port into another range is not what fw4 does: it sends them all to its first.
+    if (forward.to.port?.includes("-") && forward.to.port !== forward.port) {
+      issue(["firewall", "port_forwards", i, "to", "port"], "the same range as outside, or one port: a range cannot be moved to another");
     }
     // A port forward is IPv4's (fw4 redirect, NAT): an IPv6 source would never match.
     if ((forward.from_addresses ?? []).some(isIpv6)) {

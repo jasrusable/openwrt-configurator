@@ -1,6 +1,7 @@
 // What the VPN settings may be, given the rest: remote access makes its key
 // as it is turned on, and a provider's tunnel never falls back.
 import type { Choice } from "../feature";
+import { tunnelOf } from "../connections";
 import { isMain } from "../fragment";
 import { newPrivateKey } from "../../wireguard";
 
@@ -10,7 +11,7 @@ export const vpnRules: Choice[] = [
     path: "networks.*.access.fallback",
     values: [true],
     unavailable: (intent, [i]) => {
-      const tunnel = intent.vpn.providers?.find((t) => t.id === intent.networks[Number(i)]?.access.via);
+      const tunnel = tunnelOf(intent, intent.networks[Number(i)]);
       return tunnel && `Never through a VPN provider: the plain line would leak what ${tunnel.name} hides.`;
     },
     refuses: false,

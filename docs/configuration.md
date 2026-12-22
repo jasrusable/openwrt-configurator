@@ -82,7 +82,7 @@ A list of your devices. Models, ports and radios are read from them, so they don
 
 | Setting | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `name` | lowercase letters, digits and -, like a hostname | **required** | Its hostname. Access points are also found by it, as `<name>.<dns.domain>`. |
+| `name` | lowercase letters, digits and -, at most 63, like a hostname | **required** | Its hostname. Access points are also found by it, as `<name>.<dns.domain>`. |
 | `role` | `"router"`, `"access-point"` | **required** | Exactly one device is the router. |
 | `location` | text, up to 64 characters | – | Where it is, for you. Shown in LuCI. |
 | `uplink` | `"cable"`, `"mesh"` | `"cable"` | How an access point reaches the network. Set up the first time over a cable. |
@@ -173,7 +173,7 @@ A list of your networks. One is the main network, with no `vlan`.
 | `dhcp.pool_size` | 1–253 | `150` | How many addresses DHCP hands out, counted down from .254. |
 | `dhcp.lease` | like 12h, 30m or 7d | `"12h"` | How long a device keeps its address before renewing it. |
 | `dhcp.dns_servers` | list, each an IPv4 address, like 203.0.113.10 | – | DNS servers devices are told to use instead of the router, like a Pi-hole. |
-| `dhcp.reservations[].name` | lowercase letters, digits and -, like a hostname | **required** | The device's name in DNS: `<name>.<dns.domain>`. |
+| `dhcp.reservations[].name` | lowercase letters, digits and -, at most 63, like a hostname | **required** | The device's name in DNS: `<name>.<dns.domain>`. |
 | `dhcp.reservations[].mac` | like aa:bb:cc:dd:ee:ff | **required** | Its MAC address, lowercase. |
 | `dhcp.reservations[].address` | an IPv4 address | **required** | The address it always gets, inside the subnet. |
 | `access.internet` | `true`, `false` | `true` | Whether its devices can reach the internet. |
@@ -397,5 +397,5 @@ Where names are looked up, and names of your own.
 | `upstream.servers` | list, each an IP address, like 9.9.9.9 | **required** | With `"custom"`: the servers to ask. |
 | `domain` | like lan or home.arpa | `"lan"` | Local names end in this: `<name>.lan`. Never a real internet domain ending. |
 | `rebind_protection` | `true`, `false` | `true` | Stops web pages from reaching devices at home. |
-| `hosts[].name` | lowercase letters, digits and -, like a hostname | **required** | A name of your own: `<name>.<dns.domain>`. |
+| `hosts[].name` | lowercase letters, digits and -, at most 63, like a hostname | **required** | A name of your own: `<name>.<dns.domain>`. |
 | `hosts[].address` | an IP address | **required** | The address it answers with. |

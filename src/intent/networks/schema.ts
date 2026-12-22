@@ -21,8 +21,8 @@ export const macAddress = z
 /** A device that always gets the same address, and a name in DNS. */
 const reservation = z
   .object({
-    /** Also its DNS name: name.<local domain>. */
-    name,
+    /** Also its DNS name: name.<local domain>. dnsmasq reads some as words of its own (`ignore`: no address; `3d`: how long a lease lasts). */
+    name: name.refine((n) => !/^(ignore|infinite|\d+[smhdw]?)$/.test(n), "a word DHCP takes for something else: another name"),
     mac: macAddress,
     address: z.string(),
   })

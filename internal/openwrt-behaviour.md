@@ -30,7 +30,21 @@ it was checked.
   (`intent/system/compile.ts`, `server/auth.ts`).
 - uhttpd passes a CGI only fixed headers and needs a reason phrase
   (`server/cgi.ts`).
-- fw4 skips a rule whose ports are comma-separated (`intent/firewall/schema.ts`).
+- fw4 skips a rule whose ports are comma-separated (`intent/firewall/schema.ts`),
+  and a redirect whose `src_ip` is a list, `fw4 check` still passing
+  (`intent/firewall/compile.ts`, 25.12.6).
+- fw4 writes a rule's name as an nft comment; over 128 bytes nft refuses the
+  whole ruleset (`intent/firewall/schema.ts`, 25.12.6).
+- fw4's NAT loopback covers the target's own zone unless `reflection_zone`
+  lists others; a redirect from one port range to another sends every port to
+  the first (`intent/firewall`, 25.12.6).
+- dnsmasq does not start with a host name label over 63 characters, and reads
+  a reservation's name `ignore`, `infinite` or `3d` as an option
+  (`intent/networks/schema.ts`, 25.12.6).
+- `apk add --cache-dir` installs offline from files named
+  `${name}-${version}.${hash:8}.apk`, leaving normal world entries; what a
+  removal took as an orphan has to be there too (agent `fetch_packages`,
+  25.12.6 and SNAPSHOT).
 - miniupnpd 2.3.9 refuses to forward with a private WAN address; `use_stun`
   finds the outer one (`intent/internet/compile.ts`). A `fw4 reload` empties
   its chains and it never re-adds them; a restart restores them from its

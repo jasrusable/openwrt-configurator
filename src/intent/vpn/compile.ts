@@ -9,6 +9,7 @@
 // the firewall feature's.
 import { Feature, onRouter, routerOnly, serviceWhen } from "../fragment";
 import { isIpv6Address, parseIpv4 } from "../addresses";
+import { tunnelOf } from "../connections";
 import { section } from "../../plan/types";
 import { ovpnOption, ovpnSafeLines } from "./ovpn";
 import { clientAddresses, vpnRouterAddresses } from "./model";
@@ -75,10 +76,11 @@ export const vpn: Feature = (intent) => {
   const { networks } = intent;
   const wgTunnels = tunnels.filter((t): t is WgTunnel => t.type === "wireguard");
   const ovpnTunnels = tunnels.filter((t): t is OvpnTunnel => t.type === "openvpn");
-  // A network without internet access has no way out, the tunnel's included (firewall/compile.ts).
+  // Its internet access off as well as on: what a rule then lets out goes
+  // through the tunnel too, never the plain line.
   const viaTunnel = networks.flatMap((n, i) => {
-    const tunnel = tunnels.find((t) => t.id === n.access.via);
-    return tunnel && n.access.internet ? [{ network: n, tunnel, priority: 100 + i * 2 }] : [];
+    const tunnel = tunnelOf(intent, n);
+    return tunnel ? [{ network: n, tunnel, priority: 100 + i * 2 }] : [];
   });
   // Peers this router dials by name: linked sites, providers' servers.
   const dialsByName = [

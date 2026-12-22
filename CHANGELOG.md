@@ -10,6 +10,10 @@ Updating changes nothing on your devices until you apply.
 
 Many fixes, from a first tester's report and a review of the whole app.
 
+### Before you update
+
+- Some settings that were accepted but never worked, or broke something, are now refused, and the app points at them: a port range forwarded to a different range, UPnP or "Keep on the router's DNS" where they cannot work, the router as its own DNS server, WireGuard on a port the router uses, one key for two VPN clients, and names too long for DHCP or the firewall
+
 ### Added
 
 - Hardware: extra packages for a device, such as a driver for something plugged into it (#6)
@@ -23,6 +27,7 @@ Many fixes, from a first tester's report and a review of the whole app.
 
 - Changing a network's address moves its reserved addresses, firewall rules and local names with it
 - An apply that fails says why on the page, not only in its log
+- Packages are downloaded before an apply's safety window starts, so a slow connection no longer uses it up
 - First setup asks for your country instead of guessing it from the browser's language
 - Lists and tables fit a phone's screen
 - `secrets set` works without a keychain (#6)
@@ -30,6 +35,13 @@ Many fixes, from a first tester's report and a review of the whole app.
 ### Fixed
 
 - **Removing one device and renaming another in the same save could send the next apply to the wrong device**, as the renamed one took over the removed one's address and key
+- **On a device with a full flash, an apply could leave half a settings file and call it done, and its rollback put nothing back**: it is refused before anything changes, and a rollback needs no free space
+- **A firewall rule blocking the internet did nothing on a network that goes out through a VPN provider**, and with such a network's internet access off, what a rule let out went around the VPN
+- An apply could be rolled back for no reason when the router's clock was set right during it
+- An apply that ran out of time while installing packages could leave a device half changed, or restart it in the middle
+- After a power cut during an apply, a router got its settings back but could be without DHCP, DNS and its firewall until the next restart
+- Two applies at once on one device could undo each other
+- Port forwards with "Only from" never worked, and forwards to a device on another network did not work from inside by the public address
 - Adding a network, internet line or VPN provider in two tabs lost one of them; one added after a removal could take over Wi-Fi left from the removed one
 - 5 GHz did not start with some channels set for a device (165 in the US, 132 and 140 in Europe), or with 160 MHz and Avoid radar channels together: it is now only as wide as is allowed
 - With more passwords on a Wi-Fi network, its main password did not work on 6 GHz
@@ -54,6 +66,7 @@ The next apply changes these, where they are used:
 
 - Wi-Fi restarts on 5 GHz radios with a narrower channel, and on 6 GHz ones with more passwords
 - A router with Wi-Fi and Steering set to Nudge stops disconnecting devices
+- Networks through a VPN provider get their firewall rules for the tunnel too, and port forwards are written so that they work
 - Some devices get back the setting their upgrades need (`compat_version`)
 
 ## 0.1.7 - 2026-12-21

@@ -129,7 +129,7 @@ const required: Record<string, string[]> = {
 const closed: Record<string, string[]> = {
   "firewall.forwarding": ["src", "dest", "enabled"],
   "firewall.redirect": [
-    "name", "enabled", "target", "src", "src_ip", "src_dport", "proto", "dest", "dest_ip", "dest_port", "family", "reflection",
+    "name", "enabled", "target", "src", "src_ip", "src_dport", "proto", "dest", "dest_ip", "dest_port", "family", "reflection", "reflection_zone",
   ],
 };
 

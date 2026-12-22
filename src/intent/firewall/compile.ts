@@ -3,11 +3,10 @@
 // network's access, OpenWrt's stock rules, the router's services for
 // networks that get only those, then the user's rules in their order, and
 // port forwards (DNAT) into the zone of their target's network.
-import { anywhere, internet, router } from "../access";
+import { anywhere, internet, router, wanZone as wan } from "../access";
 import { fw4Ports, portsApply, Rule } from "./schema";
-import { isIpv6 } from "../addresses";
-import { ipv6Interface, networkHasIpv6 } from "../connections";
-import { networkHolding } from "../addresses";
+import { isIpv6, networkHolding } from "../addresses";
+import { ipv6Interface, networkHasIpv6, tunnelOf } from "../connections";
 import { Feature, mainNetwork, onRouter, routerOnly } from "../fragment";
 import { named } from "../names";
 import { Options, section, Section } from "../../plan/types";
@@ -15,9 +14,6 @@ import type { Intent } from "../schema";
 
 /** Sections from their options alone: named and placed by what holds them. */
 const sections = (list: Options[]): Section[] => list.map((options) => section({}, options));
-
-/** fw4's zone for the internet side. */
-const wan = "wan";
 
 /** OpenWrt's stock rules, as a fresh install has them: always on. */
 const stockRules = (mainZone: string): Options[] => {
@@ -73,6 +69,19 @@ const serviceRules = (zone: string): Options[] => [
 /** A rule's end as an fw4 zone: the internet is WAN; "router" has none. */
 const zoneOf = (end: string) => (end === internet ? wan : end);
 
+/**
+ * The tunnels a rule to the internet covers beside the lines: a provider's
+ * is a zone of its own, and a rule for WAN alone would not be asked there.
+ */
+const tunnelsTo = (intent: Intent, rule: Rule) =>
+  rule.to !== internet ? [] : intent.vpn.providers.filter((t) => intent.networks.some((n) => (rule.from === anywhere || rule.from === n.id) && n.access.via === t.id));
+
+const userRules = (intent: Intent): Options[] =>
+  intent.firewall.rules.flatMap((rule) => {
+    const compiled = userRule(rule);
+    return [compiled, ...tunnelsTo(intent, rule).map((t) => ({ ...compiled, name: `${rule.name} (${t.id})`, dest: t.id }))];
+  });
+
 const userRule = (rule: Rule): Options => {
   const addresses = [...(rule.from_addresses ?? []), ...(rule.to_addresses ?? [])];
   const family = addresses.length === 0 ? undefined : isIpv6(addresses[0]) ? "ipv6" : "ipv4";
@@ -121,7 +130,7 @@ const ipv6Forwards = (intent: Intent): Options[] =>
   });
 
 export const firewall: Feature = (intent) => {
-  const { rules, port_forwards } = intent.firewall;
+  const { port_forwards } = intent.firewall;
   const { networks } = intent;
   const main = mainNetwork(intent);
   // The interfaces the internet connection makes (internet/compile.ts).
@@ -138,7 +147,7 @@ export const firewall: Feature = (intent) => {
   // Networks out through a provider's tunnel (their Internet line).
   // Only a network with internet access: the tunnel is a way to the internet.
   const viaTunnel = networks.flatMap((n) => {
-    const tunnel = intent.vpn.providers.find((t) => t.id === n.access.via);
+    const tunnel = tunnelOf(intent, n);
     return tunnel && n.access.internet ? [{ network: n, tunnel }] : [];
   });
 
@@ -199,7 +208,7 @@ export const firewall: Feature = (intent) => {
         // first match, so after the stock allows a block of ping from the
         // internet, or of a guest's DNS, would never be reached.
         rule: routerOnly(named("rule", sections([
-          ...rules.map(userRule),
+          ...userRules(intent),
           ...ipv6Forwards(intent),
           ...stockRules(main.id),
           ...areas.filter((a) => a.access.router === "services").flatMap((a) => serviceRules(a.id)),
@@ -229,22 +238,26 @@ export const firewall: Feature = (intent) => {
               // unchecked (patches/marks.ts): a saved one is refused (checks.ts).
               const target = networkHolding(networks, forward.to.address);
               if (!target) return [];
-              return [
-                {
-                  name: forward.name,
+              // From inside by the public address: from every network that may
+              // reach the target's; fw4's own choice is the target's alone.
+              const reaching = areas.filter((a) => a.access.networks.includes(target.id)).map((a) => a.id);
+              // fw4 takes one source for a redirect, not a list (it skips the whole of it): one each.
+              const sources = forward.from_addresses?.length ? forward.from_addresses : [undefined];
+              return sources.map((source, i) => ({
+                  name: i === 0 ? forward.name : `${forward.name} (${i + 1})`,
                   ...(forward.enabled ? {} : { enabled: false }),
                   target: "DNAT",
                   src: wan,
                   src_dport: forward.port,
                   proto: forward.protocol === "tcp+udp" ? ["tcp", "udp"] : [forward.protocol],
-                  ...(forward.from_addresses?.length ? { src_ip: forward.from_addresses } : {}),
+                  ...(source ? { src_ip: source } : {}),
                   dest: target.id,
                   dest_ip: forward.to.address,
                   dest_port: forward.to.port ?? forward.port,
                   family: "ipv4",
                   reflection: forward.reflection,
-                },
-              ];
+                  ...(forward.reflection && reaching.length ? { reflection_zone: [target.id, ...reaching] } : {}),
+              }));
             })),
             (f) => String(f.options.name)
           )

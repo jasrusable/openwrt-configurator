@@ -6,6 +6,21 @@ import { overlaps, rangeOf } from "../addresses";
 import type { FeatureModule } from "../feature";
 import { isPrivateRange } from "./schema";
 
+/** What already listens on the router: WireGuard on one leaves either it or the network without DHCP or DNS. */
+const routerUdpPorts: Record<number, string> = {
+  53: "DNS",
+  67: "DHCP",
+  68: "DHCP",
+  123: "time",
+  546: "DHCPv6",
+  547: "DHCPv6",
+  1900: "UPnP",
+  5053: "encrypted DNS",
+  5054: "encrypted DNS",
+  5351: "UPnP",
+  5353: "mDNS",
+};
+
 export const vpnChecks: FeatureModule["check"] = (intent, issue) => {
   const ids = intent.networks.map((n) => n.id);
   const { remote_access: remote, sites, providers } = intent.vpn;
@@ -23,6 +38,17 @@ export const vpnChecks: FeatureModule["check"] = (intent, issue) => {
   unique(providers, ["vpn", "providers"]);
   unique(remote.clients, ["vpn", "remote_access", "clients"]);
   unique(sites.peers, ["vpn", "sites", "peers"]);
+  // WireGuard keeps one peer per key: of two, only the last would work.
+  const uniqueKeys = (list: { public_key: string }[], path: string[]) =>
+    list.forEach((item, i) => {
+      if (list.slice(0, i).some((o) => o.public_key === item.public_key)) issue([...path, i, "public_key"], "another has this key: each needs its own");
+    });
+  uniqueKeys(remote.clients, ["vpn", "remote_access", "clients"]);
+  uniqueKeys(sites.peers, ["vpn", "sites", "peers"]);
+  const taken = (port: number) => routerUdpPorts[port] && `the router uses UDP ${port} itself (${routerUdpPorts[port]}): another, like 443`;
+  const [remoteTaken, sitesTaken] = [remote.enabled && taken(remote.port), sites.peers.length && taken(sites.port)];
+  if (remoteTaken) issue(["vpn", "remote_access", "port"], remoteTaken);
+  if (sitesTaken) issue(["vpn", "sites", "port"], sitesTaken);
   if (remote.enabled && sites.peers.length && remote.port === sites.port) {
     issue(["vpn", "sites", "port"], "remote access uses this port");
   }

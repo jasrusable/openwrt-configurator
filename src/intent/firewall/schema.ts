@@ -4,6 +4,7 @@
 // access, and adds OpenWrt's stock rules (firewall/compile.ts).
 import { z } from "zod";
 import { isAddressOrRange, isIpv6Ending, isPortRange, parseIpv4 } from "../addresses";
+import { utf8ByteLength } from "../../utf8";
 
 /** A port or a range: "443", "8000-8100". */
 const port = z.string().refine(isPortRange, "a port (1 to 65535) or a range like 8000-8100");
@@ -25,6 +26,17 @@ export const fw4Ports = (value: string) => value.trim().split(/[\s,]+/).join(" "
 
 const address = z.string().refine(isAddressOrRange, "an IP address or a range like 10.0.0.0/24");
 
+/**
+ * A rule's or forward's name, which fw4 writes into nftables as a comment
+ * with words of its own around it. One over 128 bytes, and nft refuses
+ * every rule: the router starts with no firewall.
+ */
+const ruleName = z
+  .string()
+  .min(1, "required")
+  .max(64)
+  .refine((text) => utf8ByteLength(text) <= 96, "too long: at most 96 bytes, and a letter like 中 counts as 3, an emoji as 4");
+
 export const ruleProtocols = ["tcp+udp", "tcp", "udp", "icmp", "any"] as const;
 
 /** Ports only mean something for TCP and UDP. */
@@ -33,7 +45,7 @@ export const portsApply = (protocol: string | undefined) =>
 
 export const ruleSchema = z
   .object({
-    name: z.string().min(1, "required").max(64),
+    name: ruleName,
     enabled: z.boolean().default(true),
     /** A network id, "internet", or "*". */
     from: z.string(),
@@ -52,7 +64,7 @@ export const ruleSchema = z
 
 export const portForwardSchema = z
   .object({
-    name: z.string().min(1, "required").max(64),
+    name: ruleName,
     enabled: z.boolean().default(true),
     protocol: z.enum(["tcp+udp", "tcp", "udp"]),
     /** The port (or range) on the internet side. */

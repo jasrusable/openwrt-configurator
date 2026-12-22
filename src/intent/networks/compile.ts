@@ -9,7 +9,7 @@ import { named } from "../names";
 import { Options, placeholder, section, SectionMeta } from "../../plan/types";
 import { when } from "../../plan/when";
 import { siteSeed, ulaPrefix } from "../site";
-import { ipv6Interface, networkHasIpv6, primaryConnection } from "../connections";
+import { ipv6Interface, networkHasIpv6, primaryConnection, tunnelOf } from "../connections";
 import { meshMtu, meshNode } from "../mesh";
 
 /** The bridge VLAN a network rides on: 1 for the main network. */
@@ -85,8 +85,12 @@ const dhcpServer = (network: Network, ipv6: boolean, domain: string, tunnelDns: 
 export const network: Feature = (intent) => {
   const { networks } = intent;
   const main = mainNetwork(intent);
-  // A provider's tunnel a network goes out through (its Internet line).
-  const tunnelOf = (n: Network) => intent.vpn.providers.find((t) => t.id === n.access.via);
+  // The provider's DNS for a network out through its tunnel; with no internet
+  // access it could not reach them, so the router's.
+  const dnsThrough = (n: Network) => {
+    const tunnel = tunnelOf(intent, n);
+    return tunnel && n.access.internet ? tunnelDns(tunnel) : [];
+  };
   // A network's IPv6 needs the internet's (without it there is only a local
   // range, announced as if it went somewhere), and not a network out through
   // a provider's tunnel or kept to a line other than the main one: its IPv6
@@ -237,7 +241,7 @@ export const network: Feature = (intent) => {
         dhcp: networks.map((n) =>
           section(
             { name: n.id, when: onRouter },
-            { interface: n.id, ...dhcpServer(n, ipv6(n), intent.dns.domain, tunnelOf(n) ? tunnelDns(tunnelOf(n)!) : []) }
+            { interface: n.id, ...dhcpServer(n, ipv6(n), intent.dns.domain, dnsThrough(n)) }
           )
         ),
         // Reservations: the same address every time, and a name in DNS.
