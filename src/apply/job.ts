@@ -265,20 +265,12 @@ export const stopWaiting = async (ask: Ask): Promise<Result<void, Problem>> => {
 /** Whether the run was asked to stop waiting. */
 export const stopAsked = (intentPath: string, files: Pick<Platform, "modifiedAt">) => files.modifiedAt(jobPaths(intentPath).stop) !== undefined;
 
-/** A file's JSON, key order aside (the file is rewritten on every save); undefined if it does not parse. */
-const canonicalFile = (text: string | undefined) => {
-  if (text === undefined) return undefined;
-  try {
-    return canonical(JSON.parse(text));
-  } catch {
-    return undefined;
-  }
-};
-
 /** Whether the saved intent is what was last applied. */
 export const liveState = (intentPath: string, files: Pick<Platform, "readTextFile">): ProvisionStatus["live"] => {
-  const live = canonicalFile(readText(files, jobPaths(intentPath).live));
-  return !live ? "none" : live === canonicalFile(readText(files, intentPath)) ? "matches" : "differs";
+  // As readIntentFile gives them, defaults filled in: a save from the UI
+  // writes every default out, which changes nothing.
+  const live = intentFileOrNothing(files, jobPaths(intentPath).live);
+  return live === undefined ? "none" : canonical(live) === canonical(intentFileOrNothing(files, intentPath) ?? null) ? "matches" : "differs";
 };
 
 export const provisionStatus = async ({

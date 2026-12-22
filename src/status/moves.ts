@@ -36,6 +36,11 @@ export const movesKept = 30;
 export const movesForMs = 7 * 24 * 3600_000;
 /** Missed by this many reads in a row: gone. */
 const goneAfterMisses = 2;
+/**
+ * A cabled device the router still knows but has not heard from: gone only
+ * after this long, as a quiet one (a printer) goes minutes without a word.
+ */
+const quietForMs = 60 * 60_000;
 
 const placeOf = (c: ClientView): Place =>
   c.connection.kind === "wifi"
@@ -71,17 +76,20 @@ export const updateMoves = ({
   at: number;
   remembered?: (mac: string) => boolean;
 }): Moves => {
-  const online = new Map(clients.filter((c) => c.state === "online").map((c) => [c.mac, placeOf(c)]));
+  // On Wi-Fi yet not online: on an access point that was not read (the collector's last place for it), so not gone.
+  const online = new Map(clients.filter((c) => c.state === "online" || (c.state === "recent" && c.connection.kind === "wifi")).map((c) => [c.mac, placeOf(c)]));
   if (!moves) return { places: Object.fromEntries(online), byClient: {} };
+  const quiet = new Set(clients.filter((c) => c.state === "recent").map((c) => c.mac));
   const macs = new Set([...Object.keys(moves.places), ...online.keys()]);
   const stepped = [...macs].map((mac) => {
     const was = moves.places[mac];
     const now = online.get(mac);
     if (now) return { mac, place: now, move: moveOf(was, now, at) };
     const missed = (was?.missed ?? 0) + 1;
-    return missed >= goneAfterMisses
-      ? { mac, move: { at: was?.missedSince ?? at, kind: "left" as const, text: `Left${was && !was.wired && was.accessPoint ? ` ${was.accessPoint}` : ""}`, ...(was?.accessPoint ? { accessPoint: was.accessPoint } : {}) } }
-      : { mac, place: { ...was, missed, missedSince: was?.missedSince ?? at } };
+    const missedSince = was?.missedSince ?? at;
+    return missed >= goneAfterMisses && !(was?.wired && quiet.has(mac) && at - missedSince < quietForMs)
+      ? { mac, move: { at: missedSince, kind: "left" as const, text: `Left${was && !was.wired && was.accessPoint ? ` ${was.accessPoint}` : ""}`, ...(was?.accessPoint ? { accessPoint: was.accessPoint } : {}) } }
+      : { mac, place: { ...was, missed, missedSince } };
   });
   const byClient = stepped.reduce<Moves["byClient"]>(
     (all, { mac, move }) => (move ? { ...all, [mac]: [move, ...(all[mac] ?? [])] } : all),

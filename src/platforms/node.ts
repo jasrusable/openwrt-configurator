@@ -452,7 +452,8 @@ export const nodePlatform: Platform = {
       // same-origin with this server, so only answer requests addressed to
       // it by a local name, and refuse writes from any other origin.
       const allowedHosts = new Set(
-        ["127.0.0.1", "localhost", "[::1]"].map((h) => `${h}:${port}`)
+        // On port 80 a browser leaves the port out.
+        ["127.0.0.1", "localhost", "[::1]"].flatMap((h) => [`${h}:${port}`, ...(port === 80 ? [h] : [])])
       );
       if (!loopbackHosts.includes(host)) {
         reject(new Error(`${host}: only a loopback address is served`));

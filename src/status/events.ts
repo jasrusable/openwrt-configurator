@@ -30,7 +30,7 @@ export type NetworkEvent = z.infer<typeof eventSchema>;
 type LineSeen = { name: string; works: boolean; inUse: boolean; since: number };
 type DeviceSeen = {
   reachable: boolean;
-  /** Seconds since boot, when reached. */
+  /** Seconds since boot, when it last answered. */
   uptime?: number;
   /** Reads in a row it did not answer, and when the first of them was. */
   misses: number;
@@ -61,11 +61,8 @@ export const missesForLost = 2;
 /** Slack on clocks and read times: a state shorter than the gap by less than this is not called a blip. */
 const slackSeconds = 20;
 
-const lineWorks = (c: NetworkStatus["connections"][number]) =>
-  c.line ? c.line.state === "online" || c.line.state === "disconnecting" : !!c.up;
-
-/** Seconds a line has been in its state, where the router keeps a time for it. */
-const lineSeconds = (c: NetworkStatus["connections"][number]) => c.line?.since ?? (c.up ? c.uptime : undefined);
+/** Seconds a line has been in its state, where the router keeps a time for it (its interface's is no word on a provider's outage). */
+const lineSeconds = (c: NetworkStatus["connections"][number]) => c.line?.since ?? (c.up && c.works ? c.uptime : undefined);
 
 /** What this read shows, carried on from the last where it says nothing new. */
 export const observe = (status: NetworkStatus, at: number, previous?: Observed): Observed => {
@@ -73,7 +70,7 @@ export const observe = (status: NetworkStatus, at: number, previous?: Observed):
   const lines = routerRead
     ? Object.fromEntries(
         status.connections.map((c) => {
-          const works = lineWorks(c);
+          const works = !!c.works;
           const was = previous?.lines[c.id];
           const seconds = lineSeconds(c);
           const since =
@@ -91,7 +88,7 @@ export const observe = (status: NetworkStatus, at: number, previous?: Observed):
         d.name,
         {
           reachable: d.reachable,
-          ...(d.uptime !== undefined ? { uptime: d.uptime } : {}),
+          ...((d.uptime ?? was?.uptime) !== undefined ? { uptime: d.uptime ?? was?.uptime } : {}),
           misses,
           ...(misses > 0 ? { missedSince: was?.missedSince ?? at } : {}),
           lost: misses >= missesForLost,
@@ -105,9 +102,10 @@ export const observe = (status: NetworkStatus, at: number, previous?: Observed):
     })
   );
   const reached = (name: string) => devices[name]?.reachable;
+  const wifiUnread = (name: string) => !!status.deviceViews?.find((d) => d.name === name)?.unread?.includes("Wi-Fi");
   const onAir = Object.fromEntries(
     Object.keys(devices).flatMap((name) =>
-      reached(name)
+      reached(name) && !wifiUnread(name)
         ? [[name, [...new Set((status.radios ?? []).filter((r) => r.accessPoint === name && r.ssid).map((r) => r.ssid!))].sort()]]
         : previous?.onAir[name]
           ? [[name, previous.onAir[name]]]
@@ -169,6 +167,10 @@ const failoverEvents = (before: Observed, after: Observed): NetworkEvent[] => {
   if (!moved.length || !was.length) return [];
   const main = ids[0];
   const names = moved.map((id) => after.lines[id].name).join(" and ");
+  // Lines that share it: one more carrying some is no fault.
+  if (!added(now, was).length && !moved.includes(main)) {
+    return [{ at: after.at, kind: "failover", severity: "ok", subject: `line:${moved[0]}`, text: `${names} carries traffic again` }];
+  }
   return [
     {
       at: after.at,
@@ -180,6 +182,40 @@ const failoverEvents = (before: Observed, after: Observed): NetworkEvent[] => {
   ];
 };
 
+/**
+ * A device whose uptime is shorter than when it last answered restarted in
+ * between, however long that was. Its own count alone: a router with no
+ * clock of its own sets the time some while after it starts, a jump that
+ * would read as a silence.
+ */
+export const restartOf = (name: string, was: number | undefined, now: number | undefined, at: number): NetworkEvent[] =>
+  was !== undefined && now !== undefined && now < was
+    ? [{ at: at - now * 1000, kind: "reboot", severity: "warning", subject: `device:${name}`, device: name, text: `${name} restarted` }]
+    : [];
+
+/**
+ * `before` on the clock `after` was read by. A router that runs this app
+ * sets its clock some while after it starts: every device's uptime moved on
+ * by less (or more) than the clock did, and what was kept is moved by the rest.
+ */
+const onClockOf = (before: Observed, after: Observed): Observed => {
+  const passed = Object.entries(after.devices).flatMap(([name, now]) => {
+    const was = before.devices[name];
+    const grew = now.reachable && was?.reachable && now.uptime !== undefined && was.uptime !== undefined ? now.uptime - was.uptime : 0;
+    return grew > 0 ? [grew * 1000] : [];
+  });
+  const step = passed.length ? after.at - before.at - Math.max(...passed) : 0;
+  if (Math.abs(step) < slackSeconds * 1000) return before;
+  return {
+    ...before,
+    at: before.at + step,
+    lines: Object.fromEntries(Object.entries(before.lines).map(([id, line]) => [id, { ...line, since: line.since + step }])),
+    devices: Object.fromEntries(
+      Object.entries(before.devices).map(([name, d]) => [name, { ...d, ...(d.missedSince !== undefined ? { missedSince: d.missedSince + step } : {}) }])
+    ),
+  };
+};
+
 const deviceEvents = (before: Observed, after: Observed): NetworkEvent[] =>
   Object.entries(after.devices).flatMap(([name, now]): NetworkEvent[] => {
     const was = before.devices[name];
@@ -189,19 +225,10 @@ const deviceEvents = (before: Observed, after: Observed): NetworkEvent[] =>
     if (!was.lost && now.lost && was.seen) {
       out.push({ at: now.missedSince ?? after.at, kind: "device", severity: "problem", subject, device: name, text: `${name} stopped answering` });
     }
-    if (now.reachable && (was.lost || !was.reachable)) {
-      // Back: when it was last heard of, and whether it restarted meanwhile (its uptime is shorter than the silence).
-      const quietFrom = was.missedSince ?? before.at;
-      if (was.lost && was.seen) out.push({ at: after.at, kind: "device", severity: "ok", subject, device: name, text: `${name} answers again after ${lasted(after.at - quietFrom)}` });
-      if (now.uptime !== undefined && now.uptime * 1000 < after.at - quietFrom + slackSeconds * 1000) {
-        out.push({ at: after.at - now.uptime * 1000, kind: "reboot", severity: "warning", subject, device: name, text: `${name} restarted` });
-      }
-    } else if (now.reachable && was.reachable && was.uptime !== undefined && now.uptime !== undefined) {
-      // Answered both times, yet its clock started again in between.
-      if (now.uptime + slackSeconds < was.uptime + (after.at - before.at) / 1000 && now.uptime * 1000 < after.at - before.at + slackSeconds * 1000) {
-        out.push({ at: after.at - now.uptime * 1000, kind: "reboot", severity: "warning", subject, device: name, text: `${name} restarted` });
-      }
+    if (now.reachable && was.lost && was.seen) {
+      out.push({ at: after.at, kind: "device", severity: "ok", subject, device: name, text: `${name} answers again after ${lasted(after.at - (was.missedSince ?? before.at))}` });
     }
+    if (now.reachable) out.push(...restartOf(name, was.uptime, now.uptime, after.at));
     if (now.reachable && was.reachable) {
       for (const service of added(was.stopped, now.stopped)) {
         out.push({ at: after.at, kind: "service", severity: "warning", subject: `service:${name}:${service}`, device: name, text: `${service} stopped on ${name}` });
@@ -250,16 +277,17 @@ const meshEvents = (before: Observed, after: Observed): NetworkEvent[] =>
   });
 
 /** What changed between two reads, oldest first. Nothing before there is a read to compare with. */
-export const eventsBetween = (before: Observed | undefined, after: Observed): NetworkEvent[] =>
-  before
-    ? [
-        ...lineEvents(before, after),
-        ...failoverEvents(before, after),
-        ...deviceEvents(before, after),
-        ...radioEvents(before, after),
-        ...meshEvents(before, after),
-      ].sort((a, b) => a.at - b.at)
-    : [];
+export const eventsBetween = (earlier: Observed | undefined, after: Observed): NetworkEvent[] => {
+  if (!earlier) return [];
+  const before = onClockOf(earlier, after);
+  return [
+    ...lineEvents(before, after),
+    ...failoverEvents(before, after),
+    ...deviceEvents(before, after),
+    ...radioEvents(before, after),
+    ...meshEvents(before, after),
+  ].sort((a, b) => a.at - b.at);
+};
 
 /** How long events are kept, and how many at most. */
 export const eventsKeptMs = 30 * 24 * 3600_000;

@@ -123,7 +123,7 @@ test("one read's numbers: latency, loss and jitter, each line up (1) or down (0)
     network({
       internet: { up: true, ipv4: [], ipv6: [] },
       connections: [
-        { id: "wan", name: "Fibre", up: true, ipv4: [], ipv6: [], line: { state: "online", since: 5 } },
+        { id: "wan", name: "Fibre", up: true, works: true, ipv4: [], ipv6: [], line: { state: "online", since: 5 } },
         { id: "wanb", name: "LTE", up: true, ipv4: [], ipv6: [], line: { state: "offline", since: 5 } },
       ],
       internetCheck: { latencyMs: 12, lossPercent: 25, jitterMs: 3, gateway: "10.0.0.1", gatewayMs: 1, dnsOk: true, queues: [] },

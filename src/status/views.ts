@@ -94,6 +94,8 @@ export type DeviceView = {
   cores?: number;
   /** Asked to reboot and not back yet (src/status/actions.ts). */
   rebooting?: boolean;
+  /** What of its status could not be read. */
+  unread?: string[];
   /** The services your settings need running there, and whether each is (or is installed at all). */
   services?: { name: string; running: boolean; missing?: boolean }[];
   /** Its log's lines worth reading (links, interfaces, Wi-Fi, mwan3, this app's marks), newest last: each as logged, and in words where it says something (logWords). */
@@ -244,6 +246,7 @@ export const devicesOf = (
       ...(status
         ? {
             uptime: status.uptime,
+            ...(status.unread.length ? { unread: status.unread } : {}),
             load: status.load[0],
             memoryUsed: memoryUsed(status),
             ...(status.storage ? { storage: status.storage } : {}),
@@ -419,7 +422,7 @@ export const attentionOf = ({
     // it has a radio in one of the SSID's bands (when its radios are known);
     // on the router, only when they are known and it broadcasts.
     const radios = facts[d.name]?.schema.radios;
-    if (d.role === "access-point" || (routerBroadcasts(intent) && !!radios?.length)) {
+    if (!status.unread.includes("Wi-Fi") && (d.role === "access-point" || (routerBroadcasts(intent) && !!radios?.length))) {
       const here = new Set(status.wifi.map((w) => w.ssid));
       const canCarry = (w: Intent["wifi"]["networks"][number]) =>
         !radios || (w.bands ?? bands.filter((b) => intent.wifi.radios[b].enabled)).some((b) => radios.some((r) => r.band === b));
@@ -438,7 +441,10 @@ export const attentionOf = ({
     const connections = intent.internet.lines;
     const up = connections.filter((c) => lineWorks(router, c.id));
     if (up.length === 0) {
-      out.push({ id: "internet:down", severity: "problem", title: "No internet", detail: "No internet connection is working.", link: "/internet" });
+      out.push({ id: "internet:down", severity: "problem", title: "No internet", detail: connections.some((c) => router.interfaces.find((i) => i.id === c.id)?.up)
+          ? "The router is connected, but nothing gets through: likely an outage at the provider."
+          : "No internet connection is working.",
+        link: "/internet" });
     } else {
       for (const c of connections.filter((c) => !up.includes(c))) {
         out.push({

@@ -8,6 +8,7 @@ import { nodePlatform } from "../../platforms/node";
 import { problem, ProblemKind } from "../../problem";
 import { problemResponse } from "../../server/router";
 import { uiHandler } from "../../server/app";
+import { readFacts, writeFacts } from "../../deviceFacts";
 import { sampleIntentText } from "../helpers/fixtures";
 import { tempDir } from "../helpers/tempDir";
 
@@ -98,4 +99,21 @@ test("adding hardware says what is wrong, with its status", async (t) => {
   const none = await noSettings(request("GET", "/api/discover"));
   t.is(none.status, 404);
   t.regex(JSON.parse(none.body).error, /No settings are saved/);
+});
+
+test("a device renamed keeps its pinned key; renamed as another is removed, no device gets another's", async (t) => {
+  const { dir, handle } = withSample();
+  const path = join(dir, "intent.json");
+  const intent = JSON.parse(sampleIntentText());
+  const [router, ap] = intent.hardware;
+  const named = (...names: string[]) => ({ ...intent, hardware: [router, ...names.map((name) => ({ ...ap, name }))] });
+  const save = async (value: object) => t.is((await handle(request("PUT", "/api/intent", JSON.stringify(value)))).status, 200);
+  const pinned = (name: string) => readFacts(nodePlatform, path, [name])[name]?.hostKey?.key;
+  await save(named("hall", "attic"));
+  for (const hostname of ["hall", "attic"]) writeFacts(nodePlatform, path, { hostname, hostKey: { type: "ssh-ed25519", key: `key of ${hostname}` }, schema: { version: "25.12.6", name: "x" }, readAt: 1 });
+  await save(named("bedroom"));
+  t.is(pinned("bedroom"), undefined, "which of the two it was is not known");
+  await save(named("hall", "attic"));
+  await save(named("hall", "bedroom"));
+  t.is(pinned("bedroom"), "key of attic");
 });

@@ -57,7 +57,7 @@ endef
 
 define Package/openwrt-configurator/postinst
 #!/bin/sh
-[ -n "$${IPKG_INSTROOT}" ] || { /etc/init.d/onc-collector enable; /etc/init.d/onc-collector start; }
+[ -n "$${IPKG_INSTROOT}" ] || { /etc/init.d/onc-collector enable; /etc/init.d/onc-collector restart; }
 exit 0
 endef
 

@@ -375,3 +375,20 @@ test("an upgrade through the API is the apply job with its firmware step first: 
   t.true(m.processes.get(m.run().pid)!.includes("--upgrade all"));
   t.false(m.processes.get(m.run().pid)!.includes("--accept-new-series"), "a new series or a downgrade only when one is moved to, and acknowledged");
 });
+
+test("a file saved again with its defaults written out is still what was applied", async (t) => {
+  const m = machine();
+  const dir = tempDir("live-defaults");
+  const intentPath = join(dir, "intent.json");
+  const short = JSON.parse(sampleIntentText());
+  delete short.networks[0].dhcp;
+  writeFileSync(intentPath, JSON.stringify(short), { mode: 0o600 });
+  await start(intentPath, m);
+  m.run().exits(0);
+  t.is((await status(intentPath, m)).live, "matches");
+  const handle = uiHandler({ intentPath, uiRoot: dir, platform: m.platform, now: m.now });
+  const saved = await handle({ method: "GET", path: "/api/intent", body: "", headers: { "x-onc": "1" } });
+  t.is((await handle({ method: "PUT", path: "/api/intent", body: saved.body, headers: { "x-onc": "1" } })).status, 200);
+  t.not(readFileSync(intentPath, "utf8"), JSON.stringify(short));
+  t.is((await status(intentPath, m)).live, "matches");
+});
