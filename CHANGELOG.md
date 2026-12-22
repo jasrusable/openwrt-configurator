@@ -8,6 +8,8 @@ Updating changes nothing on your devices until you apply.
 
 ## Unreleased
 
+## 0.1.8 - 2026-12-22
+
 Many fixes, from a first tester's report and a review of the whole app.
 
 ### Before you update
