@@ -63,3 +63,14 @@ test("an apply that would lock this app out is refused, and says why", async (t)
   );
   t.is(await lockoutReason(intent({ password: "pw", authorized_keys: [other] }), nodePlatform), undefined);
 });
+
+test("a password OpenWrt's SSH would refuse is not accepted: over 100 bytes, however few letters", (t) => {
+  const accepted = (password: string) => {
+    const s = sample();
+    return intentSchema.safeParse({ ...s, system: { ...s.system, app_login: { ...s.system.app_login, password } } }).success;
+  };
+  t.true(accepted("a".repeat(100)));
+  t.false(accepted("a".repeat(101)));
+  t.true(accepted("é".repeat(50)));
+  t.false(accepted("é".repeat(51)));
+});

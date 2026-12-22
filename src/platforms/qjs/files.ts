@@ -24,17 +24,26 @@ export const readTextFile = (path: string) => {
   }
 };
 
+/**
+ * Write all of `data` and close the file: whether it all got there. A full
+ * disk may show while writing or only as the buffer goes out, and close()
+ * does not say an earlier write failed (seen on 25.12.6: a settings file cut
+ * at 4 KB, and close() 0).
+ */
+const putAll = (file: std.FILE, data: string) => {
+  file.puts(data);
+  file.flush();
+  const failed = file.error();
+  return file.close() === 0 && !failed;
+};
+
 const writeWith = (how: "w" | "a") => (path: string, data: string) => {
   const errorObj: { errno?: number } = {};
   const file = std.open(path, how, errorObj);
   if (!file) {
     throw fileError(path, errorObj.errno);
   }
-  try {
-    file.puts(data);
-  } finally {
-    file.close();
-  }
+  if (!putAll(file, data)) throw new Error(`${path}: could not write it`);
 };
 
 export const writeTextFile = writeWith("w");
@@ -57,12 +66,7 @@ export const writeFileAtomic = (path: string, data: string, mode: number) => {
     throw new Error(`${path}: could not write it`);
   }
   try {
-    try {
-      file.puts(data);
-    } finally {
-      // A full disk shows here, as the buffer is written out.
-      if (file.close() !== 0) throw new Error(`${path}: could not write it`);
-    }
+    if (!putAll(file, data)) throw new Error(`${path}: could not write it`);
     // Exactly the mode asked for, where the umask took some off: a whole
     // process here, as QuickJS's os has no chmod.
     if (fileMode(temporary) !== mode) os.exec(["chmod", mode.toString(8), temporary], { block: true });

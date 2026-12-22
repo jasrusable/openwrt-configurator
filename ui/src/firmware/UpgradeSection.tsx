@@ -122,7 +122,7 @@ export const UpgradeSection = () => {
       ? `Saved changes are not applied yet (${unapplied.map((c) => c.label.join(" › ")).join("; ")}): apply them first, reviewed, then upgrade.`
       : undefined;
   const progress = provision && steps && Object.keys(steps).length > 0 && (
-    <Progress key={provision.startedAt} progress={provision.progress} running={running} failed={provision.state === "failed"} log={provision.log} />
+    <Progress key={provision.startedAt} progress={provision.progress} running={running} failed={provision.state === "failed" || provision.state === "interrupted"} log={provision.log} />
   );
   // While it runs, what is under way; the next upgrade is asked for once it ends.
   if (running && progress) return progress;
@@ -163,7 +163,7 @@ export const UpgradeSection = () => {
       >
         {noKey && (
           <SettingRow label="This app's SSH key must be authorized first" description={noKey}>
-            <Anchor component={Link} to="/system" size="sm">
+            <Anchor component={Link} to="/settings/system" size="sm">
               {where("general", "Authorized keys")}
             </Anchor>
           </SettingRow>

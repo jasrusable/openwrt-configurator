@@ -10,7 +10,12 @@ import { cssVariables, theme } from "./kit/theme";
 const queryClient = new QueryClient({
   // One user editing one file: refetching behind their back would only
   // fight with what they are typing.
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+  // Whether the browser thinks it is online says nothing here: the app is on
+  // this computer or the home's router, there without the internet.
+  defaultOptions: {
+    queries: { refetchOnWindowFocus: false, retry: 1, networkMode: "always" },
+    mutations: { networkMode: "always" },
+  },
 });
 // What the devices last said, shown at once after a reload while it is read again.
 persistDeviceReads(queryClient);

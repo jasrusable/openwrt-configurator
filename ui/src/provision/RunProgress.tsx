@@ -57,6 +57,13 @@ const promise = (info: ProvisionInfo, serverNow: number) => {
   if (waitsForImages(info.progress)) {
     return { label: "Waiting for firmware images", detail: `Nothing has changed on your devices yet. To stop waiting: ${where("firmware")}.` };
   }
+  const flashing = Object.keys(info.progress.firmware ?? {}).find((d) => ["flashing", "rebooting"].includes(info.progress.firmware![d]));
+  if (!window && flashing) {
+    return { label: "Upgrading firmware", detail: `${flashing} is being upgraded and restarts by itself. Do not cut its power.` };
+  }
+  if (!window && info.progress.flashed?.length) {
+    return { label: "Upgrading firmware", detail: `Upgraded so far: ${info.progress.flashed.join(", ")}. Your settings are applied after.` };
+  }
   if (!window) return { label: "Getting ready", detail: "Nothing has changed on your devices yet." };
   const backBy = `If you lose this page, wait: every device is back on its previous settings by ${timeOfDay(window.restoredBy)} at the latest.`;
   if (steps.some((s) => s === "rolling-back" || s === "recovering")) {

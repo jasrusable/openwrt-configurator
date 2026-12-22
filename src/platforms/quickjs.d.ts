@@ -11,7 +11,10 @@ declare module "std" {
     readAsString(maxSize?: number): string;
     seek(offset: number, whence: number): number;
     fileno(): number;
+    /** Says nothing of how it went: `error` does. */
     flush(): void;
+    /** Whether a write to it has failed. */
+    error(): boolean;
     close(): number;
   }
   const out: FILE;

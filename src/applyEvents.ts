@@ -61,6 +61,8 @@ export type ApplyProgress = {
   times?: Record<string, { from: number; to: number }>;
   /** Each upgraded device's firmware step, when the run upgrades first. */
   firmware?: Record<string, FirmwareStep>;
+  /** The devices whose flash was begun, however it ended: no longer untouched. */
+  flashed?: string[];
 };
 
 /** Whether the run only waits for its firmware images, having touched no device yet. */
@@ -96,7 +98,8 @@ export const progressOf = (events: unknown[]): ApplyProgress =>
     }
     if (isWindow(e.window)) return { ...seen, window: e.window };
     if (typeof e.device === "string" && firmwareSteps.includes(e.firmware as FirmwareStep)) {
-      return { ...seen, firmware: { ...seen.firmware, [e.device]: e.firmware as FirmwareStep } };
+      const flashed = e.firmware === "flashing" ? { flashed: [...new Set([...(seen.flashed ?? []), e.device])] } : {};
+      return { ...seen, firmware: { ...seen.firmware, [e.device]: e.firmware as FirmwareStep }, ...flashed };
     }
     return seen;
   }, { devices: {} });

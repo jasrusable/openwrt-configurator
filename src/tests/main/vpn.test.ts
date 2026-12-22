@@ -204,3 +204,9 @@ test("an .ovpn line over 255 bytes is refused: OpenVPN would read its rest as an
   t.deepEqual(ovpnUnsafe(`client\n${long}\n`), ["a line over 255 bytes"]);
   t.deepEqual(ovpnUnsafe("client\nremote vpn.example.com 1194\n"), []);
 });
+
+test("a certificate whose last line is short is still a certificate; a word in its place is not", (t) => {
+  const file = (last: string) => `client\nremote a.example.com 1194\n<ca>\n-----BEGIN CERTIFICATE-----\n${"A".repeat(64)}\n${last}\n-----END CERTIFICATE-----\n</ca>\n`;
+  for (const last of ["AAA=", "AA==", "AAAA", "AAAAAAAAAAA="]) t.deepEqual(ovpnUnsafe(file(last)), [], last);
+  for (const last of ["up", "up /bin/sh", "A=", "script-security 2"]) t.deepEqual(ovpnUnsafe(file(last)), ["<ca> content"], last);
+});

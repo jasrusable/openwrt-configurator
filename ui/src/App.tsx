@@ -449,11 +449,18 @@ export const App = () => {
   if (intent.isPending) return <Loading />;
   if (intent.isError && intent.error instanceof NoSettingsError) return <FirstRun />;
   if (intent.isError && intent.error instanceof UnreadableSettingsError) return <FirstRun unreadable={intent.error.message} />;
-  if (intent.isError) {
+  // Only with nothing to show: a read again that fails (the network drops
+  // while an apply restarts it) must not take the page, and the run on it, away.
+  if (!intent.data) {
     return (
       <Center h="100vh">
         <Alert color="red" title="Could not load your network">
-          {intent.error.message}
+          <Stack gap="sm" align="flex-start">
+            {intent.error.message}
+            <Button size="xs" variant="default" loading={intent.isFetching} onClick={() => void intent.refetch()}>
+              Try again
+            </Button>
+          </Stack>
         </Alert>
       </Center>
     );

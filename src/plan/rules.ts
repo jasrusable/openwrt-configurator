@@ -37,7 +37,7 @@ export const filePathProblem = (path: string) =>
 
 /** Each config's section types; one not listed (`zones` for `zone`) is refused. Configs not here take any. */
 export const sectionTypes: Record<string, { types: string[]; pattern?: RegExp }> = {
-  system: { types: ["system", "timeserver", "led", "button", "rngd"] },
+  system: { types: ["system", "timeserver", "led", "button", "rngd", "gpio_switch", "rssid"] },
   // WireGuard's peers: their type is the interface's name after "wireguard_".
   network: {
     types: ["switch", "switch_vlan", "switch_port", "device", "bridge-vlan", "interface", "rule", "rule6", "route", "route6", "globals"],

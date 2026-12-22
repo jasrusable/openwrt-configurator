@@ -201,14 +201,21 @@ export const fitPorts = ({
   // switch's free ports, but never one untagged in another VLAN's list or
   // carrying a line. A USB adapter is a line's or nothing's: plugging one in
   // never changes the networks.
-  const freePorts = physicalPorts.filter((port) => !port.usb && !used.has(port.name) && !onSwitch(port.name)).map((p) => p.name);
+  // Nor is a second internet port the networks' (a BPI-R3 has "sfp1 wan"):
+  // with a line on one, a provider's cable in another would join the home
+  // network, in front of the firewall.
+  const isWan = (name: string) => physicalPorts.some((p) => p.name === name && p.default_role === "wan");
+  const spareWan = lineRefs.some(({ port }) => isWan(port)) ? isWan : () => false;
+  const freePorts = physicalPorts
+    .filter((port) => !port.usb && !used.has(port.name) && !onSwitch(port.name) && !spareWan(port.name))
+    .map((p) => p.name);
   const untaggedOnSwitch = (net.switch_vlan || [])
     .flatMap((v) => (Array.isArray(v.options.ports) ? strings(v.options.ports) : []))
     .filter((entry) => !entry.split(":")[1]?.includes("t"))
     .map(switchEntry);
   const freeSwitchPorts = physicalPorts
     .filter((port) => onSwitch(port.name) && !untaggedOnSwitch.includes(String(port.switch_port)))
-    .filter((port) => !switchLines.some((l) => l.port === port.name))
+    .filter((port) => !switchLines.some((l) => l.port === port.name) && !spareWan(port.name))
     .map((p) => p.name);
 
   /** A port list's free ports, untagged or tagged, as the names they stand for. */

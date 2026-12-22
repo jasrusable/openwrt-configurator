@@ -41,10 +41,15 @@ const profilesOf = (version: string, target: string, platform: Pick<Platform, "h
   return known;
 };
 
-/** The profile whose supported boards name this one (else the board's own name, as OpenWrt spells profiles). */
-export const profileFor = (profiles: Record<string, string[]>, board: string) =>
-  Object.entries(profiles).find(([, boards]) => boards.includes(board))?.[0] ??
-  (board.replace(",", "_") in profiles ? board.replace(",", "_") : undefined);
+/**
+ * The profile of this board's own name, as OpenWrt spells profiles; else one
+ * whose supported boards name it. In that order: a board's variants list each
+ * other (GL-AR750S on NOR and on NAND), and another's image goes to other flash.
+ */
+export const profileFor = (profiles: Record<string, string[]>, board: string) => {
+  const own = board.replace(",", "_");
+  return own in profiles ? own : Object.entries(profiles).find(([, boards]) => boards.includes(board))?.[0];
+};
 
 export const findProfile = async ({
   version,

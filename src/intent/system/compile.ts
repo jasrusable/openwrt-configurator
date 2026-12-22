@@ -74,7 +74,9 @@ export const system: Feature = (intent) => {
     keep: [
       {
         when: everyDevice,
-        // LuCI's own state, and LEDs, which are per model. The board's own:
+        // LuCI's own state, and what is per model: LEDs, the pins that power
+        // things (gpio_switch: a port's PoE, a modem) and signal LEDs (rssid).
+        // The board's own:
         // where U-Boot keeps its environment (fw_setenv: the boot counter and
         // partition of dual-firmware boards) and what is mounted (extroot).
         entries: [
@@ -82,6 +84,8 @@ export const system: Feature = (intent) => {
           { config: "rpcd" },
           { config: "ucitrack" },
           { config: "system", type: "led" },
+          { config: "system", type: "gpio_switch", optional: true },
+          { config: "system", type: "rssid", optional: true },
           { config: "ubootenv", optional: true },
           { config: "fstab", optional: true },
         ],

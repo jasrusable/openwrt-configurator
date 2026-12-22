@@ -230,7 +230,7 @@ export type State = {
 const applyEvent = async (intentPath: string, platform: Platform, told: number | undefined): Promise<NetworkEvent | undefined> => {
   const run = await jobState({ intentPath, files: platform }).catch(() => undefined);
   if (!run?.startedAt || run.startedAt === told || run.state === "running" || run.state === "idle") return undefined;
-  const outcome = jobProgress(intentPath, platform).outcome;
+  const { outcome, flashed } = jobProgress(intentPath, platform);
   const [severity, text]: [NetworkEvent["severity"], string] =
     run.state === "succeeded"
       ? ["ok", "Settings applied"]
@@ -242,7 +242,9 @@ const applyEvent = async (intentPath: string, platform: Platform, told: number |
             ? ["problem", "An apply finished on some devices only: apply again to finish"]
             : run.state === "interrupted"
               ? ["problem", "An apply was cut off: devices it had not finished restore their settings themselves"]
-              : ["problem", "An apply stopped before changing anything"];
+              : flashed?.length
+                ? ["problem", `A firmware upgrade stopped partway, after ${flashed.join(", ")} was flashed`]
+                : ["problem", "An apply stopped before changing anything"];
   return { at: run.startedAt, kind: "apply", severity, subject: "app:apply", text };
 };
 

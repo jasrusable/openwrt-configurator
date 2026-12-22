@@ -75,11 +75,16 @@ const parsed = (line: string): { option?: string; args: string[] } => {
   return { option: (first ?? "").replace(/^--/, "").toLowerCase(), args: rest };
 };
 
-/** A line of a key or certificate: PEM armour, base64, hex, or a static key's comment. Nothing an option could be read from. */
+/**
+ * A line of a key or certificate: PEM armour, base64 (its last line may be as
+ * short as four characters), hex, or a static key's comment. Nothing an
+ * option could be read from.
+ */
 const dataLine = (line: string) =>
   /^\s*$/.test(line) ||
   /^-----(BEGIN|END) [A-Za-z0-9 ]+-----\s*$/.test(line) ||
   /^[A-Za-z0-9+/=]{16,}\s*$/.test(line) ||
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)\s*$/.test(line) ||
   /^[0-9a-f]{16,}\s*$/.test(line) ||
   /^#[ A-Za-z0-9-]*$/.test(line);
 

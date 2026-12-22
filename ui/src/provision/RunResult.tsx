@@ -36,7 +36,13 @@ const verdict = (info: ProvisionInfo) => {
             ok: false,
           };
         default:
-          return { title: "Not applied", detail: "The run stopped before changing anything.", ok: false };
+          return info.progress.flashed?.length
+            ? {
+                title: "The upgrade stopped partway",
+                detail: `New firmware was written to ${info.progress.flashed.join(", ")}; your settings were not applied after it. Check that each device is back, then try again.`,
+                ok: false,
+              }
+            : { title: "Not applied", detail: "The run stopped before changing anything.", ok: false };
       }
     case "interrupted":
       return {

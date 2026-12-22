@@ -7,6 +7,7 @@ import { join } from "path";
 import { deviceSchemaSchema } from "../../deviceSchema";
 import { usbPorts } from "../../deviceProbes";
 import { getOpenWrtState } from "../../engine/getOpenWrtState";
+import { wipeOperations } from "../../engine/uci";
 import { parseDeviceFacts } from "../../facts/board";
 import { compileIntent } from "../../intent/compile";
 import { removedOn } from "../../intent/hardware/constants";
@@ -95,4 +96,32 @@ test("a line may use a USB adapter; plugged in and unused, it changes nothing", 
   t.deepEqual(stateFor(second, "router").config, stateFor(second, "router", ["eth3"]).config, "unplugged, its line is only down: all else still applies");
   const mistyped = { ...second, internet: { ...second.internet, lines: second.internet.lines.map((l) => (l.port ? { ...l, port: "lan7" } : l)) } };
   t.throws(() => stateFor(mistyped, "router"), { message: /has no port lan7/ });
+});
+
+test("a second internet port never joins the home network while a line is on the first; an access point keeps them all", (t) => {
+  // A Banana Pi BPI-R3's ports, as OpenWrt's board.d gives them: "lan1 lan2 lan3 lan4 sfp2" "sfp1 wan".
+  const ports = [
+    ...["lan1", "lan2", "lan3", "lan4", "sfp2"].map((name) => ({ name, default_role: "lan" as const })),
+    ...["sfp1", "wan"].map((name) => ({ name, default_role: "wan" as const })),
+  ];
+  const schema = deviceSchemaSchema.parse({ name: "bananapi,bpi-r3", version: "25.12.6", sw_config: false, ports, radios: [] });
+  const plan = compileIntent(sampleIntent());
+  const bridge = (role: "router" | "access-point") => {
+    const { config } = getOpenWrtState({ plan, deviceConfig: plan.devices.find((d) => d.tags?.role === role)!, deviceSchema: schema });
+    return (config.network!.device ?? []).filter((d) => d.type === "bridge").flatMap((d) => d.ports ?? []);
+  };
+  const router = bridge("router");
+  t.true(["lan1", "lan2", "lan3", "lan4", "sfp2"].every((p) => router.includes(p)));
+  t.false(router.includes("wan"), "a provider's cable in it would be in front of the firewall");
+  t.true(bridge("access-point").includes("wan"), "no line there: every port is the network's");
+});
+
+test("the wipe keeps the pins that power things, and the signal LEDs", (t) => {
+  const plan = compileIntent(sampleIntent());
+  const device = plan.devices[0];
+  const { keep } = getOpenWrtState({ plan, deviceConfig: device, deviceSchema: deviceSchemaSchema.parse({ name: "x,y", version: "25.12.6", ports: [{ name: "eth0", default_role: "lan" }, { name: "eth1", default_role: "wan" }], radios: [] }) });
+  const section = (type: string) => ({ type, name: `${type}1`, options: { name: "x" } });
+  const gone = wipeOperations({ system: ["gpio_switch", "rssid", "led", "timeserver"].map(section) } as any, keep);
+  t.notRegex(JSON.stringify(gone), /gpio_switch|rssid|led1/);
+  t.regex(JSON.stringify(gone), /timeserver1/, "the rest still goes");
 });

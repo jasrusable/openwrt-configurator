@@ -37,7 +37,12 @@ const tmpFileWith = (text = "") => {
   if (!file) throw new Error("Could not create a temporary file.");
   if (text) {
     file.puts(text);
+    // Cut short by a full /tmp, a command would be given half its input.
     file.flush();
+    if (file.error()) {
+      file.close();
+      throw new Error("Could not write a temporary file: is /tmp full?");
+    }
     file.seek(0, std.SEEK_SET);
   }
   return file;

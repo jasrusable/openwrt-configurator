@@ -39,3 +39,15 @@ test("the run's window and timing read back from its events", (t) => {
   t.is(progress.endedAt, 40);
   t.deepEqual(progress.times, { ap: { from: 10, to: 30 } });
 });
+
+test("a device whose flash was begun is remembered, however it ended", (t) => {
+  const events = [
+    { at: 1, device: "ap", firmware: "building" },
+    { at: 2, device: "ap", firmware: "flashing" },
+    { at: 3, device: "ap", firmware: "failed" },
+    { at: 4, device: "loft", firmware: "failed" },
+    { at: 5, outcome: "failed" },
+  ];
+  t.deepEqual(progressOf(events).flashed, ["ap"]);
+  t.is(progressOf([{ at: 1, device: "ap", firmware: "building" }]).flashed, undefined);
+});

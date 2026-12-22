@@ -363,3 +363,13 @@ test("back to an older series is refused where first-boot settings would strand 
   const within = upgradePlan({ intent, plan, facts, releases, only: ["home-ap-1"], sha256, appKey: key, host: "home-ap-1", viaWifi: ["home-ap-1"] });
   t.deepEqual(within.refused, []);
 });
+
+test("a board whose variants list each other gets its own image, not the first that names it", (t) => {
+  // As OpenWrt 25.12.6 publishes them (ath79/nand), in its order.
+  const profiles = {
+    "glinet_gl-ar750s-nor": ["glinet,gl-ar750s-nor", "glinet,gl-ar750s-nor-nand"],
+    "glinet_gl-ar750s-nor-nand": ["glinet,gl-ar750s-nor-nand", "glinet,gl-ar750s-nor"],
+  };
+  t.is(profileFor(profiles, "glinet,gl-ar750s-nor-nand"), "glinet_gl-ar750s-nor-nand");
+  t.is(profileFor(profiles, "glinet,gl-ar750s-nor"), "glinet_gl-ar750s-nor");
+});
