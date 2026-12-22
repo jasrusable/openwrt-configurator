@@ -58,6 +58,9 @@ it was checked.
 - https-dns-proxy, usteer and mwan3 still act when "disabled"; they are
   stopped (`intent/fragment.ts` `serviceWhen`, each feature's compile).
 - netifd learns protocol handlers only at start (agent, finalise).
+- dnsmasq's init script writes `extraconftext` to a file procd does not
+  watch: a change to it alone never restarts dnsmasq (25.12.6;
+  `intent/dns/compile.ts`).
 - dnsmasq's `strictorder` asks two local upstreams in their order and fails
   over to the second while the first is down: the DoH fallback
   (`intent/dns/compile.ts`).

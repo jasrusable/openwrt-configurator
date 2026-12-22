@@ -31,16 +31,24 @@ The contracts to know before changing the apply path (`src/apply/`,
 | Packages installed / removed by this run | Removed / reinstalled offline from staged files (a removal that cannot be staged is refused) |
 | Services enabled at boot, running or not | Yes, `/etc/rc.d` and the running set restored |
 | A restart inside the window | Config, managed files and boot links, from a boot-time copy and `onc-rollback` (START=11); not packages (staged in `/tmp`) |
-| Root's password | No: it is the password the app logs back in with |
+| Root's password | No: it is the password the app logs back in with. Its file is left saying so, or an apply of the old one would have nothing to set |
 
 - **A full flash.** `uci commit` writes part of a file and exits 0 there, so
   planning refuses a device without room for three copies of its config, and
   finalise reads each config back against what was staged. A restore needs no
   room: the copy on flash is moved into place, not copied.
 - **Power cuts.** The copy on flash gets its name only once whole and synced,
-  and stays until its place is taken. Boot links are put back one by one,
-  never as a directory (a moment without them is a boot with no services).
-  A boot that put links back restarts once, as it had already listed them.
+  and stays until its place is taken. What was applied is synced before the
+  watchdog drops the copy, and again once it is gone. Boot links are put
+  back one by one, never as a directory (a moment without them is a boot
+  with no services). A boot that put links back restarts once, as it had
+  already listed them.
+- **Devices never changed.** When a run is undone they are stood down first,
+  over the sessions they have: waiting out a lost device would outlast their
+  watchdogs, and restart them.
+- **A router changing its own address.** Its session is a shell and needs no
+  key; it is followed only to addresses that are its own by then
+  (`isOwnAddress`), and the confirm asks the one it was last reached at.
 - **Clocks.** Deadlines are counted in uptime on the device and with
   `platform.steadyNow` here: a router without a battery has its clock set
   while the apply runs.
