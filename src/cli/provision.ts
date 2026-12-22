@@ -17,9 +17,10 @@ import { isIntent } from "../intent/compile";
 import { parseConfigJson } from "../parseJson";
 import { chosenDevices, planAfterUpgrade, upgradeFirst } from "../firmware/run";
 import { forgetUpgrading, selfFlashLimitMs } from "../firmware/self";
-import { err, ok, Result } from "../result";
+import { err, messageOf, ok, Result } from "../result";
 import { upgradePath } from "../firmware/upgradeScript";
 import type { Plan } from "../plan/types";
+import type { Platform } from "../platform";
 import { problem, Problem } from "../problem";
 import { CliContext, CommandFailed, locatedOrRefused } from "./context";
 
@@ -226,9 +227,7 @@ const provisionWith =
     // Appended a line at a time, from empty: read by the UI while the run goes.
     const eventFiles = [...(options.events ? [options.events as string] : []), ...alsoEvents];
     eventFiles.forEach((file) => platform.writeTextFile(file, ""));
-    const report = eventFiles.length
-      ? (event: ApplyEvent) => eventFiles.forEach((file) => platform.appendTextFile(file, `${JSON.stringify(event)}\n`))
-      : undefined;
+    const report = eventFiles.length ? reporterTo(eventFiles, platform) : undefined;
     const upgrading = options.upgrade
       ? await upgradeThen({ loaded, located, factsFor, options, platform, report, locate })
       : ok({ ...located, stopped: undefined });
@@ -276,6 +275,20 @@ const provisionWith =
     const { end, kept, message } = result.error;
     return ending(kept ? "partial" : end, `Applying the saved settings to ${devices} failed too: ${message}`, kept);
   };
+
+/**
+ * Each event added to the files the UI reads. Never what stops a run: it is
+ * told between a device's disarm and the next one's, and a full disk there
+ * would leave some changed and others not.
+ */
+export const reporterTo = (files: string[], platform: Pick<Platform, "appendTextFile">) => (event: ApplyEvent) =>
+  files.forEach((file) => {
+    try {
+      platform.appendTextFile(file, `${JSON.stringify(event)}\n`);
+    } catch (thrown) {
+      console.warn(`The run's progress could not be written: ${messageOf(thrown)}`);
+    }
+  });
 
 /** A plan with its devices found where they are, and the host keys they were found by (cli/context.ts locatedOrRefused). */
 type Located = { plan: Plan; hostKeys: Record<string, { type: string; key: string }>; alsoAt: Record<string, string[]> };

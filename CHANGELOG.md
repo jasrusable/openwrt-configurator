@@ -12,14 +12,14 @@ Fixes from a second review of the whole app, each one checked by a second reader
 
 ### Before you update
 
-- A few settings that were accepted but did not work are now refused, and the app points at them: the router's own VPN address as its DNS server, a VPN provider's DNS server inside one of your networks' ranges, a static internet line inside remote access's range, and a router password over 100 bytes when it is the app's only way in (OpenWrt's SSH takes no longer one)
+- A few settings that were accepted but did not work are now refused, and the app points at them: the router's own VPN address as its DNS server, a VPN provider's DNS server that has the router's own address, a static internet line inside remote access's range, and a router password over 100 bytes when it is the app's only way in (OpenWrt's SSH takes no longer one)
 - If an earlier apply removed a device's power over Ethernet switch or its built-in DSL modem's settings (see below), set them again, in LuCI or by `uci`: they do not come back by themselves, but are kept from now on
 
 ### Changed
 
 - Encrypted DNS: the automatic fallback is now Google when Cloudflare is the provider, and Cloudflare when Google is. It was Quad9, which fails some lookups. To keep Quad9, choose it as the fallback
 - Names looked up recently keep working when the DNS provider stops answering for a while: the router gives an answer that expired up to an hour ago, and asks for a new one behind it
-- The app on a router can change that router's own network range, which was refused or always rolled back
+- The app on a router can change that router's own network range, which was refused or always rolled back. An access point that does not take an address in the new range in time still undoes the change on every device
 - A network can use a DNS server on another network (a Pi-hole) with just a firewall rule for port 53, without access to all of it
 - Removing an internet line or a VPN provider says which networks will use the normal connection instead
 - A Wi-Fi network that is switched off may be on a band that is off too

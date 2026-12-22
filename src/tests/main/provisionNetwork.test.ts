@@ -3,6 +3,7 @@ import test, { ExecutionContext } from "ava";
 import { fakeDevice, virtualClock } from "../helpers/fakeDevice";
 import { ApplyEvent, parseEvents, progressOf } from "../../applyEvents";
 import { RunResult } from "../../apply/outcome";
+import { reporterTo } from "../../cli/provision";
 import { provisioningOrder, provisionNetwork } from "../../apply/provisionNetwork";
 import { scrubbed } from "../../apply/run";
 import { readDeviceNow, stateHash } from "../../deviceState";
@@ -613,4 +614,15 @@ test.serial("a device never changed is stood down before a lost one is waited fo
 test.serial("a commit that fails still says that root's password changed", async (t) => {
   const error = await failure(t, run([fakeDevice({ hostname: "ap", runsAfter: true, failOn: "commit" })]));
   t.regex(error!.message, /what a changed file's run_after did stays/);
+});
+
+test.serial("progress that cannot be written (a full disk) never stops a run between two devices", async (t) => {
+  const devices = ["ap", "ap-2", "router"].map((hostname) => fakeDevice({ hostname }));
+  const clock = virtualClock();
+  const report = reporterTo(["events"], { appendTextFile: () => { throw new Error("no space"); } });
+  const result = await quietly(() =>
+    provisionNetwork({ devices: devices.map((d) => ({ ...d.options(clock), report })), confirm: true, confirmTimeoutSeconds: 60, report })
+  );
+  t.true(result.ok);
+  t.deepEqual(devices.map((d) => d.changed), [true, true, true]);
 });

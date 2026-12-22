@@ -88,3 +88,18 @@ test.serial("trust: by address only, for a device in the file", async (t) => {
   await t.throwsAsync(() => run("home-ap-1", "home-ap-1.lan"), { message: /Give its IP address/ });
   t.is(targets.length, 0, "nothing was connected to");
 });
+
+test.serial("the device the app runs on, its address changed in the settings: found where it is, to be followed to the new one", async (t) => {
+  const { platform } = stock({ key: false });
+  const intentPath = join(tempDir("cli-trust"), "intent.json");
+  writeFileSync(intentPath, JSON.stringify(sampleIntentJson()), { mode: 0o600 });
+  // A shell on itself shows no host key, so none is on record.
+  writeFacts(platform, intentPath, { hostname: "home-ap-1", readAt: 1, address: "192.0.2.1", schema: { name: "zyxel,nwa50ax-pro", version: "25.12.5" } });
+  const here = { ...platform, isOwnAddress: (address: string) => address === "192.0.2.1" };
+  const { plan } = await loadConfigOrThrow({ path: intentPath, platform: here });
+  const moved = { ...plan, devices: plan.devices.filter((d) => d.hostname === "home-ap-1").map((d) => ({ ...d, ipaddr: "192.0.2.9" })) };
+  const located = await withLocatedAddresses(moved, intentPath, here);
+  t.deepEqual(located.unreached, []);
+  t.is(located.plan.devices[0].ipaddr, "192.0.2.1");
+  t.deepEqual([located.hostKeys, located.alsoAt], [{}, { "home-ap-1": ["192.0.2.9"] }]);
+});

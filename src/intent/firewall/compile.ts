@@ -77,10 +77,10 @@ const tunnelsTo = (intent: Intent, rule: Rule) =>
   rule.to !== internet ? [] : intent.vpn.providers.filter((t) => intent.networks.some((n) => (rule.from === anywhere || rule.from === n.id) && n.access.via === t.id));
 
 const userRules = (intent: Intent): Options[] =>
-  intent.firewall.rules.flatMap((rule) => {
+  intent.firewall.rules.flatMap((rule, i) => {
     const compiled = userRule(rule);
     const everywhere: Options[] = [compiled, ...tunnelsTo(intent, rule).map((t) => ({ ...compiled, name: `${rule.name} (${t.id})`, dest: t.id }))];
-    const macs = blockedMacs(intent, rule);
+    const macs = blockedMacs(intent, rule, intent.firewall.rules.slice(0, i));
     return [
       ...everywhere,
       ...(macs.length ? everywhere.map(({ src_ip: _, ...r }) => ({ ...r, name: `${r.name} (IPv6)`, src_mac: macs, family: "ipv6" })) : []),
@@ -92,15 +92,29 @@ const userRules = (intent: Intent): Options[] =>
  * too, which that rule does not match, so one blocked from the internet
  * stayed online over IPv6. Known where the address is reserved, the one
  * place that says whose it is. Not for a block of some destinations only:
- * theirs are IPv4 as well.
+ * theirs are IPv4 as well. Nor for a device an earlier rule lets do all that
+ * this one blocks; one let do some of it does that over IPv4.
  */
-const blockedMacs = (intent: Intent, rule: Rule): string[] => {
+const blockedMacs = (intent: Intent, rule: Rule, earlier: Rule[]): string[] => {
   const from = (rule.from_addresses ?? []).filter((a) => !isIpv6(a));
   if (rule.action !== "block" || rule.to_addresses?.length) return [];
+  const allows = earlier.filter(
+    (r) =>
+      r.action === "allow" &&
+      r.enabled !== false &&
+      !r.to_addresses?.length &&
+      [rule.to, anywhere].includes(r.to) &&
+      (r.protocol === "any" || (r.protocol === rule.protocol && (!r.ports || r.ports === rule.ports)))
+  );
   return intent.networks
     .filter((n) => (rule.from === anywhere || rule.from === n.id) && networkHasIpv6(intent, n))
-    .flatMap((n) => n.dhcp.reservations)
-    .filter((r) => from.some((range) => covers(range, r.address)))
+    .flatMap((n) =>
+      n.dhcp.reservations.filter(
+        ({ address }) =>
+          from.some((range) => covers(range, address)) &&
+          !allows.some((r) => [n.id, anywhere].includes(r.from) && (!r.from_addresses?.length || r.from_addresses.some((range) => covers(range, address))))
+      )
+    )
     .map((r) => r.mac);
 };
 

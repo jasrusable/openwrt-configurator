@@ -1,7 +1,7 @@
 // The internet lines' rules across settings: a line's id once, its VLAN no
 // network's or other port's, and a static line's address, gateway and DNS
 // making sense together.
-import { overlaps, parseIpv4, rangeOf } from "../addresses";
+import { covers, overlaps, parseIpv4, rangeOf } from "../addresses";
 import type { FeatureModule } from "../feature";
 import { where } from "../places";
 
@@ -45,8 +45,9 @@ export const internetChecks: FeatureModule["check"] = (intent, issue) =>
         : intent.networks.find((n) => overlaps(rangeOf(`${connection.address}/${connection.prefix_length}`) ?? "", n.subnet));
     if (clash) issue(at("address"), `the provider's range overlaps “${clash.name}” (${clash.subnet}): give one of them another range`);
     const remote = intent.vpn.remote_access;
-    if (address !== undefined && remote.enabled && overlaps(rangeOf(`${connection.address}/${connection.prefix_length}`) ?? "", remote.subnet)) {
-      issue(at("address"), `the provider's range overlaps remote access's ${remote.subnet}: give remote access another (${where("vpnRemote")})`);
+    // Only where the line itself is in it: a wider range around it still leaves by the line.
+    if (remote.enabled && [connection.address, connection.gateway].some((a) => covers(remote.subnet, a))) {
+      issue(at("address"), `in remote access's range ${remote.subnet}: give remote access another (${where("vpnRemote")})`);
     }
     if (!connection.dns?.length && intent.dns.upstream.type === "provider") {
       issue(at("dns"), `add a DNS server, or choose other DNS servers under ${where("dns")}`);

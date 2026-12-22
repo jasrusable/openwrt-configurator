@@ -156,8 +156,10 @@ test("ranges and servers that would be asked in the wrong place are refused", (t
     i.vpn = { ...i.vpn, remote_access: { ...i.vpn?.remote_access, ...remote, subnet: "10.99.7.0/24" } };
     i.internet.lines[0] = { id: "wan", name: "Line", type: "static", static: { address, prefix_length: 24, gateway: address.replace(/\d+$/, "1"), dns: ["9.9.9.9"] } };
   };
-  t.regex(refused(line("10.99.7.5")), /overlaps remote access/);
+  t.regex(refused(line("10.99.7.5")), /in remote access.s range/);
   t.is(refused(line("10.99.8.5")), "");
+  const around = (i: any) => (line("10.20.30.40")(i), (i.internet.lines[0].static.prefix_length = 8), (i.networks[0].subnet = "192.168.70.0/24"), (i.networks = [i.networks[0]]), (i.wifi.networks = []));
+  t.notRegex(refused(around), /remote access/, "a wide range around it still works");
   const dns = (...servers: string[]) => (i: any) => {
     i.vpn = { ...i.vpn, remote_access: { ...i.vpn?.remote_access, ...remote, subnet: "10.99.7.0/24" } };
     i.dns = { upstream: { type: "custom", servers } };
@@ -165,11 +167,13 @@ test("ranges and servers that would be asked in the wrong place are refused", (t
   t.regex(refused(dns("10.99.7.1")), /the router itself/);
   t.regex(refused(dns("0:0:0:0:0:0:0:1")), /the router itself/);
   t.is(refused(dns("2606:4700::1")), "");
-  const main = (sampleIntent() as any).networks[0].subnet.replace(/\d+\/\d+$/, "7");
+  const main = (sampleIntent() as any).networks[0].subnet.replace(/\d+\/\d+$/, "1");
+  const pihole = main.replace(/1$/, "7");
   const tunnel = (server: string) => (i: any) =>
     (i.vpn = { ...i.vpn, providers: [{ id: "tun1", name: "P", type: "wireguard", private_key: newPrivateKey(), address: "10.64.0.2/32", dns: [server], peer: { public_key: publicKeyOf(newPrivateKey()), endpoint: "203.0.113.5:51820" } }] });
   t.regex(refused(tunnel(main)), /not be asked through the tunnel/);
   t.is(refused(tunnel("10.64.0.1")), "");
+  t.is(refused(tunnel(pihole)), "", "a DNS server of one's own may be meant");
   const openvpn = (i: any) => (i.vpn = { ...i.vpn, providers: [{ id: "tun1", name: "P", type: "openvpn", config: "client\ndev tun\nremote vpn.example.com 1194\n", dns: [main] }] });
   t.regex(refused(openvpn), /not be asked through the tunnel/);
 });

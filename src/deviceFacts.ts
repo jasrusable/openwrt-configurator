@@ -243,10 +243,12 @@ export const withLocatedAddresses = async (plan: Plan, intentPath: string, platf
     // would be handed the login.
     if (f.hostKey && !(f.address === configured && isAddress(f.address))) {
       hostKeys[f.hostname] = f.hostKey;
-      // Where it may answer instead if its address changes mid-apply (a
-      // lease renewed at commit): its configured name, held to that key.
-      if (configured && configured !== f.address) alsoAt[f.hostname] = [configured];
     }
+    // Where it may answer instead if its address changes mid-apply (a lease
+    // renewed at commit, a router's own network moved): where the settings
+    // put it. Tried only held to its key, or as this machine's own address
+    // (apply/provisionConfig.ts following).
+    if (configured && configured !== f.address) alsoAt[f.hostname] = [configured];
   }
   return {
     plan: {

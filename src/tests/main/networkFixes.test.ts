@@ -162,6 +162,18 @@ test("a device blocked by its reserved IPv4 address is blocked over IPv6 too, by
     t.is(rules({ from_addresses: [range] }).length, covered ? 2 : 1, `a range holding it, however written: ${range}`);
   }
   t.is(rules({ from_addresses: [address.replace(/50$/, "64/28")] }).length, 1, "a range beside it");
+  const block = { name: "Tablet", from: main.id, to: "internet", from_addresses: [address.replace(/50$/, "0/24")], protocol: "any", action: "block" };
+  const after = (allow: object) => {
+    const intent = intentSchema.parse({
+      ...s,
+      networks: s.networks.map((n) => (n === main ? { ...n, dhcp: { ...n.dhcp, reservations: [{ name: "tablet", mac, address }] } } : n)),
+      firewall: { ...s.firewall, rules: [{ ...block, name: "Let it", from_addresses: [address], action: "allow", ...allow }, block] },
+    });
+    return (printPlan(compileIntent(intent)).config as any).firewall.rule.filter((r: any) => String(r.name).startsWith("Tablet")).length;
+  };
+  t.is(after({}), 1, "a device an earlier rule allows keeps its IPv6");
+  t.is(after({ protocol: "tcp", ports: "443" }), 2, "one allowed only some of it does that over IPv4");
+  t.is(after({ enabled: false }), 2);
   t.is(rules({ action: "allow" }).length, 1, "an allowed device gets no more than was asked");
   t.is(rules({ from_addresses: [address.replace(/50$/, "51")] }).length, 1, "nobody's reserved address: nothing says whose it is");
 });

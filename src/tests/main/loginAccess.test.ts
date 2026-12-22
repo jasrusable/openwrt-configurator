@@ -80,4 +80,8 @@ test("a password too long for OpenWrt's SSH is no way in: refused without a key 
   t.is(await why("é".repeat(50)), undefined);
   t.regex((await why("é".repeat(51)))!, /over 100 bytes/);
   t.is(await why("a".repeat(101), { key: keyPath, authorized: [key] }), undefined, "the key gets it in");
+  const alone = sample();
+  const long = { ...alone, hardware: alone.hardware.slice(0, 1), system: { ...alone.system, app_login: { password: "a".repeat(101) }, ssh: { authorized_keys: [], password_login: true } } } as Intent;
+  t.is(await lockoutReason(long, { ...nodePlatform, isOwnAddress: () => true }), undefined, "on the only device itself, no SSH is used");
+  t.regex((await lockoutReason({ ...long, hardware: alone.hardware } as Intent, { ...nodePlatform, isOwnAddress: () => true }))!, /over 100 bytes/, "the others are still reached by it");
 });

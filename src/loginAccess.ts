@@ -5,6 +5,7 @@
 import type { Intent } from "./intent/schema";
 import { Platform } from "./platform";
 import { expandHome, isPublicKeyPath, loginKeyOn } from "./apply/provisionConfig";
+import { gatewayOf } from "./intent/fragment";
 import { where } from "./intent/places";
 import { keyIdentity } from "./sshKeys";
 import { utf8ByteLength } from "./utf8";
@@ -41,12 +42,15 @@ const sshPasswordBytes = 100;
  */
 export const lockoutReason = async (
   intent: Intent,
-  platform: Pick<Platform, "readTextFile" | "readFileHead" | "run" | "homedir">
+  platform: Pick<Platform, "readTextFile" | "readFileHead" | "run" | "homedir" | "isOwnAddress">
 ): Promise<string | undefined> => {
   const { password_login, authorized_keys: keys } = intent.system.ssh;
   const { password } = intent.system.app_login;
   const keyPath = loginKeyOn(intent.system.app_login.key, platform);
-  const tooLong = !!password && utf8ByteLength(password) > sshPasswordBytes;
+  // On the only device there is, this app is in a shell already: no SSH to be refused.
+  const main = intent.networks.find((n) => n.vlan === undefined);
+  const onlyHere = intent.hardware.length === 1 && !!main && !!platform.isOwnAddress?.(gatewayOf(main));
+  const tooLong = !!password && utf8ByteLength(password) > sshPasswordBytes && !onlyHere;
   if (password_login && password && !tooLong) return undefined;
   const off = !password_login
     ? "Password login would be off"

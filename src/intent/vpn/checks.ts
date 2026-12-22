@@ -2,8 +2,9 @@
 // port once, ranges (sites', providers') that clash with nothing here, and
 // access to networks that exist.
 import { vpnZoneIds } from "../access";
-import { covers, overlaps, rangeOf } from "../addresses";
+import { hostIn, overlaps, rangeOf } from "../addresses";
 import type { FeatureModule } from "../feature";
+import { gatewayOf } from "../fragment";
 import { isPrivateRange } from "./schema";
 
 /** What already listens on the router: WireGuard on one leaves either it or the network without DHCP or DNS. */
@@ -55,15 +56,16 @@ export const vpnChecks: FeatureModule["check"] = (intent, issue) => {
   const clash = remote.enabled && intent.networks.find((n) => overlaps(n.subnet, remote.subnet));
   if (clash) issue(["vpn", "remote_access", "subnet"], `overlaps ${clash.name}'s ${clash.subnet}`);
   const local = [...intent.networks.map((n) => n.subnet), ...(remote.enabled ? [remote.subnet] : [])];
+  const own = [...intent.networks.map(gatewayOf), ...(remote.enabled ? [hostIn(remote.subnet, 1)] : [])];
   // A provider's own address among ours: the router would route that range into the tunnel.
   providers.forEach((provider, i) => {
     const range = provider.type === "wireguard" ? rangeOf(provider.address) : undefined;
     const mine = range && local.find((l) => overlaps(l, range));
     if (mine) issue(["vpn", "providers", i, "address"], `${range} overlaps this site's ${mine}`);
-    // Its DNS server among ours: asked here, not through the tunnel.
+    // Its DNS server the router itself: asked here, not through the tunnel.
+    // Another device of ours (a Pi-hole) may be meant.
     (provider.dns ?? []).forEach((server) => {
-      const ours = local.find((l) => covers(l, server));
-      if (ours) issue(["vpn", "providers", i, "dns"], `${server} is in this site's ${ours}, so it would not be asked through the tunnel`);
+      if (own.includes(server)) issue(["vpn", "providers", i, "dns"], `${server} is this router, so it would not be asked through the tunnel: give your network another range`);
     });
   });
   sites.peers.forEach((site, i) =>

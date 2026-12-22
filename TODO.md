@@ -269,6 +269,7 @@ Each was reproduced; what is here was left out of 0.1.9 for its size or its rari
 - **After a flash, words that are not quite right:** a device that answered once on its old release "came back on" it, and an x86 router is told OpenWrt builds no image for it (it publishes combined ones under `generic`).
 - **A dead device removed and another renamed to its name in one save** leaves the name held to the dead one's key (refused, never the wrong device): without ids the two cannot be told from the live one's removal. The way out is `trust`, or renaming in a save of its own.
 - **Sections an earlier apply wiped** (`gpio_switch`, `rssid`, `dsl`, `atm-bridge`) could be made again from `board.json`, as first boot does.
+- **The app on a router changing its own range, with access points:** each keeps its old lease until it renews, so its confirm may fail and undo the run. Proven for a router alone only; a rig scenario, then perhaps a renew after the commit.
 - **A line with a VLAN on a router's only port,** by a hand edit (the UI greys it out), leaves its home network without a port.
 - **A power cut on UBIFS** (most home routers) is untested: after a confirm, and in the middle of an apply. f2fs in a VM lost the whole of a confirmed apply up to 45 s after it, before 0.1.9's syncs.
 - **The collector's daily `apk update`, or a check for a new version, can meet an apply's apk,** which does not wait for the lock (exit 99).
