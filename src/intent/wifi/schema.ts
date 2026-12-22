@@ -2,6 +2,7 @@
 // and the mesh (mesh/, under wifi in the file), which shares their radios.
 import { z } from "zod";
 import { bands, channelWidths } from "../radios";
+import { utf8ByteLength } from "../../utf8";
 import { wifiPassword } from "../validators";
 import { steeringLevels } from "./roaming";
 
@@ -10,7 +11,11 @@ export const securityModes = ["wpa2", "wpa2-wpa3", "wpa3"] as const;
 /** One SSID, on every access point. */
 const ssidSchema = z
   .object({
-    ssid: z.string().min(1, "required").max(32, "at most 32 characters"),
+    /** hostapd refuses a longer one, and every other SSID on the radio goes with it. */
+    ssid: z
+      .string()
+      .min(1, "required")
+      .refine((ssid) => utf8ByteLength(ssid) <= 32, "at most 32 bytes: a letter like ü counts as 2, an emoji as 4"),
     /** Off: kept, but not broadcast. */
     enabled: z.boolean().default(true),
     /** The id of the network it joins. */

@@ -9,6 +9,8 @@ export const deviceSchemaSchema = z.object({
   /** swconfig: the switch's name, as board.json gives it (switch0, switch1…). */
   switch: z.string().optional(),
   version: z.string(),
+  /** The board's image compatibility (board.json), where not 1.0: what sysupgrade holds a new image to. */
+  compat_version: z.string().optional(),
   /** OpenWrt's target/subtarget (mediatek/filogic, rockchip/armv8): what drivers and kernel quirks it shares with others. */
   target: z.string().optional(),
   ports: z

@@ -3,7 +3,9 @@
 // steer to.
 import type { Choice } from "../feature";
 import { where } from "../places";
-import { bandLabels, bands, strandedReason } from "../radios";
+import { Band, bandLabels, bandLegal, bands, regulatedCountries, strandedReason } from "../radios";
+import { routerBroadcasts } from "../fragment";
+import { countries } from "../system/countries";
 import { steeringLabels } from "./roaming";
 
 export const wifiRules: Choice[] = [
@@ -21,6 +23,30 @@ export const wifiRules: Choice[] = [
     path: "wifi.radios.*.width",
     values: ["80", "160"],
     unavailable: (_, [band]) => band === "2g" && "2.4 GHz is at most 40 MHz wide.",
+  },
+  {
+    path: "wifi.radios.*.width",
+    values: ["160"],
+    unavailable: (intent, [band]) =>
+      band === "5g" && intent.wifi.radios["5g"].avoid_radar && "Every 160 MHz channel shares radar's: at most 80 MHz with Avoid radar channels on.",
+    // Capped at 80 meanwhile (radioWidth).
+    refuses: false,
+  },
+  {
+    path: "wifi.radios.*.enabled",
+    values: [true],
+    unavailable: (intent, [band]) =>
+      !bandLegal(intent.system.country, band as Band) && `${bandLabels[band as Band]} Wi-Fi is not allowed in ${intent.system.country}.`,
+    // Compiled off.
+    refuses: false,
+  },
+  {
+    // The kernel falls back to its world rules, where nothing may start on 5 GHz.
+    path: "system.country",
+    values: countries.filter((code) => !regulatedCountries.includes(code)),
+    unavailable: (_, __, code) =>
+      `OpenWrt has no Wi-Fi rules for ${code}: 5 GHz would not start. Pick the country whose rules apply there.`,
+    refuses: false,
   },
   {
     // Off would leave an SSID that only uses this band broadcasting nowhere.
@@ -60,9 +86,9 @@ export const wifiRules: Choice[] = [
     path: "wifi.roaming.steering",
     values: ["nudge", "push"],
     unavailable: (intent) =>
-      intent.hardware.filter((d) => d.role === "access-point").length <= 1 &&
+      intent.hardware.filter((d) => d.role === "access-point").length + (routerBroadcasts(intent) ? 1 : 0) <= 1 &&
       bands.filter((b) => intent.wifi.radios[b]?.enabled).length <= 1 &&
-      "One access point with one band on: there is nowhere to steer a device to.",
+      "One device with Wi-Fi, with one band on: there is nowhere to steer a device to.",
     // Harmless: with nowhere to go, nothing is steered.
     refuses: false,
   },
@@ -79,14 +105,7 @@ export const wifiRules: Choice[] = [
     path: "wifi.roaming.prefer_5g",
     values: [true],
     unavailable: (intent) =>
-      intent.wifi.roaming?.steering === "off" &&
-      `Steering is ${steeringLabels.off}: usteer, which moves devices between bands, is stopped.`,
-    refuses: false,
-  },
-  {
-    path: "wifi.roaming.prefer_5g",
-    values: [true],
-    unavailable: (intent) =>
+      (intent.wifi.roaming?.steering === "off" && `Steering is ${steeringLabels.off}: usteer, which moves devices between bands, is stopped.`) ||
       !(intent.wifi.radios["2g"]?.enabled && (intent.wifi.radios["5g"]?.enabled || intent.wifi.radios["6g"]?.enabled)) &&
       `Needs 2.4 GHz and a faster band on (${where("radios")}).`,
     refuses: false,

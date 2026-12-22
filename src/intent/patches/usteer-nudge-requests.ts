@@ -1,3 +1,4 @@
+import { when } from "../../plan/when";
 import { Patch } from "./patch";
 
 export const usteerNudgeRequests: Patch = {
@@ -20,7 +21,11 @@ export const usteerNudgeRequests: Patch = {
   added: "2026-10-13",
   verified: "25.12.5's usteer package: its init script has no aggressiveness option; usteer 1d6524c6's policy.c: a move request then a kick whenever roam_scan_snr is set",
   dropWhen: "devices run a release whose usteer has aggressiveness (packages master: the release after 25.12)",
-  target: { roles: ["access-point"], releases: { from: "25.12.0", before: "26.0" } },
+  // Wherever usteer runs: a router with Wi-Fi as much as an access point.
+  target: {
+    releases: { from: "25.12.0", before: "26.0" },
+    requires: { when: when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")), note: "has Wi-Fi" },
+  },
   applies: (intent) => intent.wifi.roaming.steering === "nudge",
   note: "On OpenWrt 25.12, whose usteer cannot ask without disconnecting, Nudge only shares neighbour lists, for devices to choose themselves",
   apply: () => ({ amend: [{ config: "usteer", type: "usteer", options: { roam_scan_snr: "0", roam_trigger_snr: "0" } }] }),

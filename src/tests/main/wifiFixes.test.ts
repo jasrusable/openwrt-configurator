@@ -10,6 +10,10 @@ import { explainFor } from "../../intent/fields";
 import type { Intent } from "../../intent/schema";
 import { parseSurvey } from "../../status/actions";
 import { attentionOf } from "../../status/views";
+import { parseDeviceFacts } from "../../facts/board";
+import { firstBootOf, firstBootScript } from "../../firmware/firstBoot";
+import { pinnedWidth } from "../../intent/radios";
+import { intentSchema } from "../../intent/schema";
 import { readRepoJson, sampleIntent } from "../helpers/fixtures";
 
 const board = (model: string, version: string) => ({
@@ -122,4 +126,83 @@ test("the mesh nodes' releases: different ones warned of, and those before batma
   const after = attentionOf({ intent, devices: [], facts: same }).map((a) => a.id);
   t.false(after.includes("mesh:releases"));
   t.false(after.includes("mesh:batman-fixes"));
+});
+
+test("an SSID and a password are what hostapd takes: counted in bytes, on one line", (t) => {
+  const saves = (change: (i: Intent) => void) => {
+    const intent = sampleIntent();
+    change(intent);
+    return intentSchema.safeParse(intent).success;
+  };
+  t.true(saves((i) => (i.wifi.networks[0].ssid = "a".repeat(32))));
+  t.true(saves((i) => (i.wifi.networks[0].ssid = "Gäste")));
+  t.false(saves((i) => (i.wifi.networks[0].ssid = "Gäste-Netz Müller Übergeschoß 12")), "32 characters, 36 bytes");
+  t.true(saves((i) => (i.wifi.networks[0].password = "größer-als-8")));
+  t.false(saves((i) => (i.wifi.networks[0].password = "ü".repeat(40))));
+  t.false(saves((i) => (i.wifi.networks[0].password = "line one\nline two")));
+});
+
+test("a pinned 5 GHz channel is as wide as every part of it is allowed", (t) => {
+  // Each checked with hostapd on 25.12.6: at 80 MHz the narrower ones never start.
+  const widths = (country: string, channels: number[]) => channels.map((c) => pinnedWidth(country, c, 80));
+  t.deepEqual(widths("US", [36, 149, 165]), [80, 80, 20]);
+  t.deepEqual(widths("CH", [36, 52, 100, 132, 140]), [80, 80, 80, 40, 20]);
+  t.is(pinnedWidth("CH", 36, 160), 160);
+  const intent = sampleIntent();
+  intent.system.country = "CH";
+  intent.hardware[1].radios = { "5g": { channel: 140 } };
+  const radio = () => sections(stateOn(intent, "home-ap-1", "zyxel,nwa50ax-pro"), "wireless", "wifi-device").find((r) => option(r, "band") === "5g")!;
+  t.is(option(radio(), "htmode"), "HE20");
+  intent.hardware[1].radios = { "5g": { channel: 36 } };
+  t.is(option(radio(), "htmode"), "HE80");
+});
+
+test("160 MHz with radar avoided is 80: every wider channel shares radar's", (t) => {
+  const intent = sampleIntent();
+  Object.assign(intent.wifi.radios["5g"], { width: "160", avoid_radar: true });
+  const radio = sections(stateOn(intent, "home-ap-1", "zyxel,nwa50ax-pro"), "wireless", "wifi-device").find((r) => option(r, "band") === "5g")!;
+  t.is(option(radio, "htmode"), "HE80");
+});
+
+test("6 GHz: only the main password, as WPA3 takes one; off where a country has none", (t) => {
+  const intent = sampleIntent();
+  intent.wifi.radios["6g"].enabled = true;
+  intent.wifi.networks[0].extra_passwords = ["another-password"];
+  const aps = () => compileIntent(intent).config.wireless!["wifi-iface"].filter((s) => s.options.ssid === intent.wifi.networks[0].ssid);
+  t.deepEqual(aps().map((s) => [s.options.encryption, !!s.options.stations]), [["psk2+ccmp", true], ["sae", false]]);
+  const off = () => compileIntent(intent).config.wireless!["wifi-device"].find((s) => s.options.band === "6g")!.options.disabled;
+  t.falsy(off());
+  intent.system.country = "CN";
+  t.true(off());
+  t.regex(availability(intent, "wifi.radios.6g.enabled").option(true).unavailable ?? "", /not allowed in CN/);
+  t.regex(availability(intent, "system.country").option("JE").unavailable ?? "", /no Wi-Fi rules for JE/);
+});
+
+test("the board's compat_version is written back: without it sysupgrade refuses the board's own images", (t) => {
+  const facts = parseDeviceFacts({
+    board: { system: { compat_version: "2.0" }, network: { lan: { ports: ["eth1", "eth2"] }, wan: { device: "eth0" } } },
+    system: { board_name: "ubnt,edgerouter-x", release: { version: "25.12.6" } },
+  });
+  t.is(facts.compat_version, "2.0");
+  const plan = compileIntent(sampleIntent());
+  const state = (deviceSchema: typeof facts) => sections(getOpenWrtState({ plan, deviceConfig: plan.devices[0], deviceSchema }) as never, "system", "system")[0];
+  t.is(option(state(facts), "compat_version"), "2.0");
+  t.is(option(state({ ...facts, compat_version: undefined }), "compat_version"), undefined);
+});
+
+test("the script sent to OpenWrt's build server says nobody's name: keys go without their comments", (t) => {
+  const intent = sampleIntent();
+  intent.system.ssh.authorized_keys = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAbc+/= jane.doe@janes-macbook.example.com", 'command="echo hi",no-pty ssh-rsa AAAAB3Nza jane'];
+  const script = firstBootScript(firstBootOf(intent, "access-point"));
+  t.true(script.includes("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAbc+/="));
+  t.true(script.includes("ssh-rsa AAAAB3Nza"));
+  t.notRegex(script, /jane/);
+});
+
+test("Nudge asks and never disconnects on a router with Wi-Fi too", (t) => {
+  const intent = sampleIntent();
+  intent.wifi.roaming.steering = "nudge";
+  const usteer = compileIntent(intent);
+  const onRouter = getOpenWrtState({ plan: usteer, deviceConfig: usteer.devices[0], deviceSchema: { ...board("friendlyarm,nanopi-r6s", "25.12.6"), radios: board("zyxel,nwa50ax-pro", "25.12.6").radios } });
+  t.is(String(option(sections(onRouter as never, "usteer", "usteer")[0], "roam_scan_snr")), "0");
 });

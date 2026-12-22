@@ -31,6 +31,13 @@ Many fixes, from a first tester's report and a review of the whole app.
 
 - **Removing one device and renaming another in the same save could send the next apply to the wrong device**, as the renamed one took over the removed one's address and key
 - Adding a network, internet line or VPN provider in two tabs lost one of them; one added after a removal could take over Wi-Fi left from the removed one
+- 5 GHz did not start with some channels set for a device (165 in the US, 132 and 140 in Europe), or with 160 MHz and Avoid radar channels together: it is now only as wide as is allowed
+- With more passwords on a Wi-Fi network, its main password did not work on 6 GHz
+- A Wi-Fi name over 32 bytes, or a password over 63, took every network on that radio down: both are now refused
+- Countries OpenWrt has no Wi-Fi rules for, where 5 GHz does not start, are marked, as is 6 GHz where it isn't allowed
+- Steering set to Nudge disconnected devices from a router with Wi-Fi
+- Upgrades were refused on some devices (EdgeRouter X, Banana Pi R3 and others), as an apply had removed a setting they need
+- The comments of your SSH keys, often a name, were sent to OpenWrt's build server
 - A reserved address starting with 1 could not be typed
 - An internet line that is up but lets nothing through was shown as "All good"
 - Restarts, power cuts included, were often not listed in Activity; devices that were only slow to answer once were called unreachable, and their Wi-Fi clients shown as wired or gone
@@ -40,6 +47,14 @@ Many fixes, from a first tester's report and a review of the whole app.
 - Snapshot firmware images could not be built (#6)
 - "Saved settings are not applied yet" was shown when there was nothing to apply
 - Updating the package on a router left the old version reading your devices until a restart
+
+### On your devices
+
+The next apply changes these, where they are used:
+
+- Wi-Fi restarts on 5 GHz radios with a narrower channel, and on 6 GHz ones with more passwords
+- A router with Wi-Fi and Steering set to Nudge stops disconnecting devices
+- Some devices get back the setting their upgrades need (`compat_version`)
 
 ## 0.1.7 - 2026-12-21
 
