@@ -144,6 +144,6 @@ Early, and looking for testers. It needs **OpenWrt 25.12 or later**, with one ro
 
 ## Docs
 
-Start with [Getting started](docs/getting-started.md), or see [all the docs](docs/README.md).
+Start with [Getting started](docs/getting-started.md), or see [all the docs](docs/README.md). What each version changed is in the [changelog](CHANGELOG.md).
 
 Licensed under [AGPL-3.0-or-later](LICENSE).

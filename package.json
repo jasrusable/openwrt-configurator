@@ -19,6 +19,7 @@
     "ui": "node scripts/build-ui.js && ts-node --transpile-only ./bin/index.ts ui",
     "dev": "node scripts/dev.js",
     "equivalence": "ts-node --transpile-only scripts/equivalence.ts",
+    "release": "node scripts/release.js",
     "docs": "ts-node --transpile-only scripts/docs.ts"
   },
   "repository": {

@@ -15,3 +15,6 @@
 
 - [How it works](how-it-works.md): compiling, reviewing, applying and rolling back
 - [FAQ](faq.md): LuCI, hardware, and what's missing
+- [Changelog](../CHANGELOG.md): what is new and fixed in each version
+
+Working on the app itself? See [internal/](../internal/README.md).

@@ -24,7 +24,7 @@ over `src/server/`, and the React UI in `ui/`.
       and a device that cannot carry its part (no WAN port) refused at plan
       in plain words. Still to do: a DHCP line's range over a network's is
       only known at runtime (an ISP router on 192.168.1.x): a Status warning.
-- [ ] **Reading devices** (CLAUDE.md, "Reading devices"; the app replaces
+- [ ] **Reading devices** (internal/architecture.md, "Facts, status, store"; the app replaces
       LuCI, status included). Done: device facts that keep themselves fresh
       (`src/deviceFacts.ts`; pages ask for stale ones, applies write them),
       the offline UCI diff on Apply (`src/applyDiff.ts`), facts in hints
@@ -240,7 +240,7 @@ rpcd's `/ubus` and this app's web UI.
   - **Upgrades done outside the app** (LuCI's Attended Sysupgrade, `owut`) on the router running it lose the app: the package could ship its own `/lib/upgrade/keep.d` list and `/etc/onc/`, though the package itself is still not reinstalled. A router-hosted app should say so in System › Firmware.
   - **Mesh depth in the flash order.** Mesh repeaters go first but in Hardware order, not deepest first (`meshOrder.ts`, as an apply orders them); one at a time with each back before the next, it matters only for which is stranded when one fails.
   - **Status during an upgrade:** Overview and the Apply sheet show the run as an apply; its firmware steps are shown only in the Firmware tab.
-- **Status redesign, what is left** (`docs/design/status-redesign.md`, built 2026-10-17):
+- **Status redesign, what is left** (`internal/design/status-redesign.md`, built 2026-10-17):
   - Check on a real access point: rpcd's `iwinfo assoclist` rates and generation, and `iwinfo survey`'s counters giving busy % over two reads (mt76 wraps them: the difference should hold).
   - Measure history, client history and the registry on a 128 MB router under QuickJS: file sizes, a cold read.
   - "Changed on <device>" marks only settings whose UCI lines record their setting (`origin.settings`); some (the time zone's `zonename`) have none yet, so a change there shows only in the Apply sheet.

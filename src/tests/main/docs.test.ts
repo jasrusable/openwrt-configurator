@@ -2,6 +2,7 @@
 // as they would be made now, every whole file shown compiles, and every link
 // between pages leads somewhere.
 import test from "ava";
+import { execFileSync } from "child_process";
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import { checkExamples, pages } from "../../../scripts/docs";
@@ -14,7 +15,10 @@ import { examplePlan } from "../helpers/examplePlan";
 import { readRepoJson, repoRoot } from "../helpers/fixtures";
 
 const text = (path: string) => readFileSync(join(repoRoot, path), "utf8");
-const documents = ["README.md", ...readdirSync(join(repoRoot, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
+const pagesIn = (folder: string) => readdirSync(join(repoRoot, folder)).filter((f) => f.endsWith(".md")).map((f) => `${folder}/${f}`);
+/** For those who work on the app: AGENTS.md (CLAUDE.md is a link to it) and internal/, its plans (design/) left as they were made. */
+const internalDocuments = ["AGENTS.md", ...pagesIn("internal")];
+const documents = ["README.md", "CHANGELOG.md", ...pagesIn("docs"), ...internalDocuments];
 
 Object.entries(pages).forEach(([path, page]) =>
   test(`${path} is as the code makes it (npm run docs)`, (t) => t.is(text(path), page()))
@@ -44,6 +48,17 @@ test("every link between the docs leads to a file, and a heading in it", (t) => 
       if (anchor) t.true(anchors(target).includes(anchor), `${path}: ${link}`);
     })
   );
+});
+
+test("every file the internal docs name is there", (t) => {
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: repoRoot, encoding: "utf8" }).split("\n").filter((f) => f && existsSync(join(repoRoot, f)));
+  const known = (named: string) => files.some((f) => f === named || f.endsWith(`/${named}`) || f.startsWith(`${named.replace(/\/$/, "")}/`));
+  internalDocuments.forEach((path) => {
+    const named = [...text(path).replace(/```[\s\S]*?```/g, "").matchAll(/`([\w./-]+)`/g)].map(([, name]) => name);
+    named
+      .filter((name) => /\.(ts|tsx|js|sh|yml)$/.test(name) || /^(src|ui|scripts|packaging|bin|internal)\//.test(name))
+      .forEach((name) => t.true(known(name), `${path}: ${name}`));
+  });
 });
 
 /** The README's network file, read anew. */

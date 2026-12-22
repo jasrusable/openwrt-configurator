@@ -1,0 +1,122 @@
+# Changelog
+
+What is new and fixed in each version, for the people who run it. To update:
+Update in the app's sidebar on a router, `brew upgrade openwrt-configurator`
+on macOS, or a download from the
+[releases page](https://github.com/jasrusable/openwrt-configurator/releases).
+Updating changes nothing on your devices until you apply.
+
+## Unreleased
+
+Many fixes, from a first tester's report and a review of the whole app.
+
+### Added
+
+- Hardware: extra packages for a device, such as a driver for something plugged into it (#6)
+- An internet line can use a USB network adapter (#6)
+- Port forwards work over IPv6, also when your provider changes your prefix (#6)
+- Remote access: each new client gets a preshared key (#6)
+- Firmware upgrades wait up to 90 minutes for OpenWrt's build server, through a full queue, a lost connection or this computer sleeping, and can be told to stop waiting
+- Devices with no internet can be reviewed, and changed when nothing has to be installed (#6)
+
+### Changed
+
+- Changing a network's address moves its reserved addresses, firewall rules and local names with it
+- An apply that fails says why on the page, not only in its log
+- First setup asks for your country instead of guessing it from the browser's language
+- Lists and tables fit a phone's screen
+- `secrets set` works without a keychain (#6)
+
+### Fixed
+
+- **Removing one device and renaming another in the same save could send the next apply to the wrong device**, as the renamed one took over the removed one's address and key
+- Adding a network, internet line or VPN provider in two tabs lost one of them; one added after a removal could take over Wi-Fi left from the removed one
+- A reserved address starting with 1 could not be typed
+- An internet line that is up but lets nothing through was shown as "All good"
+- Restarts, power cuts included, were often not listed in Activity; devices that were only slow to answer once were called unreachable, and their Wi-Fi clients shown as wired or gone
+- On a router, wrong passwords from one device could lock everyone out of the app over IPv6
+- On a router, a power cut right after saving could leave the settings file empty
+- Port forwards: a new one with no address yet crashed the page (#6)
+- Snapshot firmware images could not be built (#6)
+- "Saved settings are not applied yet" was shown when there was nothing to apply
+- Updating the package on a router left the old version reading your devices until a restart
+
+## 0.1.7 - 2026-12-21
+
+### Changed
+
+- The libraries it is built on updated, for security fixes in them
+
+## 0.1.6 - 2026-12-21
+
+### Added
+
+- Passwords in the settings file can be encrypted (`secrets encrypt`), so the file can be kept in git (#5)
+- `trust`: confirm a device you listed by hand from the command line
+- A settings reference, made from the code: [docs/configuration.md](docs/configuration.md)
+
+### Fixed
+
+- The review listed a Wi-Fi network's changes under another whose name begins the same ("Home", "Home Guests")
+
+## 0.1.5 - 2026-11-15
+
+### Added
+
+- On a router, the app updates itself in one click
+- On a router, Log out; and a browser that cannot start the app is told why
+
+### Changed
+
+- Clients, Hardware and the status tables: one line a row, with columns that hold still
+
+### Fixed
+
+- The router's page was blank when opened without its last slash, as Safari does
+- Settings copied from another computer: a router logs in to the others with its own key
+
+## 0.1.4 - 2026-11-15
+
+### Fixed
+
+- The app newly installed on a router did not reach the router itself
+
+## 0.1.3 - 2026-11-15
+
+### Fixed
+
+- On a router, the page was refused as "Forbidden" at the router's own name
+
+## 0.1.2 - 2026-11-15
+
+### Fixed
+
+- Failover: connections already open stayed on the line that went down
+- A router whose Wi-Fi is off kept its mesh radio off too
+- Routers whose ports have no address of their own looked like a new device to the provider after each restart
+- Devices kept trying IPv6 while the internet line was down
+
+## 0.1.1 - 2026-10-20
+
+The app as it is now: one file for the whole network, and a web UI to edit it.
+
+### Added
+
+- Settings in your terms (networks, Wi-Fi, internet, firewall, VPN, DNS), compiled for each device
+- The web UI, on your computer or on the router itself
+- A review of every change before it is applied, all devices changed as one, and Undo
+- Status pages: clients, devices, internet quality, Wi-Fi and what happened
+- Several internet lines, a wireless mesh, remote access, linked sites and VPN providers (some experimental)
+- Firmware upgrades, and backups of the settings file
+- Known OpenWrt bugs worked around where they apply, each listed
+
+## 0.1.0 - 2026-10-10
+
+### Added
+
+- Runs on OpenWrt itself, from its own package feed; a Homebrew formula
+- Changes are rolled back unless the device can still be reached after them
+- SSH keys, and secrets kept in the macOS keychain
+
+Older versions are on the
+[releases page](https://github.com/jasrusable/openwrt-configurator/releases).

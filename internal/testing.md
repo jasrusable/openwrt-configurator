@@ -1,0 +1,60 @@
+# Testing
+
+Before a change is done: `npm test`, `npm run typecheck` (tests run without
+type checks), and `npm run docs` when a setting or a fix changed. What
+touches the apply path, the agent or an SSH client also needs the rig, and
+what a page shows is looked at in a browser, on a phone's width too.
+
+`ava` over `src/tests/main/*.test.ts`; shared code in `src/tests/helpers/`
+(ava ignores it). All offline. Invariants live in tests; read the test, not
+prose:
+
+| Guarded invariant | Test |
+|---|---|
+| Plan round trip, every generated intent compiles, verifies, no duplicate names | `generative.test.ts` (`ONC_GEN_CASES` for more) |
+| Rules have no dead ends; every rule path is a labelled setting | `choices.test.ts`, `uiHistory.test.ts` |
+| Explainers match what is compiled | `explain.test.ts` |
+| The docs match the code, their examples compile, their links hold | `docs.test.ts` |
+| Hardware fitting, DSA and swconfig | `hardware.test.ts`, `hardwareSnapshots.test.ts` |
+| Option order on devices | `uciOrder.test.ts` |
+| Every apply failure path, one change across devices | `provisionNetwork.test.ts` on `fakeDevice.ts`, virtual clock |
+| The agent's verbs under plain `sh` | `agent.test.ts`, `rollback.test.ts` |
+| Node and QuickJS agree byte for byte | `qjsParity.test.ts` (fails in CI without `qjs`) |
+| No Node outside platforms | `platformBoundary.test.ts` |
+| Secrets never printed | `redaction.test.ts`, `resolveSecrets.test.ts` |
+| Hostile strings through a real `sh` | `shell.test.ts` |
+| Login, CSRF, Host, throttle | `auth.test.ts`, `cgi.test.ts`, `hosts.test.ts`, `server.test.ts`, `api.test.ts` |
+| The apply job's life (kill, pid reuse, reboot) | `provisionJob.test.ts` |
+
+- **Refactors:** `npm run equivalence -- [<ref>]` compares every device's
+  output for a seeded corpus against a git ref; deliberate changes go in
+  `scripts/equivalence.expected.json` (`--expect`).
+- **The rig:** `scripts/rig-test.sh` provisions OpenWrt in Docker over every
+  SSH client path (`dbclient`, OpenSSH, Node, two devices).
+  `ONC_RIG_VERSION` picks the release (25.12.6 by default; CI runs 25.12.0,
+  25.12.6 and SNAPSHOT, the snapshot allowed to fail), `ONC_RIG_KEEP=1` keeps
+  the containers for a look; the image choice is `scripts/openwrt-image.sh`
+  (the arm64 rootfs is labelled `linux/aarch64_generic`: pulled by that
+  label, run with no `--platform`).
+- **mwan3:** `scripts/mwan3-test.sh` (CI too) runs a router with two lines as
+  the app compiles them and drops the main line's pings: mwan3track's real
+  log lines (recorded with `RECORD=1` into
+  `src/tests/helpers/status/mwan3-failover.txt`, read by `mwan3Log.test.ts`)
+  and the IPv6-follows-the-line hook taking `wan6` down and back.
+- **Releases and boards:** `patchReleases.test.ts` applies every patch
+  through the engine on each side of its release range;
+  `swconfigLayout.test.ts` checks a swconfig router's layout against
+  OpenWrt's own `config_generate` for the same board.
+- **The router UI end to end:** boot `openwrt/rootfs:armsr-armv8-v25.12.6`
+  with `docker run -d --privileged … /sbin/init`. Once booted it has no route
+  out (netifd moves eth0 into `br-lan`), so fetch `quickjs` and its
+  dependencies from an un-booted container (`apk fetch -R quickjs`), copy them
+  to `/root` (its `/tmp` is a tmpfs `docker cp` cannot reach) and install with
+  `apk add --allow-untrusted --repositories-file /dev/null`; then install the
+  bundle, `dist/ui` and `packaging/openwrt/…/onc.cgi` and talk to uhttpd.
+- **A page, by hand:** `npm run dev -- <a copy of sampleConfigs/intent.json>`,
+  or `scripts/status-preview.ts` for the Status pages. The server looks for
+  the devices in the file: use a copy with addresses no network of yours has
+  (172.31.250.x), or it may find a real router.
+- **The bundle packs the UI last built** (`dist/ui`): `npm run ui:build`
+  before `npm run bundle`, or it ships yesterday's.

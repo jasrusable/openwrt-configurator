@@ -38,6 +38,11 @@ jobs:
             exit 1
           }
 
+      # The release's text: this version's part of CHANGELOG.md. None written
+      # stops it here, before anything is built or published.
+      - name: Take the notes from the changelog
+        run: node scripts/release.js notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+
       - run: npm run build
 
       # The binaries carry the web UI (pkg assets), for `ui`.
@@ -71,7 +76,7 @@ jobs:
             artifacts/openwrt-configurator.mjs.sha256
             artifacts/openwrt-configurator-node.tar.gz
             artifacts/openwrt-configurator-node.tar.gz.sha256
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/notes.md
           fail_on_unmatched_files: true
 
   # pkg cannot sign a macOS arm64 binary from Linux, and Apple Silicon will

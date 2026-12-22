@@ -1,0 +1,75 @@
+# What OpenWrt really does
+
+Checked on 25.12 (25.12.5 unless said), in a container or on a device, never
+taken from documentation. Each is the reason for code that looks odd; the
+detail is in the comment named. Add to it what a check teaches, with where
+it was checked.
+
+- mwan3track logs "Interface wan (eth1) is offline"/"online" and sends
+  `disconnected`/`connected` to the iface hotplug scripts
+  (`scripts/mwan3-test.sh`, `internet/compile.ts`'s hook).
+- `reload_config` skips configs new since boot unless the baseline is
+  refreshed first (`agent/script.ts`, prepare).
+- `uci batch` exits 0 on failure; only stderr tells (agent, stage).
+- `uci commit`/`revert` exit 1 on a missing config (agent, finalise).
+- uci refuses a hyphen in a section name (`plan/rules.ts`).
+- dropbear never signals a command on disconnect; refuses exec requests
+  over ~9 KB (`agent/script.ts` header, `agent/records.ts`).
+- busybox has no sub-second `sleep`; `setsid` run by QuickJS keeps the pid
+  (agent `settle`, `platforms/qjs/process.ts`).
+- A stock root has no password: SSH and rpcd accept any
+  (`intent/system/compile.ts`, `server/auth.ts`).
+- uhttpd passes a CGI only fixed headers and needs a reason phrase
+  (`server/cgi.ts`).
+- fw4 skips a rule whose ports are comma-separated (`intent/firewall/schema.ts`).
+- miniupnpd 2.3.9 refuses to forward with a private WAN address; `use_stun`
+  finds the outer one (`intent/internet/compile.ts`). A `fw4 reload` empties
+  its chains and it never re-adds them; a restart restores them from its
+  lease file.
+- 25.12's random `dhcp_default_duid` is wiped and not replaced: DHCP
+  identifies by MAC, and DHCPv4 sends no RFC 4361 client-id
+  (`intent/networks/compile.ts`).
+- 25.12's mwan3 status can hold bare `nan` (`status/device/internet.ts`).
+- An AP's carried VLAN gets an IPv6 link-local address unless `ipv6 0`
+  (`intent/networks/compile.ts`).
+- https-dns-proxy, usteer and mwan3 still act when "disabled"; they are
+  stopped (`intent/fragment.ts` `serviceWhen`, each feature's compile).
+- netifd learns protocol handlers only at start (agent, finalise).
+- dnsmasq's `strictorder` asks two local upstreams in their order and fails
+  over to the second while the first is down: the DoH fallback
+  (`intent/dns/compile.ts`).
+- fw4 makes a redirect IPv4-only unless `family any`; without `dest_ip` it
+  DNATs to the router: a client asking 8.8.8.8 got the router's answer
+  (`intent/dns/compile.ts`, keeping devices on the router's DNS).
+- netifd resolves a WireGuard endpoint name once, at ifup; wireguard-tools'
+  `wireguard_watchdog`, run from cron, re-resolves silent peers (`intent/vpn/compile.ts`).
+- `apk add --repositories-file /dev/null` installs staged files offline
+  (agent, watchdog restore).
+- LuCI's unsaved changes are per rpcd session, untouched by `uci revert`
+  (agent, `revert_pending`).
+- hostapd's ubus `get_clients` `rate` is in tens of bit/s (a double
+  conversion), with no EHT flag or connected time; rpcd's `iwinfo assoclist`
+  has them right (`status/device/wifi.ts`). rpcd's `iwinfo survey` has no
+  in-use flag: the radio's own frequency says which (same, and the survey
+  action); mt76 wraps its busy counter and counts on (`status/history.ts`
+  `airtimeOf`).
+- 25.12.6: base-files' `14_network-generate-duid` runs on each flash's first
+  boot and writes a random DUID where none is set, which netifd then sends as
+  the DHCP client-id: a new lease, a new address (`sendclientid`,
+  `intent/fragment.ts`). odhcpd's RFC 9096 memory (`piodir`) is in `/tmp` as
+  stock, so a reboot forgot the old prefix and clients kept dead addresses
+  (`intent/networks/compile.ts`).
+- busybox's `ping -i` takes whole seconds and prints no mdev
+  (`status/device/internet.ts`); uclient-fetch `--post-file` holds the
+  whole body and stalls on 4 MB and more (`status/actions.ts`, speed test).
+- A rename without a sync before it can lose the data on UBIFS: a settings file is synced before it is renamed into
+  place (`platforms/qjs/files.ts`; from UBIFS's documentation, not from a
+  power cut).
+- apk 3's `--simulate` does not go online; `apk info` on a snapshot fetches
+  the indexes first unless `--no-network`, 40 s and more with no internet.
+  A snapshot's `apk update` outlives SIGTERM holding its lock: `kill -9`,
+  then `wait` (`deviceProbes.ts`).
+- A quiet cabled device's neighbour entry goes STALE within a minute, and
+  stays so after it is unplugged (`status/moves.ts`).
+- procd ignores `start` for a service that runs the same command: a package
+  whose program changed must `restart` it (`packaging/openwrt/`).
