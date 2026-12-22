@@ -10,11 +10,11 @@ import { where } from "../../../../src/intent/places";
 import { Intent } from "../../../../src/intent/schema";
 import { clientAddresses, clientConf, nextClientHost, vpnEndpoint, VpnClient } from "../../../../src/intent/vpn";
 import { newPresharedKey, newPrivateKey, publicKeyOf } from "../../../../src/wireguard";
-import { setIn, useDraft, useDraftValue } from "../../form/draft";
+import { useDraft, useDraftValue } from "../../form/draft";
 import { NumberField, SegmentedField, SwitchField, TextField, Value } from "../../form/fields";
-import { addChecked, defineList, ListPage } from "../../form/ListPage";
+import { defineList, ListPage } from "../../form/ListPage";
 import { Experimental, ItemIcon, ItemName, Section, SettingRow, SettingsPage } from "../../kit/layout";
-import { KeyPanel, ZoneAccess } from "./shared";
+import { KeyPanel, NewItemPage, ZoneAccess } from "./shared";
 
 const routes = [
   { value: "home", label: "Only your networks" },
@@ -24,66 +24,46 @@ const routes = [
 /** A new client: its name and route, then its key, made here and shown once. */
 const NewClientPage = () => {
   const navigate = useNavigate();
-  const draft = useDraft();
   const intent: Intent = useDraftValue();
   const [name, setName] = useState("");
   const [route, setRoute] = useState<VpnClient["route"]>("home");
-  const [made, setMade] = useState<{ client: VpnClient; privateKey: string }>();
-  const [error, setError] = useState<string>();
+  const [privateKey] = useState(newPrivateKey);
+  const [made, setMade] = useState<VpnClient>();
   const back = () => navigate("/settings/vpn");
-  const add = () => {
-    const host = nextClientHost(intent.vpn.remote_access.clients);
-    if (!host || !name.trim()) return;
-    const privateKey = newPrivateKey();
-    const id = `c${Math.max(0, ...intent.vpn.remote_access.clients.map((c) => Number(c.id.slice(1)))) + 1}`;
-    const client: VpnClient = { id, name: name.trim(), public_key: publicKeyOf(privateKey), preshared_key: newPresharedKey(), host, route };
-    const clients = [...intent.vpn.remote_access.clients, client];
-    const problem = addChecked(
-      draft,
-      setIn(intent, "vpn.remote_access.clients", clients),
-      `vpn.remote_access.clients.${clients.length - 1}`
+  if (made) {
+    return (
+      <SettingsPage title={[{ label: "Remote access", onClick: back }, { label: made.name }]}>
+        <KeyPanel name={made.name} conf={clientConf(intent, made, privateKey)} onDone={back} />
+      </SettingsPage>
     );
-    setError(problem);
-    if (!problem) setMade({ client, privateKey });
-  };
+  }
+  const { clients } = intent.vpn.remote_access;
   return (
-    <SettingsPage
-      title={[{ label: "Remote access", onClick: back }, { label: made?.client.name || "New client" }]}
-      actions={
-        !made && (
-          <>
-            <Button variant="default" onClick={back}>
-              Cancel
-            </Button>
-            <Button onClick={add} disabled={!name.trim()}>
-              Add client
-            </Button>
-          </>
-        )
-      }
+    <NewItemPage
+      list="vpn.remote_access.clients"
+      base="/settings/vpn"
+      section="Remote access"
+      name={name || "New client"}
+      addLabel="Add client"
+      inputs={[name, route]}
+      ready={!!name.trim()}
+      make={() => {
+        const host = nextClientHost(clients);
+        if (!host) throw new Error("No address is left for another client.");
+        const id = `c${Math.max(0, ...clients.map((c) => Number(c.id.slice(1)))) + 1}`;
+        return { id, name: name.trim(), public_key: publicKeyOf(privateKey), preshared_key: newPresharedKey(), host, route };
+      }}
+      onAdded={setMade}
     >
-      {made ? (
-        <KeyPanel name={made.client.name} conf={clientConf(intent, made.client, made.privateKey)} onDone={back} />
-      ) : (
-        <Section>
-          <SettingRow label="Name" description="The phone or laptop." error={error}>
-            <TextInput
-              aria-label="Name"
-              value={name}
-              onChange={(e) => {
-                setName(e.currentTarget.value);
-                setError(undefined);
-              }}
-              placeholder="Phone"
-              w={260}
-            />
-          </SettingRow>
-          <SettingRow label="Through home" description="Everything is safer on public Wi-Fi; your networks only is faster.">
-            <SegmentedControl value={route} onChange={(v) => setRoute(v as VpnClient["route"])} data={[...routes]} />
-          </SettingRow>
-        </Section>
-      )}
-    </SettingsPage>
+      <Section>
+        <SettingRow label="Name" description="The phone or laptop.">
+          <TextInput aria-label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="Phone" w={260} />
+        </SettingRow>
+        <SettingRow label="Through home" description="Everything is safer on public Wi-Fi; your networks only is faster.">
+          <SegmentedControl value={route} onChange={(v) => setRoute(v as VpnClient["route"])} data={[...routes]} />
+        </SettingRow>
+      </Section>
+    </NewItemPage>
   );
 };
 

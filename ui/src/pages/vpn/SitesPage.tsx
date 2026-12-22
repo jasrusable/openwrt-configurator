@@ -4,16 +4,15 @@
 import { Alert, Button, Code, CopyButton, Group, Text, Textarea, TextInput } from "@mantine/core";
 import { IconBuildingCommunity } from "@tabler/icons-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { where } from "../../../../src/intent/places";
 import { Intent } from "../../../../src/intent/schema";
 import { decodeInvite, encodeInvite, inviteOf, vpnEndpoint } from "../../../../src/intent/vpn";
 import { newPrivateKey } from "../../../../src/wireguard";
-import { setIn, useDraft, useDraftValue } from "../../form/draft";
+import { useDraft, useDraftValue } from "../../form/draft";
 import { NumberField, TagsField, TextField, Value } from "../../form/fields";
-import { addChecked, defineList, ListPage } from "../../form/ListPage";
+import { defineList, ListPage } from "../../form/ListPage";
 import { Experimental, ItemIcon, ItemName, Section, SettingRow, SettingsPage } from "../../kit/layout";
-import { ZoneAccess } from "./shared";
+import { NewItemPage, ZoneAccess } from "./shared";
 
 type Site = Intent["vpn"]["sites"]["peers"][number];
 
@@ -25,52 +24,43 @@ const subnetsOf = (typed: string) =>
     .filter(Boolean);
 
 const NewSitePage = () => {
-  const navigate = useNavigate();
-  const draft = useDraft();
   const intent: Intent = useDraftValue();
   const [code, setCode] = useState("");
   const [site, setSite] = useState<Omit<Site, "id">>({ name: "", public_key: "", subnets: [] });
-  const [error, setError] = useState<string>();
+  const [unreadable, setUnreadable] = useState<string>();
   // As typed, so a comma can be typed; read as a list when added.
   const [subnets, setSubnets] = useState("");
-  const back = () => navigate("/settings/vpn/sites");
   const read = (text: string) => {
     setCode(text);
-    if (!text.trim()) return setError(undefined);
+    setUnreadable(undefined);
+    if (!text.trim()) return;
     try {
       const invite = decodeInvite(text);
       setSite({ name: invite.name, public_key: invite.public_key, subnets: invite.subnets, ...(invite.endpoint ? { endpoint: invite.endpoint } : {}) });
       setSubnets(invite.subnets.join(", "));
-      setError(undefined);
     } catch (e) {
-      setError((e as Error).message);
+      setUnreadable((e as Error).message);
     }
   };
-  const add = () => {
-    const id = `s${Math.max(0, ...intent.vpn.sites.peers.map((p) => Number(p.id.slice(1)))) + 1}`;
-    const peers = [...intent.vpn.sites.peers, { id, ...site, subnets: subnetsOf(subnets) }];
-    const problem = addChecked(draft, setIn(intent, "vpn.sites.peers", peers), `vpn.sites.peers.${peers.length - 1}`);
-    if (problem) return setError(problem);
-    back();
-  };
   return (
-    <SettingsPage
-      title={[{ label: "Sites", onClick: back }, { label: site.name || "New site" }]}
-      actions={
-        <>
-          <Button variant="default" onClick={back}>
-            Cancel
-          </Button>
-          <Button onClick={add} disabled={!site.name || !site.public_key || !subnetsOf(subnets).length}>
-            Add site
-          </Button>
-        </>
-      }
+    <NewItemPage
+      list="vpn.sites.peers"
+      base="/settings/vpn/sites"
+      section="Sites"
+      name={site.name || "New site"}
+      addLabel="Add site"
+      inputs={[code, site, subnets]}
+      ready={!!site.name && !!site.public_key && subnetsOf(subnets).length > 0}
+      make={() => ({
+        id: `s${Math.max(0, ...intent.vpn.sites.peers.map((p) => Number(p.id.slice(1)))) + 1}`,
+        ...site,
+        subnets: subnetsOf(subnets),
+      })}
     >
       <Section title="Its invitation" description="From the other site's Sites page: paste it, and the rest is filled in.">
         <Textarea aria-label="Its invitation" value={code} onChange={(e) => read(e.currentTarget.value)} minRows={3} autosize ff="monospace" p="sm" placeholder="onc-site:…" />
       </Section>
-      {error && <Alert color="red">{error}</Alert>}
+      {unreadable && <Alert color="red">{unreadable}</Alert>}
       <Section title="Or by hand">
         <SettingRow label="Name">
           <TextInput aria-label="Name" value={site.name} onChange={(e) => setSite({ ...site, name: e.currentTarget.value })} w={260} />
@@ -93,7 +83,7 @@ const NewSitePage = () => {
           <TextInput aria-label="Its networks" value={subnets} onChange={(e) => setSubnets(e.currentTarget.value)} w={260} />
         </SettingRow>
       </Section>
-    </SettingsPage>
+    </NewItemPage>
   );
 };
 

@@ -99,13 +99,10 @@ test("facts in an older format are read again, but keep where the device is and 
   const file = `${path}.state/devices/home-ap-1.json`;
   const kept = { address: "10.0.0.9", hostKey: { type: "ssh-ed25519", key: "K" } };
   // An older format, the store's or from before it: read again, found meanwhile.
-  for (const older of [{ format: 3, value: facts }, { ...facts, format: 3 }, facts]) {
+  for (const older of [{ format: 3, value: facts }, { ...facts, format: 4 }, facts]) {
     writeFileSync(file, JSON.stringify(older));
     t.like(readFacts(nodePlatform, path, ["home-ap-1"])["home-ap-1"], { readAt: 0, ...kept });
   }
-  // The last format before the store is today's, as written then.
-  writeFileSync(file, JSON.stringify({ ...facts, format: 4 }));
-  t.like(readFacts(nodePlatform, path, ["home-ap-1"])["home-ap-1"], { readAt: 5, ...kept });
 });
 
 test("an apply's write of the schema alone keeps the pinned key, MACs and address", (t) => {

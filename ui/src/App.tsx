@@ -1,4 +1,4 @@
-import { Alert, AppShell, Badge, Burger, Button, Center, Divider, Group, NavLink, Paper, PasswordInput, Skeleton, Stack, Text, ThemeIcon } from "@mantine/core";
+import { Alert, AppShell, Badge, Box, Burger, Button, Center, Divider, Group, NavLink, Paper, PasswordInput, Skeleton, Stack, Text, ThemeIcon } from "@mantine/core";
 import { Hint } from "./kit/Hint";
 import { useDisclosure } from "@mantine/hooks";
 import { IconChevronLeft, IconLogout, IconSettings, IconTopologyStar3 } from "@tabler/icons-react";
@@ -14,7 +14,6 @@ import {
   RouterProvider,
   useLocation,
   useNavigate,
-  useParams,
   useRouteError,
 } from "react-router";
 import { useIntent } from "./data/intent";
@@ -49,19 +48,17 @@ const SaveBar = () => {
     <Group gap="xs" wrap="nowrap">
       <ProblemsButton />
       {note ? (
-        <>
-          <Hint label={note.text} width={320}>
-            <Text size="sm" c={note.color} visibleFrom="sm" maw={260} truncate tabIndex={0}>
+        <Hint label={note.text} width={320}>
+          <Text size="sm" c={note.color} maw={260} truncate tabIndex={0} aria-label={note.text}>
+            <Box component="span" visibleFrom="sm">
               {note.text}
-            </Text>
-          </Hint>
-          {/* On a phone, too little room for the reason: the word, the reason on a tap. */}
-          <Hint label={note.text} width={260}>
-            <Text size="sm" c={note.color} hiddenFrom="sm" tabIndex={0} aria-label={note.text}>
+            </Box>
+            {/* On a phone, too little room for the reason: the word, the reason on a tap. */}
+            <Box component="span" hiddenFrom="sm">
               {note.short}
-            </Text>
-          </Hint>
-        </>
+            </Box>
+          </Text>
+        </Hint>
       ) : (
         dirty &&
         valid && (
@@ -315,12 +312,6 @@ const PageError = ({ inShell = false }: { inShell?: boolean }) => {
   );
 };
 
-/** An old address: the same page under its new one. */
-const MovedTo = ({ base }: { base: string }) => {
-  const rest = useParams()["*"];
-  return <Navigate to={rest ? `${base}/${rest}` : base} replace />;
-};
-
 const router = createHashRouter([
   {
     path: "/",
@@ -336,22 +327,7 @@ const router = createHashRouter([
           ...statusPages.map((page) => ({ path: ["clients", "devices"].includes(page.id) ? `${page.id}/*` : page.id, element: <page.Page /> })),
           { path: "settings", element: <Navigate to="/settings/internet" replace /> },
           ...settingsPages.map((page) => ({ path: `settings/${page.id}/*`, element: <page.Page /> })),
-          // Apply was a page: it is the sheet over the Overview now.
-          { path: "apply", element: <Navigate to="/overview?apply" replace /> },
-          // Settings were at the top before their mode: /internet/0 is a line's settings, /internet itself its status.
-          ...["system", "networks", "firewall", "vpn", "dns", "hardware", "internet", "wifi"].map((id) => ({ path: `${id}/*`, element: <MovedTo base={`/settings/${id}`} /> })),
-          { path: "general/*", element: <MovedTo base="/settings/system" /> },
-          // The catalog was its own page, named Fixes.
-          { path: "fixes", element: <Navigate to="/settings/system/patches" replace /> },
-          { path: "fixes/*", element: <Navigate to="/settings/system/patches" replace /> },
-          // Old addresses: General is System, SSIDs and Radios are Wi-Fi's tabs.
-          { path: "ssids/*", element: <MovedTo base="/settings/wifi" /> },
-          { path: "radios/*", element: <MovedTo base="/settings/wifi/radios" /> },
-          // Performance was the line and the air: each has its own page now.
-          { path: "performance", element: <Navigate to="/internet" replace /> },
-          // Status's tabs were under the Overview: each is its own page now.
-          ...["clients", "devices", "activity", "internet", "wifi"].map((tab) => ({ path: `overview/${tab}`, element: <Navigate to={`/${tab}`} replace /> })),
-          { path: "*", element: <Navigate to="overview" replace /> },
+          { path: "*", element: <Navigate to="/overview" replace /> },
         ],
       },
     ],

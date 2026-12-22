@@ -13,10 +13,10 @@ import { Intent } from "../../../src/intent/schema";
 import { namePattern } from "../../../src/intent/validators";
 import type { Candidate, Inspected } from "../../../src/discover";
 import { useAdopt, useCandidates, useInspect } from "../data/discover";
-import { ago, bandsOf, modelOf, portsOf } from "../facts";
+import { ago, bandsOf, portsOf } from "../facts";
 import { useDraft, useDraftValue } from "../form/draft";
 import { EmptyState, Section, SettingRow, SettingsPage } from "../kit/layout";
-import { dropbearKeyName } from "../../../src/sshFingerprint";
+import { DeviceIdentity } from "./DeviceIdentity";
 
 const roles = [
   { value: "access-point", label: "Access point" },
@@ -90,37 +90,24 @@ const Found = ({
   return (
     <>
       <Section title="Found" description={`Read from ${device.address}; nothing on it has changed.`}>
-        <SettingRow label="Model">
-          <Text size="sm" c="dimmed">{modelOf(device.schema)}</Text>
-        </SettingRow>
-        <SettingRow label="OpenWrt">
-          <Text size="sm" c="dimmed">{device.schema.version}</Text>
-        </SettingRow>
-        <SettingRow label="Ports">
-          <Text size="sm" c="dimmed" ff="monospace">
-            {[...ports.wan.map((p) => `${p} (internet)`), ...ports.lan, ...ports.usb.map((p) => `${p} (USB)`)].join(", ") || "—"}
-          </Text>
-        </SettingRow>
-        <SettingRow label="Wi-Fi">
-          <Text size="sm" c="dimmed">{bands.length ? bands.join(", ") : "None"}</Text>
-        </SettingRow>
-        <SettingRow label="MAC" description="What the router knows it by.">
-          <Text size="sm" c="dimmed" ff="monospace">
-            {device.macs.join(", ") || "—"}
-          </Text>
-        </SettingRow>
-        <SettingRow
-          label="Host key"
-          description={
-            device.hostKey
-              ? `Adding trusts this key from now on. To be sure it is your device, compare it with what its console prints for: dropbearkey -y -f /etc/dropbear/dropbear_${dropbearKeyName(device.hostKey.type)}_host_key`
-              : "Its key was not recorded."
-          }
+        <DeviceIdentity
+          device={device}
+          macNote="What the router knows it by."
+          keyLabel="Host key"
+          keyNote="Adding trusts this key from now on. To be sure it is your device, compare it with what its console prints for:"
         >
-          <Text size="sm" c="dimmed" ff="monospace" style={{ wordBreak: "break-all" }}>
-            {device.fingerprint ?? "—"}
-          </Text>
-        </SettingRow>
+          <SettingRow label="OpenWrt">
+            <Text size="sm" c="dimmed">{device.schema.version}</Text>
+          </SettingRow>
+          <SettingRow label="Ports">
+            <Text size="sm" c="dimmed" ff="monospace">
+              {[...ports.wan.map((p) => `${p} (internet)`), ...ports.lan, ...ports.usb.map((p) => `${p} (USB)`)].join(", ") || "—"}
+            </Text>
+          </SettingRow>
+          <SettingRow label="Wi-Fi">
+            <Text size="sm" c="dimmed">{bands.length ? bands.join(", ") : "None"}</Text>
+          </SettingRow>
+        </DeviceIdentity>
       </Section>
       {device.openLogin && (
         <Alert color="orange" title="Open to anyone on your network">

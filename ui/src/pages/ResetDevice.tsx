@@ -3,12 +3,11 @@
 // address would show too. Reading it trusts nothing; the fingerprint,
 // compared with its console, is the check, and only confirming it takes the
 // device back under its own name (src/discover.ts readopt).
-import { Alert, Button, Group, Text, TextInput } from "@mantine/core";
+import { Alert, Button, Group, TextInput } from "@mantine/core";
 import { useState } from "react";
 import { useInspectReset, useReadopt } from "../data/discover";
-import { modelOf } from "../facts";
 import { Section, SettingRow } from "../kit/layout";
-import { dropbearKeyName } from "../../../src/sshFingerprint";
+import { DeviceIdentity } from "./DeviceIdentity";
 
 /** A read that failed on the key, not on the link. */
 export const keyRefused = (error: string) => /host key/i.test(error);
@@ -46,24 +45,12 @@ export const ResetDevice = ({ name, address, known }: { name: string; address?: 
       </SettingRow>
       {device && (
         <>
-          <SettingRow label="Model">
-            <Text size="sm" c="dimmed">{modelOf(device.schema)}</Text>
-          </SettingRow>
-          <SettingRow label="MAC" description="Which device it says it is: a device reports its own, so the fingerprint is the check.">
-            <Text size="sm" c="dimmed" ff="monospace">{device.macs.join(", ") || "—"}</Text>
-          </SettingRow>
-          <SettingRow
-            label="New host key"
-            description={
-              device.hostKey
-                ? `Compare it with what its console prints for: dropbearkey -y -f /etc/dropbear/dropbear_${dropbearKeyName(device.hostKey.type)}_host_key`
-                : "Its key was not recorded."
-            }
-          >
-            <Text size="sm" c="dimmed" ff="monospace" style={{ wordBreak: "break-all" }}>
-              {device.fingerprint ?? "—"}
-            </Text>
-          </SettingRow>
+          <DeviceIdentity
+            device={device}
+            macNote="Which device it says it is: a device reports its own, so the fingerprint is the check."
+            keyLabel="New host key"
+            keyNote="Compare it with what its console prints for:"
+          />
           <SettingRow
             label={`The fingerprints match: take it back as ${name}`}
             description="Not the same? Leave it: nothing is trusted, and the old key stays on record."

@@ -76,6 +76,7 @@ test("a site's invitation carries what the other needs, and reads back the same"
   t.is(invite.endpoint, "home.duckdns.org:51821");
   t.deepEqual(decodeInvite(encodeInvite(invite)), invite);
   t.throws(() => decodeInvite("hello"), { message: /onc-site:/ });
+  for (const damaged of ["onc-site:zzz", encodeInvite(invite).slice(0, -9), "onc-site:"]) t.throws(() => decodeInvite(damaged), { message: /Not a whole invitation/ }, damaged);
 });
 
 test("netifd is checked only for a protocol it may not know", (t) => {

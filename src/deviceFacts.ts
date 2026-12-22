@@ -43,17 +43,11 @@ const devicesDir = (intentPath: string) => stateLayout(intentPath).devices;
  */
 const factsFormat = 6;
 
-/** Format 4, written before the store as the facts themselves with a `format` beside them. */
-const beforeStore = 4;
-
 const factsKeyAt = (path: string): StoreKey<DeviceFacts> => ({
   path,
   schema: factsSchema,
   format: factsFormat,
-  upgrade: (stored) => {
-    const flat = stored as { format?: unknown } | undefined;
-    return flat && typeof flat === "object" && flat.format === beforeStore ? stored : { ...flat, readAt: 0 };
-  },
+  upgrade: (stored) => ({ ...(stored as object | undefined), readAt: 0 }),
 });
 
 /**
