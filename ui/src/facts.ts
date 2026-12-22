@@ -1,6 +1,6 @@
 // Device facts (what each device is, as last read), put in words for the
 // pages and hints that show them. Facts only ever inform: nothing the user
-// sets depends on them (CLAUDE.md, "Reading devices").
+// sets depends on them (internal/architecture.md, "Facts, status, store").
 import type { DeviceSchema } from "../../src/deviceSchema";
 import type { Intent } from "../../src/intent/schema";
 import type { FactsByDevice } from "./data/api";

@@ -4,7 +4,7 @@
 // finds a device renews them (the status collector's too), a page that shows
 // them asks for the stale ones (missing, or older than a day), and an apply
 // refreshes them as it reads the devices. No config values are kept: device
-// UCI holds Wi-Fi keys. See CLAUDE.md, "Reading devices".
+// UCI holds Wi-Fi keys. See internal/architecture.md, "Facts, status, store".
 import { z } from "zod";
 import { deviceSchemaSchema } from "./deviceSchema";
 import { Platform } from "./platform";

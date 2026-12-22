@@ -1,4 +1,4 @@
-// This app's own updates, where it runs on a router (docs/design/release-plan.md,
+// This app's own updates, where it runs on a router (internal/design/release-plan.md,
 // "Updating the app"). apk knows: `apk policy` lists the version installed
 // and those its feeds offer (from the index it last fetched, so no network),
 // and `apk version -t` orders them as apk does (a dev build's `_p` suffix

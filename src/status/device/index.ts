@@ -1,8 +1,8 @@
 // What one device is doing now, read in one round trip: the same `ubus call`s
 // LuCI's status pages make, run over SSH for now. Their JSON is exactly what
 // ubus over HTTPS will return once the read-only monitor login exists, so
-// these parsers stay and only the transport changes (CLAUDE.md, "Reading
-// devices"). Parsing is defensive: a field a release lacks is left out, never
+// these parsers stay and only the transport changes (internal/architecture.md, "Facts,
+// status, store"). Parsing is defensive: a field a release lacks is left out, never
 // an error. Nothing here prints a config value.
 import { Probe, notRunning, runProbes } from "../../deviceProbes";
 import type { Session } from "../../platform";
