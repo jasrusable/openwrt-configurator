@@ -341,7 +341,7 @@ export const needWords = (need: PlanNeed) =>
     : need.kind === "drift"
     ? `Applying replaces ${plural(need.count, "change")} made on ${need.device} since the last apply.`
     : need.kind === "feeds"
-    ? `${need.device} needs new packages, and OpenWrt's package feeds did not answer it in time. If it has no internet, the apply stops before changing anything.`
+    ? `${need.device}'s packages change, and its package feeds did not give them within a few seconds. If it has no internet, or a feed you added is down, the apply stops before changing anything.`
     : need.needKb > need.freeKb
       ? `${need.device} has ${mib(need.freeKb)} of flash free, and its new packages take about ${mib(need.needKb)}: they do not fit.`
       : `The new packages take about ${mib(need.needKb)} of the ${mib(need.freeKb)} of flash ${need.device} has free.`;

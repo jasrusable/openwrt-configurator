@@ -1,19 +1,10 @@
-// The apply buttons' label (header and sheet): what the button does, with the
-// number of changes waiting in small text beneath it.
+// The header's apply button's label: what it does, with the number of changes
+// waiting in small text beneath it.
 import { Stack, Text } from "@mantine/core";
 import { applyActionLabel } from "./pending";
 
-export const ApplyLabel = ({
-  count,
-  running = false,
-  opensSheet = false,
-}: {
-  count: number | undefined;
-  running?: boolean;
-  /** The header's button, which opens the sheet rather than applying. */
-  opensSheet?: boolean;
-}) => {
-  const { title, detail } = applyActionLabel(count, running, opensSheet);
+export const ApplyLabel = ({ count }: { count: number | undefined }) => {
+  const { title, detail } = applyActionLabel(count);
   return detail ? (
     <Stack gap={0} align="flex-start" style={{ lineHeight: 1.05 }}>
       <span>{title}</span>

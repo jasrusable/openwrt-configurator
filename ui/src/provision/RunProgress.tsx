@@ -4,7 +4,8 @@
 import { Badge, Group, Loader, Text } from "@mantine/core";
 import { IconCheck } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import type { DeviceStep } from "../../../src/applyEvents";
+import { waitsForImages, type DeviceStep } from "../../../src/applyEvents";
+import { where } from "../../../src/intent/places";
 import type { ProvisionInfo } from "../data/api";
 import { Section, SettingRow } from "../kit/layout";
 import { progressOf } from "./progress";
@@ -53,6 +54,9 @@ export const DeviceSteps = ({ step }: { step: DeviceStep }) => {
 const promise = (info: ProvisionInfo, serverNow: number) => {
   const { window, devices } = info.progress;
   const steps = Object.values(devices);
+  if (waitsForImages(info.progress)) {
+    return { label: "Waiting for firmware images", detail: `Nothing has changed on your devices yet. To stop waiting: ${where("firmware")}.` };
+  }
   if (!window) return { label: "Getting ready", detail: "Nothing has changed on your devices yet." };
   const backBy = `If you lose this page, wait: every device is back on its previous settings by ${timeOfDay(window.restoredBy)} at the latest.`;
   if (steps.some((s) => s === "rolling-back" || s === "recovering")) {

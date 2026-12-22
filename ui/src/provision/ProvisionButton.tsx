@@ -36,7 +36,7 @@ export const ProvisionButton = ({ quiet = false }: { quiet?: boolean }) => {
         title={tip}
         onClick={sheet.open}
       >
-        <ApplyLabel count={count} running={running} opensSheet />
+        {running ? status?.short : <ApplyLabel count={count} />}
       </Button>
     </Group>
   );

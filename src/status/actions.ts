@@ -15,7 +15,7 @@ import { read, stateLayout, StoreKey, tryWrite } from "../store";
 import { loadSettings } from "../settings";
 import { provisionableDevices } from "../apply/provisionConfig";
 import { readEach } from "../readEach";
-import { applyRunning } from "../apply/job";
+import { devicesBusy } from "../apply/job";
 import { withLock } from "../lock";
 import { shellQuote } from "../shell";
 import { DeviceView, restartable } from "./views";
@@ -35,7 +35,7 @@ export const onDevice = async <T>(
   timeoutMs: number,
   work: (session: Parameters<typeof runProbe>[0], state: () => ReturnType<typeof getOpenWrtState>) => Promise<Result<T, Problem>>
 ): Promise<Result<T, Problem>> => {
-  if (await applyRunning({ intentPath, files: platform }).catch(() => false)) {
+  if (await devicesBusy({ intentPath, files: platform }).catch(() => false)) {
     return fail("conflict", "An apply is running: try again when it has finished.");
   }
   const loaded = await loadSettings(intentPath, platform);

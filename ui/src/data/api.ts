@@ -244,6 +244,9 @@ export const loadProvision = () => getJson<ProvisionInfo>("api/provision", "Coul
 export const startUpgrade = ({ devices, acknowledged }: { devices?: string[]; acknowledged: Acknowledgements & { unapplied: boolean } }) =>
   postJson("api/firmware/upgrade", { ...(devices ? { devices } : {}), acknowledged }, "Could not start the upgrade.", intentVersion);
 
+/** Give up on an upgrade still waiting for its firmware images. */
+export const stopWaiting = () => postJson("api/provision/stop", {}, "Could not stop the upgrade.");
+
 /**
  * Start applying the saved file the reviewed plan was made from (its
  * `version`; refused if the file is another now), and with its `verify`

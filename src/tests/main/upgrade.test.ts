@@ -239,13 +239,37 @@ test("every image is requested before any flash; one ASU cannot build stops it a
       // ASU cannot build the router's.
       request: async (req: { method: "GET" | "POST"; url: string; json?: unknown }) =>
         req.method === "POST" && JSON.stringify(req.json).includes("nanopi")
-          ? { status: 500, headers: {}, body: "package wpad-mesh-mbedtls not found" }
+          ? { status: 500, headers: {}, body: JSON.stringify({ detail: "package wpad-mesh-mbedtls not found" }) }
           : platform.http.request(req),
     },
   });
   t.false(failing.ok);
   const said = !failing.ok ? failing.error.message : "";
-  t.regex(said, /^Nothing was flashed: an image could not be built\. friendlyarm,nanopi-r6s \(router\), OpenWrt 25\.12\.5: ASU build request failed: 500 package wpad-mesh-mbedtls not found$/);
+  t.regex(said, /^Nothing was flashed: an image could not be built\. friendlyarm,nanopi-r6s \(router\), OpenWrt 25\.12\.5: ASU refused the build \(status 500\): package wpad-mesh-mbedtls not found$/);
+});
+
+test("once one image cannot be built the others are not waited for; nor when asked to stop", async (t) => {
+  const image = (board: string): ImagePlan => ({ hash: board, version: "25.12.5", board, target: `t/${board}`, role: "access-point", packages: [], defaults: "", devices: [board] });
+  let clock = 0;
+  const platform = {
+    ...nodePlatform,
+    sleep: async (ms: number) => void (clock += ms),
+    http: {
+      ...nodePlatform.http,
+      request: async ({ url: asked, json }: { method: string; url: string; json?: unknown }) => {
+        const answer = (status: number, body: unknown) => ({ status, headers: {}, body: JSON.stringify(body) });
+        if (asked.endsWith("/profiles.json")) return answer(200, { profiles: { bad: {}, slow: {} } });
+        return JSON.stringify(json ?? "").includes("t/bad") ? answer(400, { detail: "no" }) : answer(529, { detail: "full" });
+      },
+    },
+  };
+  const failing = await requestImages([image("bad"), image("slow")], platform);
+  t.is(!failing.ok && failing.error.message, "Nothing was flashed: an image could not be built. bad (bad), OpenWrt 25.12.5: ASU refused the build (status 400): no");
+  t.true(clock < 20_000);
+  clock = 0;
+  const stopped = await requestImages([image("slow")], platform, undefined, () => clock > 5_000);
+  t.regex(!stopped.ok ? stopped.error.message : "", /^Stopped, as you asked, before any device was touched/);
+  t.true(clock < 20_000);
 });
 
 test("keep-self: the app's own package kept, a one-shot reinstall at first boot, and its directory, feed and key in sysupgrade's keep list", (t) => {

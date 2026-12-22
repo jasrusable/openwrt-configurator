@@ -19,7 +19,10 @@ import { readEach } from "../readEach";
 import { err, ok, Result } from "../result";
 import { FirmwareStep } from "../applyEvents";
 import { readReleases } from "./releases";
-import { requestImages, upgradeEach, UpgradeDeps } from "./upgrade";
+import { requestImages, stoppedAsAsked, upgradeEach, UpgradeDeps } from "./upgrade";
+import { stopAsked } from "../apply/job";
+import { lockFresh } from "../lock";
+import { stateLayout } from "../store";
 import { UpgradePlan, upgradePlan, UpgradeStep } from "./upgradePlan";
 import { firmwareRows, FirmwareRow } from "./target";
 import { forgetUpgrading, noteUpgrading } from "./self";
@@ -159,36 +162,48 @@ export const upgradeFirst = async ({
   // session is local), and whether this machine is one of its Wi-Fi clients.
   // One that cannot be read now could not be upgraded either.
   const onDevice = onDeviceOf(intentPath, plan, platform);
-  const mine = await ownMacs(platform);
-  const seen = await Promise.all(
-    draft.steps.map(async ({ device }) => ({
-      device,
-      read: await onDevice(device, 30_000, async (session) => ({
-        local: !!session.local,
-        stations: session.local ? [] : await stationsOf(session),
-      })),
-    }))
-  );
-  const unreached = seen.flatMap(({ device, read }) => (read.ok ? [] : [`${device} could not be reached (${read.error.message})`]));
-  if (unreached.length) return fail("unreachable", `Nothing was flashed: ${unreached.join("; ")}.`);
-  const reads = seen.flatMap(({ device, read }) => (read.ok ? [{ device, ...read.value }] : []));
-  const upgrade = planWith({
-    host: reads.find((r) => r.local)?.device,
-    viaWifi: reads.filter((r) => r.stations.some((mac) => mine.includes(mac))).map((r) => r.device),
-  });
-  const stranding = refusalOf(upgrade, acks);
-  if (stranding) return err(stranding);
+  const seeDevices = async (): Promise<Result<UpgradePlan, Problem>> => {
+    const mine = await ownMacs(platform);
+    const seen = await Promise.all(
+      draft.steps.map(async ({ device }) => ({
+        device,
+        read: await onDevice(device, 30_000, async (session) => ({
+          local: !!session.local,
+          stations: session.local ? [] : await stationsOf(session),
+        })),
+      }))
+    );
+    const unreached = seen.flatMap(({ device, read }) => (read.ok ? [] : [`${device} could not be reached (${read.error.message})`]));
+    if (unreached.length) return fail("unreachable", `Nothing was flashed: ${unreached.join("; ")}.`);
+    const reads = seen.flatMap(({ device, read }) => (read.ok ? [{ device, ...read.value }] : []));
+    const plan = planWith({
+      host: reads.find((r) => r.local)?.device,
+      viaWifi: reads.filter((r) => r.stations.some((mac) => mine.includes(mac))).map((r) => r.device),
+    });
+    const stranding = refusalOf(plan, acks);
+    return stranding ? err(stranding) : ok(plan);
+  };
+  const planned = await seeDevices();
+  if (!planned.ok) return planned;
+  const upgrade = planned.value;
   // This app's own device: kept through its flash from where its settings are.
   const flashesSelf = upgrade.steps.some((step) => step.host);
   const appDir = flashesSelf ? await absoluteDir(platform, dirname(intentPath)) : undefined;
   if (flashesSelf && !appDir) return fail("internal", `Nothing was flashed: where ${intentPath} is could not be told, to keep it through the upgrade.`);
   upgrade.steps.forEach((s) => report(s.device, "building"));
   log(`Building ${upgrade.images.length} image${upgrade.images.length === 1 ? "" : "s"} on OpenWrt's build server…`);
-  const images = await requestImages(upgrade.images, platform, log);
-  if (!images.ok) {
+  const images = await requestImages(upgrade.images, platform, log, () => stopAsked(intentPath, platform));
+  const unflashed = (why: Problem) => {
     upgrade.steps.forEach((s) => report(s.device, "failed"));
-    return images;
-  }
+    return err(why);
+  };
+  if (!images.ok) return unflashed(images.error);
+  // That can take over an hour: this machine may be on another device's Wi-Fi by now.
+  const still = await seeDevices();
+  if (!still.ok) return unflashed(still.error);
+  // A Status action was allowed meanwhile: one under way ends first.
+  while (lockFresh(platform, stateLayout(intentPath).actionLock)) await platform.sleep(1000);
+  if (stopAsked(intentPath, platform)) return unflashed(stoppedAsAsked);
   const run = await upgradeEach({
     steps: upgrade.steps,
     images: images.value,

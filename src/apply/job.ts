@@ -29,8 +29,9 @@
 // planning refuses a device whose watchdog of another run is still alive
 // (apply/plan.ts), so no snapshot is restored over a later change.
 import { z } from "zod";
-import { ApplyProgress, parseEvents, progressOf } from "../applyEvents";
+import { ApplyProgress, parseEvents, progressOf, waitsForImages } from "../applyEvents";
 import { appliedExits, appliedWithProblemsExit } from "./outcome";
+import { where } from "../intent/places";
 import { holderOf, LockFiles, lockFresh, releaseLock, takeLock } from "../lock";
 import { Platform } from "../platform";
 import { canonical } from "../json";
@@ -85,6 +86,8 @@ export const jobFiles = (dir: string) => ({
   /** The reviewed plan's state hashes, which the run checks before arming (`provision --verify`). */
   verify: `${dir}/provision.verify.json`,
   applied: `${dir}/provision.applied.json`,
+  /** There once the run was asked to stop waiting for its images (`stopWaiting`). */
+  stop: `${dir}/provision.stop`,
 });
 
 export const jobPaths = (intentPath: string) => jobFiles(stateLayout(intentPath).root);
@@ -231,11 +234,36 @@ export const jobProgress = (intentPath: string, files: Pick<Platform, "readTextF
  * all before it touches a device, and that can take over an hour
  * (src/buildImage.ts), so devices are still read meanwhile.
  */
-export const onlyBuilding = (intentPath: string, files: Pick<Platform, "readTextFile">): boolean => {
-  const { firmware = {}, devices, outcome } = jobProgress(intentPath, files);
-  const steps = Object.values(firmware);
-  return !outcome && steps.length > 0 && steps.every((step) => step === "building") && Object.keys(devices).length === 0;
+export const onlyBuilding = (intentPath: string, files: Pick<Platform, "readTextFile">): boolean => waitsForImages(jobProgress(intentPath, files));
+
+type Ask = { intentPath: string; files: JobFiles; now?: () => number };
+
+/** Whether a run is changing devices, or about to: nothing else may touch them. One only waiting for its images is not. */
+export const devicesBusy = async (ask: Ask) => (await applyRunning(ask)) && !onlyBuilding(ask.intentPath, ask.files);
+
+/** Why another run cannot start now, if it cannot: what the one going is doing. */
+export const whyBusy = async (ask: Ask): Promise<string | undefined> =>
+  !(await applyRunning(ask))
+    ? undefined
+    : onlyBuilding(ask.intentPath, ask.files)
+      ? `An upgrade is waiting for its firmware images: wait for it, or stop it (${where("firmware")}).`
+      : "Settings are being applied: try again once that has finished.";
+
+/**
+ * Ask an upgrade to stop, while it only waits for its images. A file the wait
+ * itself looks for, never a signal: one sent as the images come in could end
+ * the run with a device half upgraded.
+ */
+export const stopWaiting = async (ask: Ask): Promise<Result<void, Problem>> => {
+  if (!(await applyRunning(ask)) || !onlyBuilding(ask.intentPath, ask.files)) {
+    return err(problem("conflict", "No upgrade is waiting for its images: one that has begun is not stopped partway."));
+  }
+  ask.files.writeFileAtomic(jobPaths(ask.intentPath).stop, "", 0o600);
+  return ok(undefined);
 };
+
+/** Whether the run was asked to stop waiting. */
+export const stopAsked = (intentPath: string, files: Pick<Platform, "modifiedAt">) => files.modifiedAt(jobPaths(intentPath).stop) !== undefined;
 
 /** A file's JSON, key order aside (the file is rewritten on every save); undefined if it does not parse. */
 const canonicalFile = (text: string | undefined) => {
@@ -274,8 +302,6 @@ export const provisionStatus = async ({
   };
 };
 
-const busy = "Settings are already being applied.";
-
 type ClaimOptions = {
   intentPath: string;
   files: JobFiles & Pick<Platform, "sha256">;
@@ -304,7 +330,7 @@ const claim = async ({ intentPath, files, now, source = intentPath, undo = false
   keepStatePrivate(files, intentPath);
   const runId = `${now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   if (!(await takeLock(files, paths.lock, runId, (holder, since) => holderGone(files, paths.dir, holder, since, now), now))) {
-    return err(problem("conflict", busy));
+    return err(problem("conflict", (await whyBusy({ intentPath, files, now })) ?? "Settings are already being applied."));
   }
   const refused = (why: Problem) => (releaseLock(files, paths.lock, runId), err(why));
   if (lockFresh(files, stateLayout(intentPath).actionLock, now)) {
@@ -315,7 +341,7 @@ const claim = async ({ intentPath, files, now, source = intentPath, undo = false
   }
   const prepared = prepare?.() ?? ok(undefined);
   if (!prepared.ok) return refused(prepared.error);
-  [paths.events, paths.outcome, paths.log, paths.verify].forEach((path) => files.removeFile(path));
+  [paths.events, paths.outcome, paths.log, paths.verify, paths.stop].forEach((path) => files.removeFile(path));
   if (verify) files.writeFileAtomic(paths.verify, JSON.stringify(verify), 0o600);
   files.writeFileAtomic(paths.snapshot, files.readTextFile(source), 0o600);
   const startedAt = now();

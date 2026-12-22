@@ -60,6 +60,13 @@ const restoreAllowanceSeconds = 60;
 /** How long the package feeds may take to answer: a slow device's do, well within a command's own limit (platform.ts). */
 const feedsSeconds = 75;
 
+/** What a run needs its package feeds for, in words. */
+const feedsNeededFor = ({ adding, removing }: { adding: string[]; removing: string[] }) =>
+  [
+    ...(adding.length ? [`it is to install ${adding.join(", ")}`] : []),
+    ...(removing.length ? [`it is to remove ${removing.join(", ")}, fetched first so a rollback can put them back`] : []),
+  ].join("; ");
+
 /** Unique per device: several devices are armed within the same second. */
 const newRunId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -140,19 +147,22 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
 
     // Refused here, before anything changes, rather than with the flash full
     // halfway through apk add (a small-flash device and a role's packages).
+    // Or with no package feed to get them from: what it removes, too, is
+    // fetched first, for a rollback to put back.
     const adding = packagesToAdd({ state, installedPackages });
-    if (adding.length > 0) {
+    if (adding.length + packagesToRemove.length > 0) {
       const space = await runProbe(ssh, packageSpace({ add: adding, remove: packagesToRemove, seconds: feedsSeconds }));
       if (space === "no-feeds") {
         return err(
           failure(
-            `${hostname} needs new packages (${adding.join(", ")}) and could not get them from OpenWrt's package feeds: check that it has internet and DNS. Nothing was changed.`
+            `${hostname} could not reach its package feeds, or they lack a package: ${feedsNeededFor({ adding, removing: packagesToRemove })}. ` +
+              "Check that it has internet and DNS now (not only once these settings are applied), that any feed you added works, and the names of any packages you added. Nothing was changed."
           )
         );
       }
       if (!space) {
         console.warn(`  ${hostname}: could not work out what the new packages take of the flash; installing without checking.`);
-      } else if (space.needKb > space.freeKb) {
+      } else if (adding.length > 0 && space.needKb > space.freeKb) {
         const mib = (kb: number) => `${(kb / 1024).toFixed(1)} MiB`;
         return err(
           failure(

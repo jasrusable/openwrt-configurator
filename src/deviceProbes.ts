@@ -227,7 +227,7 @@ export const packageSpace = ({
   command: [
     "apk update < /dev/null > /dev/null 2>&1 & p=$!",
     `n=0; while kill -0 $p 2> /dev/null && [ $n -lt ${seconds} ]; do sleep 1; n=$((n+1)); done`,
-    `if kill -9 $p 2> /dev/null; then echo ${feedsMark} slow; else`,
+    `if kill -9 $p 2> /dev/null; then wait $p 2> /dev/null; echo ${feedsMark} slow; else`,
     `wait $p && echo ${feedsMark} ok || echo ${feedsMark} failed`,
     "apk add --simulate 2>&1 | tail -n 1",
     remove.length ? `apk del --simulate --rdepends ${remove.map(shellQuote).join(" ")} 2>&1 | tail -n 1` : "apk add --simulate 2>&1 | tail -n 1",
@@ -251,11 +251,10 @@ export const packageSpace = ({
 /**
  * These packages and all they depend on, whatever the device has already
  * (`apk add --simulate` leaves out what is installed); none where apk cannot
- * say (offline). With no index yet, as after a boot, `apk fetch` says nothing
- * and exits 0: fetched then, and asked again.
+ * say (offline). From the index as it is: `packageSpace`, before it, brought that up to date.
  */
 export const withDependencies = (packages: string[]): Probe<string[]> => ({
-  command: `deps() { apk fetch --simulate -R ${packages.map(shellQuote).join(" ")} 2>&1 | grep '^Downloading '; }; deps || { apk update >/dev/null 2>&1; deps; } || true`,
+  command: `apk fetch --simulate -R ${packages.map(shellQuote).join(" ")} 2>&1 | grep '^Downloading ' || true`,
   parse: ({ stdout }) => [...stdout.matchAll(/Downloading (\S+)-\d[^-\s]*-r\d+/g)].map((m) => m[1]),
 });
 

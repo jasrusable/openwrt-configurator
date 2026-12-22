@@ -8,10 +8,10 @@
 // planned from, and to be (or not be) the device this app runs on as
 // planned. The first failure stops it, the device's copy removed; the saved
 // settings are then applied to the devices already upgraded (cli/provision.ts).
-import { asuImageUrl } from "../buildImage";
+import { asuImageUrl, stoppedWaiting } from "../buildImage";
 import { FirmwareStep } from "../applyEvents";
 import { ExecResult, Platform, Session } from "../platform";
-import { fail, Problem } from "../problem";
+import { fail, Problem, problem } from "../problem";
 import { boardRelease } from "../release";
 import { attempt, err, messageOf, ok, Result } from "../result";
 import { buildOnAsu, ImagePlan } from "./builds";
@@ -30,9 +30,10 @@ const urlPattern = /^https:\/\/sysupgrade\.openwrt\.org\/store\/[A-Za-z0-9._/-]+
 export const requestImage = async (
   image: ImagePlan,
   platform: Pick<Platform, "http" | "sleep">,
-  log?: (line: string) => void
+  log?: (line: string) => void,
+  stopped?: () => boolean
 ): Promise<Requested> => {
-  const { build, sysupgrade } = await buildOnAsu({ image, platform, log });
+  const { build, sysupgrade } = await buildOnAsu({ image, platform, log, stopped });
   const requested = {
     url: asuImageUrl(build.bin_dir, sysupgrade.name),
     sha256: sysupgrade.sha256,
@@ -45,18 +46,33 @@ export const requestImage = async (
   return requested;
 };
 
-/** Every image at once; any that cannot be built is said, each with why, and none is flashed. */
+/** How a run asked to stop waiting ends (src/apply/job.ts stopWaiting). */
+export const stoppedAsAsked = problem("failed", "Stopped, as you asked, before any device was touched: nothing was flashed.");
+
+/**
+ * Every image at once. None is flashed when one cannot be built, so the rest
+ * are not waited for then (another hour, perhaps); nor once `stopped`.
+ */
 export const requestImages = async (
   images: ImagePlan[],
   platform: Pick<Platform, "http" | "sleep">,
-  log?: (line: string) => void
+  log?: (line: string) => void,
+  stopped: () => boolean = () => false
 ): Promise<Result<Record<string, Requested>, Problem>> => {
-  const each = await Promise.all(images.map((image) => attempt(() => requestImage(image, platform, log), messageOf)));
+  let cannot = false;
+  const each = await Promise.all(
+    images.map(async (image) => {
+      const outcome = await attempt(() => requestImage(image, platform, log, () => cannot || stopped()), messageOf);
+      if (!outcome.ok) cannot = true;
+      return outcome;
+    })
+  );
+  if (stopped()) return err(stoppedAsAsked);
   const failed = images.flatMap((image, i) => {
     const outcome = each[i];
-    return outcome.ok ? [] : [`${image.board} (${image.devices.join(", ")}), OpenWrt ${image.version}: ${outcome.error}`];
+    return outcome.ok || outcome.error === stoppedWaiting ? [] : [`${image.board} (${image.devices.join(", ")}), OpenWrt ${image.version}: ${outcome.error}`];
   });
-  if (failed.length) return fail("failed", `Nothing was flashed: ${failed.length === 1 ? "an image" : "images"} could not be built. ${failed.join(" ")}`);
+  if (failed.length) return fail("failed", `Nothing was flashed: ${failed.length === 1 ? "an image" : "images"} could not be built. ${failed.join("\n")}`);
   return ok(Object.fromEntries(each.flatMap((outcome, i) => (outcome.ok ? [[images[i].hash, outcome.value] as const] : []))));
 };
 

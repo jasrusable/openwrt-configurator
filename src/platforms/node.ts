@@ -38,6 +38,12 @@ const transientCodes = new Set([
   "ETIMEDOUT",
   "ECONNABORTED",
   "EAI_AGAIN",
+  // This machine offline for now: just woken, or changing networks (macOS says ENOTFOUND).
+  "ENOTFOUND",
+  "ENETDOWN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "ECONNREFUSED",
   "UND_ERR_SOCKET",
   "UND_ERR_CONNECT_TIMEOUT",
 ]);

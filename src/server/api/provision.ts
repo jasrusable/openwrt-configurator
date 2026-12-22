@@ -4,7 +4,7 @@
 // from the devices now (GET /api/apply/plan, src/applyPlan.ts).
 import { ApplyPlan } from "../../applyPlan";
 import { readApplyPlan } from "../../applyDiff";
-import { applyRunning, jobPaths, provisionStatus, startProvision } from "../../apply/job";
+import { jobPaths, provisionStatus, startProvision, stopWaiting, whyBusy } from "../../apply/job";
 import { diffIntent } from "../../intent/diff";
 import { lockoutReason } from "../../loginAccess";
 import { ApiContext, json, problemResponse, respond, Route, withBody } from "../router";
@@ -74,6 +74,11 @@ export const provisionRoutes = ({ intentPath, platform, now }: ApiContext): Rout
     }),
   },
   {
+    // An upgrade still waiting for its firmware images, given up on.
+    path: "/api/provision/stop",
+    POST: async () => respond(await stopWaiting({ intentPath, files: platform, now }), () => json(202, { stopping: true })),
+  },
+  {
     // Undo the last apply: the settings that were live before it, applied
     // again, with the checks a normal apply has. `restoreSettings` also
     // makes them the saved settings (the file replaced kept as a backup),
@@ -81,7 +86,8 @@ export const provisionRoutes = ({ intentPath, platform, now }: ApiContext): Rout
     // (and shows as changes to apply again).
     path: "/api/provision/undo",
     POST: withBody(async (input, request) => {
-      if (await applyRunning({ intentPath, files: platform })) return conflict("Settings are being applied.");
+      const busy = await whyBusy({ intentPath, files: platform });
+      if (busy) return conflict(busy);
       const previous = jobPaths(intentPath).previous;
       const restored = intentFileOrNothing(platform, previous);
       if (restored === undefined) {
@@ -116,7 +122,8 @@ export const provisionRoutes = ({ intentPath, platform, now }: ApiContext): Rout
     path: "/api/apply/plan",
     GET: async () => {
       // Not while an apply runs: it would log in to devices mid-change.
-      if (await applyRunning({ intentPath, files: platform })) return conflict("Settings are being applied.");
+      const busy = await whyBusy({ intentPath, files: platform });
+      if (busy) return conflict(busy);
       // Read before the plan: a save meanwhile makes the plan's version the
       // older one, so starting from it is refused rather than applying unreviewed settings.
       const version = versionOf(platform, intentPath);

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { main } from "../../cli";
 import { nodePlatform } from "../../platforms/node";
-import { applyRunning, jobEnding, jobPaths, jobRecordKey, provisionStatus, startProvision } from "../../apply/job";
+import { applyRunning, devicesBusy, jobEnding, jobPaths, jobRecordKey, provisionStatus, startProvision, stopAsked, stopWaiting, whyBusy } from "../../apply/job";
 import { read, stateLayout, write } from "../../store";
 import { tempDir } from "../helpers/tempDir";
 import { sampleIntentText } from "../helpers/fixtures";
@@ -59,6 +59,29 @@ const withIntent = () => {
 
 const status = (intentPath: string, m: ReturnType<typeof machine>) => provisionStatus({ intentPath, files: m.platform, now: m.now });
 const start = (intentPath: string, m: ReturnType<typeof machine>) => startProvision({ intentPath, files: m.platform, now: m.now });
+
+test("an upgrade is asked to stop only while it waits for its images; the next run starts unasked", async (t) => {
+  const m = machine();
+  const intentPath = withIntent();
+  const ask = { intentPath, files: m.platform, now: m.now };
+  t.is((await status(intentPath, m)).state, "idle");
+  t.false((await stopWaiting(ask)).ok, "nothing runs");
+  t.true((await start(intentPath, m)).started);
+  t.false((await stopWaiting(ask)).ok, "it has not said it waits");
+  t.true(await devicesBusy(ask));
+  const says = (...events: object[]) => writeFileSync(jobPaths(intentPath).events, events.map((e) => `${JSON.stringify({ at: 1, ...e })}\n`).join(""));
+  says({ device: "ap", firmware: "building" });
+  t.false(await devicesBusy(ask), "nothing touches the devices yet");
+  t.regex((await whyBusy(ask))!, /waiting for its firmware images/);
+  t.false(stopAsked(intentPath, m.platform));
+  t.true((await stopWaiting(ask)).ok);
+  t.true(stopAsked(intentPath, m.platform));
+  says({ device: "ap", firmware: "building" }, { device: "ap", firmware: "downloading" });
+  t.false((await stopWaiting(ask)).ok, "begun: not stopped partway");
+  m.run().exits(1);
+  t.true((await start(intentPath, m)).started);
+  t.false(stopAsked(intentPath, m.platform));
+});
 
 test("a run that applied makes the snapshot it took live, and says it succeeded", async (t) => {
   const m = machine();
@@ -141,7 +164,7 @@ test("one run at a time: requests while one runs, or several at once, start one"
   const intentPath = withIntent();
   const all = await Promise.all([1, 2, 3].map(() => start(intentPath, m)));
   t.is(all.filter((r) => r.started).length, 1, JSON.stringify(all));
-  t.deepEqual(all.filter((r) => !r.started).map((r) => r.reason), ["Settings are already being applied.", "Settings are already being applied."]);
+  t.deepEqual(all.filter((r) => !r.started).map((r) => r.reason), ["Settings are being applied: try again once that has finished.", "Settings are being applied: try again once that has finished."]);
   t.false((await start(intentPath, m)).started, "while it runs");
   m.run().exits(0);
   t.true((await start(intentPath, m)).started, "once it has ended");
@@ -255,7 +278,7 @@ test("provision <intent> from the command line is kept as the UI's job is: its l
   const m = machine();
   await start(intentPath, m);
   const both = { ...m.platform, onStop: () => {}, commandLineOf: async (pid: number) => (await m.platform.commandLineOf(pid)) ?? nodePlatform.commandLineOf(pid) };
-  await t.throwsAsync(() => main({ argv: ["provision", intentPath], platform: both }), { message: /already being applied/ });
+  await t.throwsAsync(() => main({ argv: ["provision", intentPath], platform: both }), { message: /Settings are being applied/ });
 });
 
 test("an apply keeps the live settings it replaces, when each was applied, and what it changed", async (t) => {

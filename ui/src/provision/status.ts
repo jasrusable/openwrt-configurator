@@ -1,5 +1,6 @@
 // Where the devices stand against the saved settings, in words: the Apply
 // button's tooltip, and Overview. The sheet lists the changes themselves.
+import { waitsForImages } from "../../../src/applyEvents";
 import type { ProvisionInfo } from "../data/api";
 
 export type ApplyStatus = {
@@ -15,6 +16,15 @@ export type ApplyStatus = {
 
 export const applyStatus = (info: ProvisionInfo): ApplyStatus => {
   const n = info.changes.length;
+  if (info.state === "running" && waitsForImages(info.progress)) {
+    return {
+      short: "Waiting for firmware…",
+      title: "Waiting for firmware images",
+      detail: "OpenWrt's build server is making them; nothing has changed on your devices yet.",
+      color: "blue",
+      pending: false,
+    };
+  }
   if (info.state === "running") {
     return {
       short: "Applying…",

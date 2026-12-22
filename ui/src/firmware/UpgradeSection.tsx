@@ -8,10 +8,10 @@
 // and releases it names: any other is ticked again.
 import { Alert, Anchor, Button, Checkbox, Group, Loader, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import type { FirmwareStep } from "../../../src/applyEvents";
+import { waitsForImages, type ApplyProgress, type FirmwareStep } from "../../../src/applyEvents";
 import { acknowledgementsOf, inFlashOrder, isFirmwareChoice, movingRows, type FirmwareRow } from "../../../src/firmware/target";
 import type { Intent } from "../../../src/intent/schema";
-import { useFirmwareRows, useStartUpgrade, useUpdates } from "../data/firmware";
+import { useFirmwareRows, useStartUpgrade, useStopWaiting, useUpdates } from "../data/firmware";
 import { UpdateDot } from "../kit/UpdateDot";
 import { Because } from "../form/fields/binding";
 import { missingKey } from "../../../src/firmware/firstBoot";
@@ -36,17 +36,26 @@ const stepWords: Record<FirmwareStep, string> = {
 
 const targetOf = (row: FirmwareRow) => (row.target.kind === "release" ? row.target.version : "");
 
+/** The run's own last words: its error whole, however many lines, else its last line. */
+const lastWords = (log: string) => {
+  const text = log.trim();
+  const error = text.lastIndexOf("\nError: ");
+  return error >= 0 ? text.slice(error + "\nError: ".length) : (text.split("\n").slice(-1)[0] ?? "");
+};
+
 /** Where each device is in the run, and how it ended. */
-const Progress = ({ steps, running, failed, log }: { steps: Record<string, FirmwareStep>; running: boolean; failed: boolean; log: string }) => {
-  const building = running && Object.values(steps).every((step) => step === "building");
-  const lastLine = log.trim().split("\n").slice(-1)[0];
+const Progress = ({ progress, running, failed, log }: { progress: ApplyProgress; running: boolean; failed: boolean; log: string }) => {
+  const steps = progress.firmware ?? {};
+  const building = running && waitsForImages(progress);
+  const stop = useStopWaiting();
+  const stopping = stop.isPending || stop.isSuccess;
   return (
     <Section
       title={running ? "Upgrading" : "Last upgrade"}
       description={
         running
           ? building
-            ? "Waiting for OpenWrt's build server: with a long queue, over an hour. Nothing changes on any device until every image is built."
+            ? undefined
             : "One device at a time; each is offline while it restarts."
           : failed
             ? undefined
@@ -63,15 +72,21 @@ const Progress = ({ steps, running, failed, log }: { steps: Record<string, Firmw
           </Group>
         </SettingRow>
       ))}
-      {building && lastLine && (
-        <Text size="sm" c="dimmed">
-          {lastLine}
-        </Text>
+      {building && (
+        <SettingRow
+          label="Waiting for OpenWrt's build server"
+          description={`${lastWords(log)}. With a long queue this can take over an hour. Nothing changes on any device until every image is built, and you can close this page.`}
+          error={stop.error ? stop.error.message : undefined}
+        >
+          <Button variant="default" size="xs" loading={stopping} onClick={() => stop.mutate()}>
+            Stop waiting
+          </Button>
+        </SettingRow>
       )}
       {failed && (
         <Alert color="red" title="The upgrade stopped">
           <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
-            {log.trim().split("\n").slice(-3).join("\n")}
+            {lastWords(log)}
           </Text>
         </Alert>
       )}
@@ -112,9 +127,11 @@ export const UpgradeSection = () => {
     : unapplied.length
       ? `Saved changes are not applied yet (${unapplied.map((c) => c.label.join(" › ")).join("; ")}): apply them first, reviewed, then upgrade.`
       : undefined;
-  const progress = steps && Object.keys(steps).length > 0 && (
-    <Progress steps={steps} running={running} failed={provision?.state === "failed"} log={provision?.log ?? ""} />
+  const progress = provision && steps && Object.keys(steps).length > 0 && (
+    <Progress key={provision.startedAt} progress={provision.progress} running={running} failed={provision.state === "failed"} log={provision.log} />
   );
+  // While it runs, what is under way; the next upgrade is asked for once it ends.
+  if (running && progress) return progress;
   if (!moving.length) {
     return (
       progress || (

@@ -12,7 +12,7 @@ import { loadConfigOrThrow } from "../loadConfig";
 import { lockoutReason } from "../loginAccess";
 import { provisionConfig } from "../apply/provisionConfig";
 import { appliedWithProblemsExit, partialExit, RunFailure, RunResult } from "../apply/outcome";
-import { applyRunning, beginRun, jobEnding } from "../apply/job";
+import { beginRun, jobEnding, whyBusy } from "../apply/job";
 import { isIntent } from "../intent/compile";
 import { parseConfigJson } from "../parseJson";
 import { chosenDevices, planAfterUpgrade, upgradeFirst } from "../firmware/run";
@@ -184,7 +184,8 @@ const commandLineRun = async (platform: CliContext["platform"], configPath: stri
 /** `--plan`: the change plan (src/applyPlan.ts), in words. */
 const printPlan = async (platform: CliContext["platform"], configPath: string) => {
   // Not while an apply runs: it would log in to devices mid-change.
-  if (await applyRunning({ intentPath: configPath, files: platform })) throw new Error("Settings are being applied: plan again once that has finished.");
+  const busy = await whyBusy({ intentPath: configPath, files: platform });
+  if (busy) throw new Error(busy);
   const plan = await readApplyPlan({ intentPath: configPath, platform, now: Date.now });
   if (!plan.ok) throw new Error(plan.error.message);
   console.log(planText(plan.value));
