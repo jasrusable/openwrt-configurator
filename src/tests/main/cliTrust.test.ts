@@ -93,9 +93,14 @@ test.serial("the device the app runs on, its address changed in the settings: fo
   const { platform } = stock({ key: false });
   const intentPath = join(tempDir("cli-trust"), "intent.json");
   writeFileSync(intentPath, JSON.stringify(sampleIntentJson()), { mode: 0o600 });
-  // A shell on itself shows no host key, so none is on record.
   writeFacts(platform, intentPath, { hostname: "home-ap-1", readAt: 1, address: "192.0.2.1", schema: { name: "zyxel,nwa50ax-pro", version: "25.12.5" } });
-  const here = { ...platform, isOwnAddress: (address: string) => address === "192.0.2.1" };
+  // A shell on itself shows no host key, so none is on record.
+  const elsewhere = join(tempDir("cli-trust"), "none");
+  const here: typeof platform = {
+    ...platform,
+    isOwnAddress: (address) => address === "192.0.2.1",
+    connect: (target) => platform.connect({ ...target, knownHostsFile: elsewhere }),
+  };
   const { plan } = await loadConfigOrThrow({ path: intentPath, platform: here });
   const moved = { ...plan, devices: plan.devices.filter((d) => d.hostname === "home-ap-1").map((d) => ({ ...d, ipaddr: "192.0.2.9" })) };
   const located = await withLocatedAddresses(moved, intentPath, here);
