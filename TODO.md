@@ -253,3 +253,19 @@ rpcd's `/ubus` and this app's web UI.
 
 - **One linked site's name that no longer resolves takes every site down** after a restart or an apply (netifd brings `sites` up only once every peer's name resolves; back by itself when the name is). One interface per site would fix it, but each needs a port of its own, which every other site must then dial: a choice, not a patch.
 - **A VPN provider's tunnel does not follow a line failover.** With several lines netifd pins the provider's address to the main line, and mwan3 leaves it alone. `nohostroute` alone did not free it in a container; needs `scripts/mwan3-test.sh` on a kernel with CONNMARK, or two real lines.
+
+## From the second whole-project review (2026-12-22)
+
+Each was reproduced; what is here was left out of 0.1.9 for its size or its rarity.
+
+- **The Windows binary cannot apply from the command line, and the UI loses an apply's progress:** both run `sh` and `ps`. Nobody has run the exe against a router. Say so in the docs, or replace the two.
+- **An upgrade of a two-WAN board's stock setup:** stock bridges both WAN ports into one line; the app uses the first (`sfp1` on a BPI-R3) unless the line names one. Hardware could ask.
+- **A restore, or a save, fails when the saved file's secrets cannot be decrypted** (a lost key, a damaged value). Moving the file away is the way out; writing over it in plain text must be asked first.
+- **The review understates package removals:** it lists the packages named, and `apk del --rdepends` takes what depends on them too (`removalCascade`, only a console warning today).
+- **An SSID only on 6 GHz in a country without it** is accepted and broadcast nowhere. Refusing it would make a saved file invalid: a warning.
+- **The mesh accepts channel 36 in the countries where it is a radar channel** (AM, BH, EC, TG).
+- **A line on VLAN 1 of a swconfig switch** saves, then fails at the plan (before any change).
+- **`provision --identity` is not used to find the devices,** only to apply to them.
+- **After a flash, words that are not quite right:** a device that answered once on its old release "came back on" it, and an x86 router is told OpenWrt builds no image for it (it publishes combined ones under `generic`).
+- **The collector's daily `apk update`, or a check for a new version, can meet an apply's apk,** which does not wait for the lock (exit 99).
+- **The feed is signed in a Docker image named by tag:** pin it by digest.

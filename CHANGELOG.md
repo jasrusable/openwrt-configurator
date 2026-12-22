@@ -8,15 +8,57 @@ Updating changes nothing on your devices until you apply.
 
 ## Unreleased
 
+Fixes from a second review of the whole app, each one checked by a second reader or in OpenWrt itself.
+
+### Before you update
+
+- A few settings that were accepted but did not work are now refused, and the app points at them: the router's own VPN address as its DNS server, a VPN provider's DNS server inside one of your networks' ranges, a static internet line inside remote access's range, and a router password over 100 bytes when it is the app's only way in (OpenWrt's SSH takes no longer one)
+
 ### Changed
 
 - Encrypted DNS: the automatic fallback is now Google when Cloudflare is the provider, and Cloudflare when Google is. It was Quad9, which fails some lookups. To keep Quad9, choose it as the fallback
 - Names looked up recently keep working when the DNS provider stops answering for a while: the router gives an answer that expired up to an hour ago, and asks for a new one behind it
+- The app on a router can change that router's own network range, which was refused or always rolled back
+- A network can use a DNS server on another network (a Pi-hole) with just a firewall rule for port 53, without access to all of it
+- Removing an internet line or a VPN provider says which networks will use the normal connection instead
+- A Wi-Fi network that is switched off may be on a band that is off too
+
+### Fixed
+
+- **On a router with two internet ports (Banana Pi R3 and R4, hEX S and others), the one not in use was joined to the home network with no firewall**: a provider's cable in it put the home network on the provider's side
+- **Blocking a device from the internet by its IPv4 address left its IPv6 open.** A device with a reserved address is now blocked on both, by its MAC address; for others, or a device that changes its MAC address, block its network
+- **On a router with a full flash, saving could cut the settings file short and say it was saved**
+- **An apply removed the settings that switch some devices' own hardware**: power over Ethernet passed on to another device (EdgeRouter X, hEX S), and a built-in DSL modem's line settings
+- Moving a firewall rule up or down was not in the review, which said there was nothing to apply
+- Firmware upgrades asked for the wrong variant's image on three devices (GL.iNet AR300M and AR750S, EnGenius ESR1750)
+- Two tabs saving at the same moment lost one of the saves, and one thing renamed in both was there twice
+- An access point lost during an apply could restart devices the apply had not touched yet
+- After a rolled-back password change, going back to the old password did nothing
+- A power cut just after an apply could lose files it had written, such as the authorized SSH keys
+- A device renamed to the name of one removed earlier could no longer be reached by the app
+- Some valid OpenVPN files were refused, and WireGuard files with their addresses or DNS servers on several lines lost all but the last
+- A linked site's devices got no answer from this router's DNS
+- Removing a network left the router asking a DNS server that was on it
+- 5 GHz did not start in countries that allow only narrow channels there, such as Guam and El Salvador
+- With several internet lines, Activity could say a line had dropped, or come back, when nothing had happened
+- A client's graph could show a huge spike after one missed read, and Status could stop updating when the clock was set back
+- When the app lost the router for a moment, the page was replaced by an error until it was reloaded
+- An upgrade that stopped halfway was shown as finished, and one that had flashed a device as having changed nothing
+- A service that could not be restarted from a device's page said nothing, and one restarted from Overview could not be restarted again
+- "Up to date" was shown for devices whose newest release was not known
+- Logging out while the router could not be reached looked like it had worked
+- A settings file that is a link was replaced by a copy
+- An apply could start while the app was updating itself
+- `compile` printed secrets kept in lists in hand-written files
 
 ### On your devices
 
 - With encrypted DNS and an automatic fallback, the next apply changes the fallback from Quad9 to Google or Cloudflare. That provider then sees the lookups yours does not answer
-- The router's DNS starts giving answers that expired up to an hour ago while it asks again (dnsmasq's `use-stale-cache`)
+- The router's DNS starts giving answers that expired up to an hour ago while it asks again (dnsmasq's `use-stale-cache`). It restarts once for this
+- A rule blocking a reserved address gets a second one for the device's IPv6
+- A second internet port that no line uses leaves the home network
+- With linked sites, the router's DNS answers their devices too (dnsmasq's `localservice` off; the firewall still decides who may ask)
+- In countries that allow only narrow 5 GHz channels, 5 GHz gets narrower
 
 ## 0.1.8 - 2026-12-22
 
