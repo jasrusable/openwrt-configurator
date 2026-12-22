@@ -193,7 +193,7 @@ const ClientList = () => {
           ]}
         />
         {intent.networks.length > 1 && (
-          <Select size="xs" placeholder="Every network" clearable data={intent.networks.map((n) => ({ value: n.id, label: n.name || "Unnamed" }))} value={network} onChange={setNetwork} w={150} />
+          <Select size="xs" aria-label="Network" placeholder="Every network" clearable data={intent.networks.map((n) => ({ value: n.id, label: n.name || "Unnamed" }))} value={network} onChange={setNetwork} w={150} />
         )}
         {accessPoints.length > 1 && (
           <Select size="xs" aria-label="Access point" placeholder="Every access point" clearable data={accessPoints} value={accessPoint} onChange={setAccessPoint} w={170} />
