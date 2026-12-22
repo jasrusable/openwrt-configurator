@@ -44,7 +44,7 @@ export const ActivityPage = () => {
     <StatusPage title="Activity" live={liveLine(status)}>
       <Group gap="sm" wrap="wrap">
         <SegmentedControl size="xs" value={which} onChange={setWhich} data={Object.entries(shows).map(([value, { label }]) => ({ value, label }))} />
-        <Select size="xs" placeholder="Every device" clearable data={[...new Set(all.flatMap((e) => (e.device ? [e.device] : [])))].sort()} value={device} onChange={setDevice} w={180} />
+        <Select size="xs" aria-label="Device" placeholder="Every device" clearable data={[...new Set(all.flatMap((e) => (e.device ? [e.device] : [])))].sort()} value={device} onChange={setDevice} w={180} />
       </Group>
       {events.length === 0 && (
         <Panel>

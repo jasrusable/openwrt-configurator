@@ -1,5 +1,5 @@
 import test from "ava";
-import { merge3 } from "../../intent/merge";
+import { merge3, placeAfter } from "../../intent/merge";
 
 test("edits are replayed onto a file changed elsewhere", (t) => {
   const base = { system: { name: "a" }, dns: { upstream: ["1.1.1.1"] } };
@@ -75,4 +75,11 @@ test("a renamed item the other side changed is a conflict, not two items", (t) =
     value: [{ name: "ap2", role: "access-point" }],
     conflicts: [""],
   });
+});
+
+test("where a page's item went once a change elsewhere was merged in: told by what it is, never by place", (t) => {
+  const before = [{ ssid: "Office" }, { ssid: "Guests" }, { ssid: "IoT" }];
+  t.is(placeAfter(before, [{ ssid: "Guests" }, { ssid: "IoT" }], 1), 0);
+  t.is(placeAfter(before, [{ ssid: "Office" }, { ssid: "IoT" }], 1), undefined, "removed");
+  t.is(placeAfter(before, [...before, { ssid: "New" }], 1), 1);
 });

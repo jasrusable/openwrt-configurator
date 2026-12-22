@@ -22,6 +22,7 @@ import { useDraftValue } from "../form/draft";
 import { useOwnKey } from "../data/admin";
 import { useSaveActions } from "../form/IntentForm";
 import { useDraftChanges } from "../provision/pending";
+import { errorOf, lastLine } from "../provision/run";
 import { Section, SettingRow } from "../kit/layout";
 
 const stepWords: Record<FirmwareStep, string> = {
@@ -35,13 +36,6 @@ const stepWords: Record<FirmwareStep, string> = {
 };
 
 const targetOf = (row: FirmwareRow) => (row.target.kind === "release" ? row.target.version : "");
-
-/** The run's own last words: its error whole, however many lines, else its last line. */
-const lastWords = (log: string) => {
-  const text = log.trim();
-  const error = text.lastIndexOf("\nError: ");
-  return error >= 0 ? text.slice(error + "\nError: ".length) : (text.split("\n").slice(-1)[0] ?? "");
-};
 
 /** Where each device is in the run, and how it ended. */
 const Progress = ({ progress, running, failed, log }: { progress: ApplyProgress; running: boolean; failed: boolean; log: string }) => {
@@ -75,7 +69,7 @@ const Progress = ({ progress, running, failed, log }: { progress: ApplyProgress;
       {building && (
         <SettingRow
           label="Waiting for OpenWrt's build server"
-          description={`${lastWords(log)}. With a long queue this can take over an hour. Nothing changes on any device until every image is built, and you can close this page.`}
+          description={`${lastLine(log)}. With a long queue this can take over an hour. Nothing changes on any device until every image is built, and you can close this page.`}
           error={stop.error ? stop.error.message : undefined}
         >
           <Button variant="default" size="xs" loading={stopping} onClick={() => stop.mutate()}>
@@ -86,7 +80,7 @@ const Progress = ({ progress, running, failed, log }: { progress: ApplyProgress;
       {failed && (
         <Alert color="red" title="The upgrade stopped">
           <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
-            {lastWords(log)}
+            {errorOf(log) ?? lastLine(log)}
           </Text>
         </Alert>
       )}

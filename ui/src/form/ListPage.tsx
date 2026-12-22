@@ -7,6 +7,7 @@ import { IconAlertCircle, IconArrowDown, IconArrowUp, IconPlus } from "@tabler/i
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { describePath } from "../../../src/intent/diff";
+import { placeAfter } from "../../../src/intent/merge";
 import { Intent } from "../../../src/intent/schema";
 import { Column, DataTable } from "../kit/DataTable";
 import { SettingsPage } from "../kit/layout";
@@ -284,9 +285,11 @@ const NewItemPage = <N extends ListName>({
   })();
   useEffect(() => {
     if (copy.value !== seeded.current) return;
-    const current = getAt(copy.value, `${list.name}.${index}`);
-    if (JSON.stringify(current) === JSON.stringify(remade)) return;
-    const next = setAt(copy.value, `${list.name}.${index}`, remade);
+    const current = getAt(copy.value, `${list.name}.${index}`) as Partial<{ id: string }>;
+    // Its id is picked at random: the first one stays.
+    const again = current.id === undefined ? remade : { ...(remade as object), id: current.id };
+    if (JSON.stringify(current) === JSON.stringify(again)) return;
+    const next = setAt(copy.value, `${list.name}.${index}`, again);
     seeded.current = next;
     copy.replace(next);
   });
@@ -359,9 +362,21 @@ export const ListPage = <N extends ListName>({
       /\/+$/,
       "",
     );
+  const index = /^\d+$/.test(sub) ? Number(sub) : undefined;
+  // A change saved elsewhere, merged in, can move the item shown or take it
+  // away: the page goes with it, or back to the list, never on to another item.
+  const navigate = useNavigate();
+  const mergedOver = useDerived((d) => d.mergedOver);
+  const seen = useRef(mergedOver);
+  useEffect(() => {
+    if (seen.current === mergedOver) return;
+    seen.current = mergedOver;
+    if (index === undefined || !mergedOver) return;
+    const place = placeAfter((getAt(mergedOver, list.name) ?? []) as unknown[], items, index);
+    if (place !== index) navigate(place === undefined ? base : `${base}/${place}`, { replace: true });
+  });
   const props = { list, base };
   if (sub === "new") return list.newPage ? <>{list.newPage}</> : <NewItemPage {...props} />;
-  const index = /^\d+$/.test(sub) ? Number(sub) : undefined;
   return index !== undefined && index < items.length ? (
     // Keyed by item: going to another one starts its fields afresh (a switch's remembered value).
     <ListItemPage key={index} {...props} index={index} />

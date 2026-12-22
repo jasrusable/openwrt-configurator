@@ -6,7 +6,7 @@ import type { ProvisionInfo } from "../data/api";
 import { Section, SettingRow } from "../kit/layout";
 import { ChangeRows } from "./ChangeRows";
 import { DeviceSteps } from "./RunProgress";
-import { duration, timeOfDay } from "./run";
+import { duration, errorOf, timeOfDay } from "./run";
 
 /** How many changes to list before "and N more". */
 const shownChanges = 8;
@@ -24,7 +24,7 @@ const verdict = (info: ProvisionInfo) => {
         ok: true,
       };
     case "applied-with-problems":
-      return { title: "Applied, with a problem", detail: "Your devices have the new settings, but a step after it failed. The log has the details.", ok: false };
+      return { title: "Applied, with a problem", detail: "Your devices have the new settings, but a step after it failed.", ok: false };
     case "failed":
       switch (info.progress.outcome) {
         case "rolled-back":
@@ -53,6 +53,7 @@ const verdict = (info: ProvisionInfo) => {
 export const RunResult = ({ info }: { info: ProvisionInfo }) => {
   const shown = verdict(info);
   if (!shown) return null;
+  const why = shown.ok ? undefined : errorOf(info.log);
   const { startedAt, endedAt, times = {}, devices } = info.progress;
   const when = [
     endedAt && `at ${timeOfDay(endedAt)}`,
@@ -77,6 +78,7 @@ export const RunResult = ({ info }: { info: ProvisionInfo }) => {
           {shown.ok ? <IconCheck size={15} /> : <IconAlertTriangle size={15} />}
         </ThemeIcon>
       </SettingRow>
+      {why && <SettingRow label="Why" description={<span style={{ whiteSpace: "pre-wrap" }}>{why}</span>} />}
       {info.devices
         .filter((name) => devices[name])
         .map((name) => (

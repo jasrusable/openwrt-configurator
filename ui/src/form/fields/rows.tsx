@@ -16,11 +16,14 @@ export const RemoveItem = ({ onClick, label }: { onClick: () => void; label?: st
   </Button>
 );
 
-/** Its columns' names, each as wide as its controls (`flex`). */
+/** A control's share of its row; on a phone, too narrow for them all, it wraps rather than shrink to nothing. */
+export const itemFlex = (share: number) => `${share} 1 130px`;
+
+/** Its columns' names (over them where they stand side by side), each as wide as its controls (`flex`). */
 export const ItemColumns = ({ columns }: { columns: { label: string; flex: number }[] }) => (
-  <Group gap="xs" px="md" pt="sm" wrap="nowrap">
+  <Group gap="xs" px="md" pt="sm" wrap="nowrap" visibleFrom="sm">
     {columns.map(({ label, flex }) => (
-      <Text key={label} size="xs" c="dimmed" fw={500} style={{ flex }}>
+      <Text key={label} size="xs" c="dimmed" fw={500} style={{ flex: itemFlex(flex) }}>
         {label}
       </Text>
     ))}
@@ -33,7 +36,7 @@ export const ItemColumns = ({ columns }: { columns: { label: string; flex: numbe
 
 /** One item: its controls, then Remove. */
 export const ItemRow = ({ children, onRemove, removeLabel }: { children: ReactNode; onRemove: () => void; removeLabel?: string }) => (
-  <Group gap="xs" px="md" py="sm" wrap="nowrap" align="flex-start">
+  <Group gap="xs" px="md" py="sm" wrap="wrap" align="flex-start">
     {children}
     <RemoveItem onClick={onRemove} label={removeLabel} />
   </Group>
@@ -68,7 +71,7 @@ export const ItemText = ({
       error={field.error}
       spellCheck={false}
       ff={mono ? "monospace" : undefined}
-      style={{ flex }}
+      style={{ flex: itemFlex(flex) }}
     />
   );
 };

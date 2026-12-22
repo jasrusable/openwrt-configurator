@@ -87,7 +87,7 @@ test("first contact: trusted at its configured address, and its key remembered",
 test("a name in the settings is what DHCP says: never trusted on first use", async (t) => {
   const net = network({ "10.0.0.1": routerMachine(""), "home-ap-1.lan": { ...apMachine, key: "IMPOSTOR-KEY" } });
   const [, a] = await settle(locateEach({ devices: [router, ap], facts: {}, platform: net.platform }));
-  t.regex((a as NotLocated).error, /home-ap-1\.lan \(where your settings put it\): not tried, no host key on record.*Hardware › Add/);
+  t.regex((a as NotLocated).error, /home-ap-1\.lan \(where your settings put it\): not tried, no host key on record.*open it in Hardware and confirm its key/);
   t.false(net.tried.includes("home-ap-1.lan"));
 });
 

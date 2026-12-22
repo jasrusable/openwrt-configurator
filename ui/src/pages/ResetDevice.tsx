@@ -13,19 +13,23 @@ import { dropbearKeyName } from "../../../src/sshFingerprint";
 /** A read that failed on the key, not on the link. */
 export const keyRefused = (error: string) => /host key/i.test(error);
 
-export const ResetDevice = ({ name, address }: { name: string; address?: string }) => {
+export const ResetDevice = ({ name, address, known }: { name: string; address?: string; /** Whether a key is on record: with none, it was never confirmed here. */ known: boolean }) => {
   const [typed, setTyped] = useState(address ?? "");
   const read = useInspectReset();
   const take = useReadopt();
   const device = read.data;
   return (
     <Section
-      title="Was it reset?"
-      description="Its SSH key is not the one on record, so it is not logged in to. A device reset or flashed clean makes a new key; so would another machine at its address. Reading it trusts nothing: compare the new key's fingerprint with what its console prints, and only if they match, trust it. Its settings stay."
+      title={known ? "Was it reset?" : "Confirm it is yours"}
+      description={`${
+        known
+          ? "Its SSH key is not the one on record, so it is not logged in to. A device reset or flashed clean makes a new key; so would another machine at its address."
+          : "This app has no SSH key on record for it, so it is not logged in to: after restoring a backup on another computer, say."
+      } Reading it trusts nothing: compare its key's fingerprint with what its console prints, and only if they match, trust it. Its settings stay.`}
     >
       <SettingRow label="Its address" error={read.error ? (read.error as Error).message : undefined}>
         <Group gap={6} wrap="nowrap">
-          <TextInput value={typed} onChange={(e) => setTyped(e.currentTarget.value.trim())} placeholder="10.0.0.143" w={160} />
+          <TextInput aria-label="Its address" value={typed} onChange={(e) => setTyped(e.currentTarget.value.trim())} placeholder="10.0.0.143" w={160} />
           <Button
             variant="default"
             loading={read.isPending}

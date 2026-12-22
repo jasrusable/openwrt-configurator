@@ -1,7 +1,7 @@
 // Number controls bound to a setting: a number, and a duration (a number and a unit).
 import { Group, NumberInput, Select } from "@mantine/core";
 import { useState } from "react";
-import { control, RowProps, FieldRow, asNumber, useField } from "./binding";
+import { control, RowProps, FieldRow, Named, asNumber, useField } from "./binding";
 
 export const NumberField = ({
   unit,
@@ -63,24 +63,27 @@ export const DurationField = (row: RowProps) => {
   return (
     <FieldRow {...row} error={field.error} unavailable={field.unavailable}>
       <Group gap={6} wrap="nowrap">
-        <NumberInput
-          disabled={!!field.unavailable}
-          value={typing ?? amount}
-          min={unit.min}
-          allowDecimal={false}
-          allowNegative={false}
-          onChange={(n) => {
-            setTyping(n);
-            if (n !== "") field.onChange(`${Number(n)}${unit.value}`);
-          }}
-          onBlur={() => setTyping(undefined)}
-          w={90}
-        />
+        <Named>
+          <NumberInput
+            disabled={!!field.unavailable}
+            value={typing ?? amount}
+            min={unit.min}
+            allowDecimal={false}
+            allowNegative={false}
+            onChange={(n) => {
+              setTyping(n);
+              if (n !== "") field.onChange(`${Number(n)}${unit.value}`);
+            }}
+            onBlur={() => setTyping(undefined)}
+            w={90}
+          />
+        </Named>
         <Select
           disabled={!!field.unavailable}
           data={units}
           value={unit.value}
           allowDeselect={false}
+          aria-label="Unit"
           onChange={(next) => {
             const to = units.find((u) => u.value === next)!;
             field.onChange(`${Math.max(amount, to.min)}${to.value}`);

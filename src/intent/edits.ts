@@ -1,9 +1,44 @@
 // Edits that span settings, as pure functions of the intent: the UI applies
 // them, and the tests check them without a browser.
 import { siteSeed } from "./site";
-import { networkHolding } from "./addresses";
+import { networkHolding, prefixOf } from "./addresses";
 import { withoutConnection } from "./connections";
 import { Intent } from "./schema";
+
+/**
+ * An id for a new item, of `candidates`: one nothing in the settings mentions,
+ * as a removed item's may still be named (a Wi-Fi left on a network that is
+ * gone would join the new one), and picked at random, as two pages adding an
+ * item each would pick the same first free one, and a merge take them for one.
+ */
+export const freshId = (intent: Intent, candidates: string[], random: () => number = Math.random): string | undefined => {
+  const text = JSON.stringify(intent);
+  const free = candidates.filter((id) => !text.includes(JSON.stringify(id)));
+  return free[Math.floor(random() * free.length)];
+};
+
+/** Every string in `value`, changed by `change`. */
+const mapStrings = (value: unknown, change: (text: string) => string): unknown =>
+  typeof value === "string"
+    ? change(value)
+    : Array.isArray(value)
+      ? value.map((item) => mapStrings(item, change))
+      : value && typeof value === "object"
+        ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, change)]))
+        : value;
+
+/**
+ * After a network moved from one subnet to another: every address in the old
+ * one (reservations, DNS servers handed out, rules, port forwards, local
+ * names) moved with it, its last number kept. Unchanged while another network
+ * has either subnet, as whose address it is could not be told.
+ */
+export const withAddressesMoved = (intent: Intent, from: string, to: string): Intent => {
+  if (from === to || intent.networks.filter((n) => n.subnet === to).length !== 1 || intent.networks.some((n) => n.subnet === from)) return intent;
+  const [old, next] = [prefixOf(from), prefixOf(to)];
+  const inOld = new RegExp(`^${old.replace(/\./g, "\\.")}(?=\\.\\d{1,3}(/\\d{1,2})?$)`);
+  return mapStrings(intent, (text) => text.replace(inOld, next)) as Intent;
+};
 
 /** After adding network `index`: trusted networks (full router access) may reach it, as they reach the rest. */
 export const withNetworkAdded = (intent: Intent, index: number): Intent => {

@@ -49,3 +49,12 @@ export const clock = (ms: number) => {
 /** "14:03" (with seconds when asked), in this browser's time zone. */
 export const timeOfDay = (ms: number, seconds = false) =>
   new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
+
+/** What a run said last, from its log. */
+export const lastLine = (log: string) => log.trim().split("\n").slice(-1)[0] ?? "";
+
+/** Why a run failed, in its own words, however many lines; undefined when it did not say. */
+export const errorOf = (log: string): string | undefined => {
+  const at = `\n${log}`.lastIndexOf("\nError: ");
+  return at < 0 ? undefined : log.slice(at + "Error: ".length).trim();
+};
