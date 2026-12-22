@@ -312,11 +312,10 @@ ${
 `,
   };
   return {
-    ...(several ? { files: [lineFlows] } : {}),
-    ...(ipv6Failover
-      ? {
-          files: [
-            lineFlows,
+    files: [
+      ...(several ? [lineFlows] : []),
+      ...(ipv6Failover
+        ? [
             {
               when: onRouter,
               path: "/etc/hotplug.d/iface/17-onc-ipv6-follows-line",
@@ -331,9 +330,9 @@ case "$ACTION" in
 esac
 `,
             },
-          ],
-        }
-      : {}),
+          ]
+        : []),
+    ],
     packages: [
       {
         when: onRouter,

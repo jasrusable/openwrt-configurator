@@ -5,10 +5,10 @@ import { isIpAddress, parseIpv4 } from "./addresses";
 import { supportedRelease } from "../release";
 import { utf8ByteLength } from "../utf8";
 
-/** A device's or network's name: a hostname's rules. */
-export const namePattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+/** A device's or network's name: a hostname's rules, its length (63) too, which dnsmasq does not start over. */
+export const namePattern = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
-export const name = z.string().regex(namePattern, "lowercase letters, digits and -, like a hostname");
+export const name = z.string().regex(namePattern, "lowercase letters, digits and -, at most 63, like a hostname");
 
 /** What hostapd takes as one: it counts bytes, and a line break would end it in its file (either keeps the radio down). */
 export const wifiPassword = z

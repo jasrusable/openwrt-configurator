@@ -1,4 +1,6 @@
 // What the DNS settings may be, given the rest.
+import { networkHolding } from "../addresses";
+import { tunnelOf } from "../connections";
 import type { Choice } from "../feature";
 import { where } from "../places";
 import { dohProviders } from "./schema";
@@ -9,9 +11,13 @@ export const dnsRules: Choice[] = [
     values: [true],
     unavailable: (intent, [n]) => {
       const network = intent.networks[Number(n)];
-      const tunnel = intent.vpn.providers.find((t) => t.id === network?.access.via);
+      const tunnel = tunnelOf(intent, network);
+      // Its own questions sent back to the router, which asks it: a loop.
+      const upstream = intent.dns.upstream.type === "custom" ? intent.dns.upstream.servers : [];
+      const server = network && upstream.find((s) => networkHolding([network], s));
       if (network?.dhcp.dns_servers?.length) return "Its devices are given other DNS servers (DHCP): they would be sent back to the router.";
       if (tunnel) return `It goes out through ${tunnel.name}, whose DNS servers its devices use.`;
+      if (server) return `The router asks ${server}, on this network: its own questions would be sent back to the router.`;
       return undefined;
     },
   },

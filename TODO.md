@@ -246,3 +246,8 @@ rpcd's `/ubus` and this app's web UI.
   - "Changed on <device>" marks only settings whose UCI lines record their setting (`origin.settings`); some (the time zone's `zonename`) have none yet, so a change there shows only in the Apply sheet.
 - **More features.** Captive portal (guest network), ad blocking, scheduled firewall rules (block at times), people and device groups (James's iPhone and iPad off at 7 pm), more VPN options (servers, types), and a little more for OpenWrt power users.
 - **Simple by default, advanced on demand.** Keep the intent and UI simple, with advanced panels that expand: every advanced setting has a sane default that is shown (and marked recommended) even when collapsed, so simple users never need them and power users can see and change what the defaults are, in the same UI.
+
+## From the whole-project review (2026-12-22)
+
+- **One linked site's name that no longer resolves takes every site down** after a restart or an apply (netifd brings `sites` up only once every peer's name resolves; back by itself when the name is). One interface per site would fix it, but each needs a port of its own, which every other site must then dial: a choice, not a patch.
+- **A VPN provider's tunnel does not follow a line failover.** With several lines netifd pins the provider's address to the main line, and mwan3 leaves it alone. `nohostroute` alone did not free it in a container; needs `scripts/mwan3-test.sh` on a kernel with CONNMARK, or two real lines.

@@ -1102,7 +1102,9 @@ test("remote access, sites and a provider's tunnel: WireGuard on the router, zon
   intent.networks[1].access.internet = false;
   const off = onDevice("home-router", "friendlyarm,nanopi-r6s", intent);
   t.falsy(off.firewall.forwarding.find((f: any) => f.src === "guest" && f.dest === "tun1"));
-  t.deepEqual(off.network.rule ?? [], []);
+  // Nor may what a rule lets out take the plain line: the tunnel's table and the kill switch stay.
+  t.deepEqual(off.network.rule.filter((r: any) => r.src === "10.0.20.0/24").map((r: any) => r[".name"]), ["via_guest", "only_guest"]);
+  t.false(off.dhcp.dhcp.find((d: any) => d[".name"] === "guest").dhcp_option.some((o: string) => o.startsWith("6,")), "the provider's DNS is out of its reach");
   t.truthy(availability(intent, "networks.1.access.via").unavailable);
 });
 

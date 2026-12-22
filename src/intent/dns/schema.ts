@@ -6,11 +6,15 @@ import { dnsServer, name, namePattern } from "../validators";
  * A top-level domain of the internet: the router answers the whole domain
  * itself (dnsmasq's local=/<domain>/). Two letters is a country's, but for
  * ISO 3166's user-assigned codes (AA, QM-QZ, XA-XZ, ZZ), which no country
- * gets; the rest, the usual ones.
+ * gets; or a country's own second level (co.uk); the rest, the usual ones.
  */
 const internetTld = (domain: string) =>
   (/^[a-z]{2}$/.test(domain) && !/^(aa|q[m-z]|x[a-z]|zz)$/.test(domain)) ||
-  ["com", "net", "org", "edu", "gov", "mil", "int", "info", "biz", "arpa"].includes(domain);
+  /^(co|com|net|org|ac|edu|gov|or|ne)\.[a-z]{2}$/.test(domain) ||
+  [
+    ...["com", "net", "org", "edu", "gov", "mil", "int", "info", "biz", "arpa", "name", "pro", "mobi"],
+    ...["app", "blog", "cloud", "dev", "live", "link", "media", "network", "online", "page", "shop", "site", "store", "tech", "wiki", "work", "world", "xyz", "zip"],
+  ].includes(domain);
 
 export const dohProviders = ["cloudflare", "google", "quad9"] as const;
 export type DohProvider = (typeof dohProviders)[number];

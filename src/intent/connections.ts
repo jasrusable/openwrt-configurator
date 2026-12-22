@@ -20,6 +20,10 @@ export const networkHasIpv6 = (
   network: Pick<Intent["networks"][number], "ipv6" | "access">
 ) => internetIpv6(intent) && !!network.ipv6 && !(network.access.via && network.access.via !== primaryConnection(intent).id);
 
+/** The VPN provider's tunnel a network goes out through (its Internet line), if it does. */
+export const tunnelOf = (intent: { vpn?: { providers?: Intent["vpn"]["providers"] } }, network: Pick<Intent["networks"][number], "access"> | undefined) =>
+  intent.vpn?.providers?.find((t) => t.id === network?.access?.via);
+
 /** Its IPv6 interface's name: wan6 for wan, wanb6 for wanb. */
 export const ipv6Interface = (connection: Pick<Connection, "id">) => `${connection.id}6`;
 
