@@ -32,14 +32,21 @@ export const withVersion = (response: HttpResponse, version: string): HttpRespon
 export const changedElsewhere = (files: Files, path: string, request: HttpRequest) =>
   request.headers[versionHeader] !== undefined && request.headers[versionHeader] !== versionOf(files, path);
 
-/** A device renamed in place (same position in Hardware, its old name gone, its new one new) keeps its facts, pinned host key and all. */
+/**
+ * A device renamed keeps its facts, pinned host key and all: when it is the
+ * save's only change of names, in place. With another removed or added in
+ * the same save, which became which is a guess, and a wrong one would have
+ * an apply reach one device by another's address and key: then none keep
+ * theirs, and the renamed one is confirmed on its page.
+ */
 const keepRenamedFacts = (files: Parameters<typeof renameFacts>[0], intentPath: string, before: Intent, after: Intent) => {
   const oldNames = before.hardware.map((d) => d.name);
   const newNames = after.hardware.map((d) => d.name);
-  after.hardware.forEach((d, i) => {
-    const was = oldNames[i];
-    if (was && was !== d.name && !newNames.includes(was) && !oldNames.includes(d.name)) renameFacts(files, intentPath, was, d.name);
-  });
+  const gone = oldNames.filter((name) => !newNames.includes(name));
+  const fresh = newNames.filter((name) => !oldNames.includes(name));
+  if (gone.length === 1 && fresh.length === 1 && oldNames.indexOf(gone[0]) === newNames.indexOf(fresh[0])) {
+    renameFacts(files, intentPath, gone[0], fresh[0]);
+  }
 };
 
 export const intentRoutes = ({ intentPath, platform, now }: ApiContext): Route[] => [

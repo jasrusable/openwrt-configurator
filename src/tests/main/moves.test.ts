@@ -73,3 +73,13 @@ test("a cabled client joins and leaves by cable; each keeps its latest few for a
   t.deepEqual(updateMoves({ moves: many, clients: [], at: movesForMs + 100 * s }).byClient, {}, "a week on, forgotten");
   t.deepEqual(updateMoves({ moves: joined, clients: [desk], at: s, remembered: () => false }).byClient, {}, "forgotten with the registry");
 });
+
+test("a cabled device gone quiet is still there for an hour; one the router no longer knows left", (t) => {
+  const wired = (state: ClientView["state"]): ClientView => ({ ...on("x"), connection: { kind: "wired" }, state });
+  const minutes = (reads: (ClientView[] | undefined)[]) =>
+    reads.reduce((m, clients, i) => updateMoves({ moves: m, clients: clients ?? [], at: i * 60 * s }), undefined as ReturnType<typeof updateMoves> | undefined)!;
+  const quiet = (n: number) => Array.from({ length: n }, () => [wired("recent")]);
+  t.deepEqual(minutes([[wired("online")], ...quiet(20), [wired("online")], ...quiet(3), [wired("online")]]).byClient, {});
+  t.deepEqual(minutes([[wired("online")], ...quiet(70)]).byClient[phone].map((m) => m.text), ["Left"]);
+  t.deepEqual(minutes([[wired("online")], [], []]).byClient[phone].map((m) => m.text), ["Left"]);
+});

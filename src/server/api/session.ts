@@ -35,6 +35,18 @@ export const clientOf = (remote: string) => {
     .join(":");
 };
 
+/**
+ * The same, for one on the router's own networks: its MAC, as the router's
+ * neighbours have it. A whole LAN shares one /64 (and fe80::/64), so by it
+ * one device's wrong guesses would lock the owner out.
+ */
+const clientHere = async (platform: Pick<Platform, "run">, remote: string) => {
+  const address = remote.replace(/%.*$/, "");
+  if (!/^[0-9a-f:.]*:[0-9a-f:.]*$/i.test(address) || /^::ffff:\d+\./i.test(address)) return clientOf(remote);
+  const said = await platform.run(["ip", "-6", "neigh", "show", address], { timeoutMs: 5_000 }).catch(() => undefined);
+  return / lladdr ([0-9a-f:]{17})\b/i.exec(said?.stdout ?? "")?.[1].toLowerCase() ?? clientOf(remote);
+};
+
 /** Wrong passwords allowed within the window, from one client, before its logins pause. */
 const loginAttempts = 5;
 const loginWindowMs = 60_000;
@@ -47,7 +59,7 @@ export const sessionRoutes = ({
   now = Date.now,
 }: {
   auth: Auth;
-  platform: Pick<Platform, "sleep" | "privateDir" | "writeTextFile" | "listDir" | "removeFile">;
+  platform: Pick<Platform, "run" | "sleep" | "privateDir" | "writeTextFile" | "listDir" | "removeFile">;
   intentPath: string;
   /** Where attempts are counted: RAM on a router (/tmp), as each one is a file written. */
   attemptsDir?: string;
@@ -72,7 +84,7 @@ export const sessionRoutes = ({
       // age out. Counted per client, so one on the network guessing cannot
       // keep the owner out; named "<time>-<client>-<random>".
       const dir = attemptsDir ?? stateLayout(intentPath).loginAttempts;
-      const client = clientOf(request.remoteAddress ?? "any").replace(/[^A-Za-z0-9]/g, "_");
+      const client = (await clientHere(platform, request.remoteAddress ?? "any")).replace(/[^A-Za-z0-9]/g, "_");
       const mine = `${now()}-${client}-${Math.random().toString(36).slice(2, 10)}`;
       // The directory must be this program's alone (in /tmp, anyone may make
       // it first): another owner could plant attempts, locking the owner out,

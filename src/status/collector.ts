@@ -10,12 +10,13 @@
 // and as it stops (`persistDir`), from where it starts again.
 import { z } from "zod";
 import { Platform } from "../platform";
+import { dirname } from "../posixPath";
 import { fail, Problem, problem } from "../problem";
 import { Result, attempt, map, messageOf, ok } from "../result";
 import { devicesBusy, jobProgress, jobState } from "../apply/job";
 import { withLock } from "../lock";
-import { read, StoreFiles, StoreKey, tryWrite, write } from "../store";
-import { eventSchema, eventsBetween, keepEvents, NetworkEvent, Observed, observe } from "./events";
+import { read, stateLayout, StoreFiles, StoreKey, tryWrite, write } from "../store";
+import { eventSchema, eventsBetween, keepEvents, NetworkEvent, Observed, observe, restartOf } from "./events";
 import {
   airtimeOf,
   bucketMs,
@@ -35,6 +36,7 @@ import {
 } from "./history";
 import { NetworkStatus } from "./network";
 import { readNetworkStatus, readStatusSettings } from "./read";
+import type { ClientView } from "./views";
 import { Registry, registrySchema, updateRegistry, withRegistry } from "./registry";
 import { Moves, movesSchema, updateMoves } from "./moves";
 
@@ -67,6 +69,8 @@ const clientHistoryKey = (dir: string): StoreKey<History> => ({
 });
 export const eventsKey = (dir: string): StoreKey<NetworkEvent[]> => ({ path: `${dir}/events.json`, schema: z.array(eventSchema), format: 1 });
 export const registryKey = (dir: string): StoreKey<Registry> => ({ path: `${dir}/clients.json`, schema: registrySchema, format: 1 });
+/** Each device's uptime when it last answered: what tells a restart from while nothing read it (this app's own router's, above all). */
+export const uptimesKey = (dir: string): StoreKey<Record<string, number>> => ({ path: `${dir}/uptimes.json`, schema: z.record(z.string(), z.number()), format: 1 });
 export const movesKey = (dir: string): StoreKey<Moves> => ({ path: `${dir}/client-moves.json`, schema: movesSchema, format: 1 });
 
 /** What a router copies to flash: everything that is history, never the snapshot (read again in seconds). */
@@ -77,6 +81,7 @@ const persisted = (dir: string): StoreKey<unknown>[] => [
   eventsKey(dir),
   registryKey(dir),
   movesKey(dir),
+  uptimesKey(dir),
 ];
 
 /** How many events the snapshot carries: the latest; the rest are asked for (GET /api/events). */
@@ -210,6 +215,8 @@ export type State = {
   clientCounts?: ClientCounts;
   radioCounts?: RadioCounts;
   observed?: Observed;
+  /** As kept by the collector before this one. */
+  uptimes?: Record<string, number>;
   registry?: Registry;
   moves?: Moves;
   events?: NetworkEvent[];
@@ -231,7 +238,9 @@ const applyEvent = async (intentPath: string, platform: Platform, told: number |
           ? ["problem", "An apply was rolled back: every device kept its settings"]
           : outcome === "partial"
             ? ["problem", "An apply finished on some devices only: apply again to finish"]
-            : ["problem", "An apply stopped before changing anything"];
+            : run.state === "interrupted"
+              ? ["problem", "An apply was cut off: devices it had not finished restore their settings themselves"]
+              : ["problem", "An apply stopped before changing anything"];
   return { at: run.startedAt, kind: "apply", severity, subject: "app:apply", text };
 };
 
@@ -244,6 +253,21 @@ const newClientEvent = (c: { mac: string; firstSeen: number; name?: string; netw
   ...(c.accessPoint ? { device: c.accessPoint } : {}),
   text: `New device: ${c.name ?? c.mac}${c.network && networkName(c.network) ? ` on ${networkName(c.network)}` : ""}`,
 });
+
+/** Whether an attention is of a device unreachable for the first read in a row, having answered before. */
+const missedOnce = (before: Observed | undefined, attention: string) =>
+  Object.entries(before?.devices ?? {}).some(([name, d]) => attention === `unreachable:${name}` && d.reachable);
+
+/** The clients read, those last on an access point that did not answer still there: the router alone sees them as if by cable. */
+const withLastPlaces = (read: NetworkStatus, moves: Moves | undefined): ClientView[] => {
+  const silent = new Set((read.deviceViews ?? []).filter((d) => !d.reachable || d.unread?.includes("Wi-Fi")).map((d) => d.name));
+  return (read.clientList ?? []).map((c) => {
+    const { accessPoint, band } = moves?.places[c.mac] ?? {};
+    return c.connection.kind === "wired" && accessPoint && silent.has(accessPoint)
+      ? { ...c, connection: { kind: "wifi" as const, accessPoint, ...(band ? { band } : {}) } }
+      : c;
+  });
+};
 
 /**
  * What one read makes, given what the reads before left: the snapshot (with
@@ -268,12 +292,27 @@ export const digest = ({
 }): { snapshot: Snapshot; state: State } => {
   const { counts, ...throughput } = throughputOf(read.internetCounters, state.counts);
   const air = airtimeOf(read.radios ?? [], state.radioCounts ?? {});
-  const status: NetworkStatus = { ...read, radios: air.radios, throughput, readAt: at };
+  const status: NetworkStatus = {
+    ...read,
+    radios: air.radios,
+    throughput,
+    readAt: at,
+    ...(read.clientList ? { clientList: withLastPlaces(read, state.moves) } : {}),
+    // One slow answer is not an outage, as in the events.
+    ...(read.attention ? { attention: read.attention.filter((a) => !missedOnce(state.observed, a.id)) } : {}),
+  };
   const reserved = reservedIn(status);
   const { registry, fresh } = updateRegistry({ registry: state.registry, clients: status.clientList ?? [], at, keep: reserved });
-  const moves = updateMoves({ moves: state.moves, clients: status.clientList ?? [], at, remembered: (mac) => !!registry.clients[mac] });
+  // The router not read: who is on cables is not known, and nobody left.
+  const moves = status.internet
+    ? updateMoves({ moves: state.moves, clients: status.clientList ?? [], at, remembered: (mac) => !!registry.clients[mac] })
+    : state.moves;
   const observed = observe(status, at, state.observed);
-  const fresher = [...eventsBetween(state.observed, observed), ...fresh.map((c) => newClientEvent(c, networkName)), ...(applied ? [applied] : [])];
+  // The first read: what restarted since the collector before this one.
+  const restarted = state.observed
+    ? []
+    : Object.entries(observed.devices).flatMap(([name, d]) => (d.reachable ? restartOf(name, state.uptimes?.[name], d.uptime, at) : []));
+  const fresher = [...restarted, ...eventsBetween(state.observed, observed), ...fresh.map((c) => newClientEvent(c, networkName)), ...(applied ? [applied] : [])];
   const before = state.events ?? [];
   const events = fresher.length ? keepEvents(before, fresher, at) : before;
   const clientList = status.clientList && withRegistry(status.clientList, registry, at, reserved);
@@ -295,6 +334,11 @@ export const digest = ({
     },
   };
 };
+
+const uptimesOf = ({ observed, uptimes }: State) => ({
+  ...uptimes,
+  ...Object.fromEntries(Object.entries(observed?.devices ?? {}).flatMap(([name, d]) => (d.uptime !== undefined ? [[name, d.uptime]] : []))),
+});
 
 /** One read: digested, the snapshot written at once, what changed in events written as it changes, the rest once a minute. */
 export const collectOnce = async ({
@@ -332,6 +376,7 @@ export const collectOnce = async ({
     write(platform, clientHistoryKey(dir), rounded(next.clientHistory ?? {}));
     if (next.registry) write(platform, registryKey(dir), next.registry);
     if (next.moves) write(platform, movesKey(dir), next.moves);
+    write(platform, uptimesKey(dir), uptimesOf(next));
   }
   return ok({ ...next, savedBucket: bucket });
 };
@@ -349,6 +394,17 @@ export const copyKept = (platform: StoreFiles, from: string, to: string, onlyMis
     tryWrite(platform, targets[i] as StoreKey<unknown>, value);
   });
 };
+
+/** What a write killed partway left (writeFileAtomic's own files): full size, some with passwords, and nothing else removes them. */
+const removeCutOffWrites = (platform: Pick<Platform, "listDir" | "modifiedAt" | "removeFile">, dirs: (string | undefined)[], now: number) =>
+  dirs.forEach((dir) => {
+    if (!dir) return;
+    for (const name of platform.listDir(dir).filter((n) => /\.onc-tmp-[0-9a-z]+-[0-9a-z]+$/.test(n))) {
+      const path = `${dir}/${name}`;
+      // One of these is being written this moment, maybe: the rest are hours old.
+      if (now - (platform.modifiedAt(path) ?? now) > 3_600_000) platform.removeFile(path);
+    }
+  });
 
 /** Read for as long as it runs (or until `stop` says so, for tests). */
 export const runCollector = async ({
@@ -381,6 +437,7 @@ export const runCollector = async ({
     // Stopped (procd's stop, a reboot): the last hour kept too.
     platform.onStop(() => copyKept(platform, dir, keeping));
   }
+  removeCutOffWrites(platform, [dir, keeping, dirname(intentPath), stateLayout(intentPath).root], now());
   const registry = readRegistry(platform, dir);
   const moves = readMoves(platform, dir);
   let state: State = {
@@ -388,6 +445,7 @@ export const runCollector = async ({
     counts: {},
     clientHistory: readClientHistory(platform, dir),
     events: readEvents(platform, dir),
+    uptimes: read(platform, uptimesKey(dir)) ?? {},
     ...(registry ? { registry } : {}),
     ...(moves ? { moves } : {}),
   };

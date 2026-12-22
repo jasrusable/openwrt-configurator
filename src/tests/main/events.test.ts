@@ -7,7 +7,7 @@ import type { DeviceView } from "../../status/views";
 
 type Connection = NetworkStatus["connections"][number];
 
-const line = (id: string, over: Partial<Connection> = {}): Connection => ({ id, name: id === "wan" ? "Fibre" : "Backup", up: true, ipv4: [], ipv6: [], inUse: id === "wan", ...over });
+const line = (id: string, over: Partial<Connection> = {}): Connection => ({ id, name: id === "wan" ? "Fibre" : "Backup", up: true, ipv4: [], ipv6: [], inUse: id === "wan", works: over.line ? over.line.state === "online" : over.up !== false, ...over });
 const device = (name: string, over: Partial<DeviceView> = {}): DeviceView => ({ name, role: name === "router" ? "router" : "access-point", reachable: true, uptime: 1000, ports: [], services: [], ...over });
 
 const status = (over: Partial<NetworkStatus> = {}): NetworkStatus => ({
@@ -172,4 +172,33 @@ test("kept: newest first, the same event twice kept once, older than 30 days dro
 
 test("how long something lasted, in words", (t) => {
   t.deepEqual([lasted(4_000), lasted(98_000), lasted(150_000), lasted(3_600_000), lasted(3_900_000), lasted(4 * 24 * 3_600_000)], ["4 s", "98 s", "3 min", "1 h", "1 h 5 min", "4 days"]);
+});
+
+test("a restart is told by the device's own uptime, however short its silence or whenever it is back", (t) => {
+  const up = (uptime: number) => status({ deviceViews: [device("loft", { uptime })] });
+  const silent = status({ deviceViews: [device("loft", { reachable: false, uptime: undefined })] });
+  // Restarted just after a read, and back before the next but one: up for longer than it was seen silent.
+  t.deepEqual(words(run([up(5000), silent, up(110)], 60_000)), ["loft restarted"]);
+});
+
+test("the clock set some while after a start is no silence: no drop, no restart, and how long an outage was stays right", (t) => {
+  const at = (uptime: number, over: Partial<Connection>) => status({ connections: [line("wan", over)], deviceViews: [device("router", { uptime })] });
+  const kept = observe(at(60, { uptime: 40 }), 1_000_000);
+  // A minute later, 40 minutes on by the clock.
+  const next = observe(at(120, { uptime: 100 }), 1_000_000 + 41 * 60_000, kept);
+  t.deepEqual(eventsBetween(kept, next), []);
+  const down = observe(at(60, { up: false }), 1_000_000);
+  const back = observe(at(120, { uptime: 10 }), 1_000_000 + 41 * 60_000, down);
+  t.deepEqual(words(eventsBetween(down, back)), ["Fibre came back after 50 s"]);
+});
+
+test("lines sharing the traffic: one more carrying some is good news, not a failover", (t) => {
+  const both = status({ connections: [line("wan"), line("wanb", { inUse: true })] });
+  const one = status({ connections: [line("wan"), line("wanb", { inUse: false, up: false })] });
+  t.deepEqual(run([one, both]).map((e) => [e.severity, e.text]), [["ok", "Backup came back after 10 s"], ["ok", "Backup carries traffic again"]]);
+});
+
+test("Wi-Fi that could not be read is not Wi-Fi gone off the air", (t) => {
+  const on = status({ radios: [{ accessPoint: "loft", ifname: "phy0-ap0", ssid: "Home", clients: 0 }] });
+  t.deepEqual(run([on, status({ radios: [], deviceViews: [device("router"), device("loft", { unread: ["Wi-Fi"] })] }), on]), []);
 });

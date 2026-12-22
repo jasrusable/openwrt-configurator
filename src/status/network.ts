@@ -36,6 +36,8 @@ export type NetworkStatus = {
     ipv6: string[];
     uptime?: number;
     line?: { state: string; since: number };
+    /** Whether it works (lineWorks): not only its interface being up. Absent when the router was not reached. */
+    works?: boolean;
     inUse?: boolean;
     /** How it gets its address (dhcp, pppoe…), its gateway, the IPv6 prefix delegated to it, its provider's DNS servers, its Linux device. */
     proto?: string;
@@ -118,13 +120,18 @@ export const routerOf = (intent: Intent, devices: Reachability[]) =>
 /** The network an IPv4 address is in. */
 export const networkOfAddress = (intent: Intent, address: string) => networkHolding(intent.networks, address);
 
+/** Nothing gets through: no ping answered, and no name found. Either alone may be a provider that drops pings, or DNS. */
+const internetDead = (check: InternetCheck | undefined) => check?.lossPercent === 100 && !check.dnsOk;
+
 /**
  * Whether the router's line `id` works: when mwan3 says so (still, while it
- * is only failing); with one connection and no mwan3, when its interface is up.
+ * is only failing); with one connection and no mwan3, when its interface is
+ * up and something gets through (a provider's outage leaves it up).
  */
 export const lineWorks = (router: DeviceStatus, id: string) => {
   const line = router.lines.find((l) => l.id === id);
-  return line ? line.state === "online" || line.state === "disconnecting" : !!router.interfaces.find((i) => i.id === id)?.up;
+  if (line) return line.state === "online" || line.state === "disconnecting";
+  return !!router.interfaces.find((i) => i.id === id)?.up && !internetDead(router.internet);
 };
 
 /** The share of a device's memory in use. */
@@ -157,7 +164,7 @@ export const networkStatus = (
     return {
       id: c.id,
       name: c.name,
-      ...(routerUp ? { up: !!v4?.up, inUse: carrying.includes(c) } : {}),
+      ...(routerUp ? { up: !!v4?.up, works: working.includes(c), inUse: carrying.includes(c) } : {}),
       ipv4: v4?.ipv4 ?? [],
       ipv6: [...(v4?.ipv6 ?? []), ...(v6?.ipv6 ?? [])],
       ...(v4?.uptime !== undefined ? { uptime: v4.uptime } : {}),

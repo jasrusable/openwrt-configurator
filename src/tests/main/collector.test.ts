@@ -23,7 +23,7 @@ import {
 import type { NetworkStatus } from "../../status/network";
 import { uiHandler } from "../../server/app";
 import { tempDir } from "../helpers/tempDir";
-import { existsSync, mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "fs";
 import { ok } from "../../result";
 
 const get = (path: string) => ({ method: "GET", path, body: "", headers: { "x-onc": "1" } });
@@ -162,7 +162,7 @@ test("a mark of someone looking kept before the store still counts", async (t) =
 
 const network = (over: Partial<NetworkStatus> = {}): NetworkStatus => ({
   internet: { up: true, ipv4: [], ipv6: [] },
-  connections: [{ id: "wan", name: "Fibre", up: true, ipv4: [], ipv6: [], uptime: 100, inUse: true }],
+  connections: [{ id: "wan", name: "Fibre", up: true, works: true, ipv4: [], ipv6: [], uptime: 100, inUse: true }],
   devices: [{ name: "loft", role: "access-point" }],
   networks: [],
   ssids: [],
@@ -277,4 +277,46 @@ test("requests with no collector share one read of the devices, not one each", a
   const answers = await Promise.all([1, 2, 3].map(() => currentStatus({ intentPath, platform, dir })));
   t.is(reads, 1);
   t.deepEqual(new Set(answers.map((a) => (a.ok ? "read" : a.error.message))).size, 1, "each told the one read's answer");
+});
+
+test("a device that did not answer once: its clients stay where they were, and it is not yet called unreachable; the router not answering says nothing of anyone", (t) => {
+  const t0 = 10_000_000;
+  const empty: State = { histories: { day: {}, month: {} }, counts: {} };
+  const router = { name: "router", role: "router", reachable: true, uptime: 100, ports: [] };
+  const loft = { name: "loft", role: "access-point", reachable: true, uptime: 100, ports: [] };
+  const away = { ...loft, reachable: false, uptime: undefined };
+  const unreachable = (name: string) => ({ id: `unreachable:${name}`, severity: "problem" as const, title: "", detail: "" });
+  const seenByRouter = { ...phone, connection: { kind: "wired" as const } };
+  const first = digest({ read: network({ clientList: [phone], deviceViews: [router, loft] }), at: t0, state: empty });
+  const missed = digest({ read: network({ clientList: [seenByRouter], deviceViews: [router, away], attention: [unreachable("loft")] }), at: t0 + 60_000, state: first.state });
+  t.like(missed.snapshot.status.clientList?.[0].connection, { kind: "wifi", accessPoint: "loft" });
+  t.deepEqual(missed.snapshot.status.attention, []);
+  const again = digest({ read: network({ clientList: [seenByRouter], deviceViews: [router, away], attention: [unreachable("loft")] }), at: t0 + 120_000, state: missed.state });
+  t.is(again.snapshot.status.attention?.length, 1, "twice in a row: said");
+  t.deepEqual(again.state.moves?.byClient, {}, "and its clients went nowhere");
+  const dark = [1, 2, 3].reduce(
+    (state, i) => digest({ read: network({ internet: undefined, clientList: [], deviceViews: [{ ...router, reachable: false }, away] }), at: t0 + i * 60_000, state }).state,
+    first.state
+  );
+  t.deepEqual(dark.moves?.byClient, {}, "nobody left");
+  t.is(dark.histories.day.clients?.length, 1, "a gap in the graph, not a zero");
+});
+
+test("a restart while no collector ran is told at its first read: this app's own router's, after a power cut", async (t) => {
+  const state = (uptimes: Record<string, number>): State => ({ histories: { day: {}, month: {} }, counts: {}, uptimes });
+  const told = (kept: number) => digest({ read: network(), at: 10_000_000, state: state({ loft: kept }) }).snapshot.status.events?.map((e) => e.text);
+  t.deepEqual(told(86_400), ["loft restarted"]);
+  t.deepEqual(told(40), [], "only this app was restarted");
+});
+
+test("what a killed write left is removed once old, and nothing else", async (t) => {
+  const dir = tempDir("collector-cut");
+  const old = new Date(Date.now() - 2 * 3_600_000);
+  for (const name of ["history.json.onc-tmp-m1abc-x9f2", "mine.txt"]) {
+    writeFileSync(join(dir, name), "x");
+    utimesSync(join(dir, name), old, old);
+  }
+  writeFileSync(join(dir, "events.json.onc-tmp-m1abd-x9f3"), "being written");
+  await runCollector({ intentPath: join(dir, "missing.json"), platform: nodePlatform, dir, stop: () => true });
+  t.deepEqual(readdirSync(dir).filter((n) => /mine|tmp/.test(n)).sort(), ["events.json.onc-tmp-m1abd-x9f3", "mine.txt"]);
 });

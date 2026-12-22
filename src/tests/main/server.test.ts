@@ -317,3 +317,24 @@ test("a body that is not a JSON object is refused as such, not a server error", 
     }
   });
 });
+
+test("on the router's own networks a login client is its MAC: one device's wrong guesses over IPv6 do not lock out another", async (t) => {
+  const dir = tempDir("authmac");
+  const intentPath = join(dir, "intent.json");
+  writeFileSync(intentPath, sampleIntentText());
+  const macs: Record<string, string> = { "fd12::bad": "02:00:00:00:00:0b", "fd12::bad2": "02:00:00:00:00:0b", "fd12::50": "02:00:00:00:00:50" };
+  const run = async (argv: string[], options?: { stdin?: string }) =>
+    argv[0] === "ucode"
+      ? { code: 0, stdout: JSON.stringify({ result: null }), stderr: "" }
+      : argv[0] === "ip"
+        ? { code: 0, stdout: `${argv[4]} dev br-lan lladdr ${macs[argv[4]]} REACHABLE\n`, stderr: "" }
+        : nodePlatform.run(argv, options);
+  const platform = { ...nodePlatform, run, sleep: async () => {} };
+  const handle = uiHandler({ intentPath, uiRoot: dir, platform, auth: rpcdAuth(platform) });
+  const guess = async (from: string) =>
+    (await handle({ method: "POST", path: "/api/login", body: JSON.stringify({ password: "nope" }), headers: { "x-onc": "1" }, remoteAddress: from })).status;
+  const statuses = [];
+  for (let i = 0; i < 7; i++) statuses.push(await guess(i % 2 ? "fd12::bad" : "fd12::bad2"));
+  t.is(statuses[6], 429, "whatever address it takes");
+  t.is(await guess("fd12::50"), 401);
+});

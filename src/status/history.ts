@@ -110,7 +110,7 @@ export const readingsOf = (status: NetworkStatus, throughput: { down?: number; u
   const check = status.internetCheck;
   // Lines are known only when the router was read: otherwise a gap, not a 0.
   const lines = status.internet
-    ? status.connections.map((c) => [`line:${c.id}`, (c.line ? ["online", "disconnecting"].includes(c.line.state) : !!c.up) ? 1 : 0] as const)
+    ? status.connections.map((c) => [`line:${c.id}`, c.works ? 1 : 0] as const)
     : [];
   const radios = (status.radios ?? []).filter((r) => r.band);
   const byRadio = [...new Set(radios.map((r) => `${r.accessPoint}\n${r.band}`))].map((id) => {
@@ -131,7 +131,8 @@ export const readingsOf = (status: NetworkStatus, throughput: { down?: number; u
     ...(check?.jitterMs !== undefined ? { jitter: check.jitterMs } : {}),
     ...(status.internet ? { internet: status.internet.up ? 1 : 0 } : {}),
     ...Object.fromEntries(lines),
-    ...(status.clientList ? { clients: status.clientList.filter((c) => c.state === "online").length } : {}),
+    // Without the router, only Wi-Fi's are seen: a gap, not a drop.
+    ...(status.clientList && status.internet ? { clients: status.clientList.filter((c) => c.state === "online").length } : {}),
     ...Object.fromEntries(
       (status.deviceViews ?? []).flatMap((d) => [
         ...(d.load !== undefined ? [[`load:${d.name}`, d.load / (d.cores ?? 1)] as const] : []),

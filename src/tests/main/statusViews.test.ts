@@ -276,3 +276,17 @@ test("traffic: nlbwmon on the router only, running, its database in RAM", (t) =>
   t.regex(section[".if"], /router/);
   t.true(section.database_directory.startsWith("/var/"));
 });
+
+test("needs attention: a line that is up yet lets nothing through is no internet; one that only drops pings works", (t) => {
+  const intent = sampleIntent();
+  const ids = (check: Partial<NonNullable<DeviceStatus["internet"]>>, over: Partial<DeviceStatus> = {}) =>
+    attentionOf({
+      intent,
+      devices: reads(device("home-router", { interfaces: [{ id: "wan", up: true, ipv4: [], ipv6: [] }], internet: { dnsOk: true, queues: [], ...check }, ...over }), device("home-ap-1", { wifi: [], unread: ["Wi-Fi"] })),
+      facts: {},
+    }).map((a) => a.id);
+  t.true(ids({ lossPercent: 100, dnsOk: false }).includes("internet:down"));
+  t.false(ids({ lossPercent: 100 }).includes("internet:down"));
+  t.false(ids({ lossPercent: 0, dnsOk: false }).includes("internet:down"));
+  t.false(ids({}).some((id) => id.startsWith("ssid:home-ap-1")), "its Wi-Fi not read: nothing said of what is on the air");
+});

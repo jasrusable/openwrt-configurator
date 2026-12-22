@@ -66,6 +66,10 @@ export const writeFileAtomic = (path: string, data: string, mode: number) => {
     // Exactly the mode asked for, where the umask took some off: a whole
     // process here, as QuickJS's os has no chmod.
     if (fileMode(temporary) !== mode) os.exec(["chmod", mode.toString(8), temporary], { block: true });
+    // On flash, its data written out before the name moves: UBIFS may keep
+    // the rename and not the data, so a power cut soon after a save left an
+    // empty file. All of it, as QuickJS has no fsync. /tmp is RAM.
+    if (!/^\/(tmp|var)\//.test(path)) os.exec(["sync"], { block: true });
     if (os.rename(temporary, path) !== 0) throw new Error(`${path}: could not replace it`);
   } catch (e) {
     os.remove(temporary);

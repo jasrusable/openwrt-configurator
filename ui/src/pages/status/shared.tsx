@@ -116,8 +116,8 @@ type LiveConnection = NetworkStatus["connections"][number];
  */
 export const lineState = (now: LiveConnection | undefined, several: boolean): { works?: boolean; since?: number; word?: string; tone: Tone } => {
   if (!now || now.up === undefined) return { tone: "off" };
-  const works = now.line ? ["online", "disconnecting"].includes(now.line.state) : now.up;
-  const since = now.line?.since ?? (now.up ? now.uptime : undefined);
+  const works = !!now.works;
+  const since = now.line?.since ?? (now.up && works ? now.uptime : undefined);
   const word = now.inUse ? (several ? "In use" : "Connected") : works ? "Standby" : now.line?.state === "connecting" ? "Coming back" : "Down";
   return { works, since, word, tone: works ? "good" : now.line?.state === "connecting" ? "fair" : "poor" };
 };
