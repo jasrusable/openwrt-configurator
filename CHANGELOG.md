@@ -13,6 +13,7 @@ Fixes from a second review of the whole app, each one checked by a second reader
 ### Before you update
 
 - A few settings that were accepted but did not work are now refused, and the app points at them: the router's own VPN address as its DNS server, a VPN provider's DNS server inside one of your networks' ranges, a static internet line inside remote access's range, and a router password over 100 bytes when it is the app's only way in (OpenWrt's SSH takes no longer one)
+- If an earlier apply removed a device's power over Ethernet switch or its built-in DSL modem's settings (see below), set them again, in LuCI or by `uci`: they do not come back by themselves, but are kept from now on
 
 ### Changed
 
@@ -34,7 +35,7 @@ Fixes from a second review of the whole app, each one checked by a second reader
 - Two tabs saving at the same moment lost one of the saves, and one thing renamed in both was there twice
 - An access point lost during an apply could restart devices the apply had not touched yet
 - After a rolled-back password change, going back to the old password did nothing
-- A power cut just after an apply could lose files it had written, such as the authorized SSH keys
+- A power cut within a minute or so of a finished apply could undo it, or lose files it had written, such as the authorized SSH keys
 - A device renamed to the name of one removed earlier could no longer be reached by the app
 - Some valid OpenVPN files were refused, and WireGuard files with their addresses or DNS servers on several lines lost all but the last
 - A linked site's devices got no answer from this router's DNS
