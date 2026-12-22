@@ -425,6 +425,9 @@ test("a port's board MAC is kept: on a section of its own, or on the one the por
     { ".name": "mac_eth0", name: "eth0", macaddr: "02:00:00:00:00:02" },
   ]);
 
+  const own = build({ network: { device: [{ ".name": "wan_mac", name: "eth0", macaddr: "02:00:00:00:00:99" }] } }, macs);
+  t.is(own.network.device.find((d: any) => d.name === "eth0").macaddr, "02:00:00:00:00:99", "one the settings give it stays");
+
   const switchBoard = build(
     { network: { switch_vlan: [{ device: "switch0", vlan: 1, ports: "*" }] } },
     { ...swconfig, ports: swconfig.ports.map((p) => ({ ...p, macaddr: "02:00:00:00:00:01" })) }

@@ -74,6 +74,48 @@ import { agentName, appliedKeepList, appliedMarker, deviceTmp, runDirName, steps
 import { prelude } from "./prelude";
 
 /**
+ * Putting back what an apply changed: the same whether its watchdog does it,
+ * or the boot script after a restart. Safe to be cut off at any point (the
+ * copy on flash stays until its place is taken), and it asks no room of a
+ * flash that has none.
+ */
+const restoreFunctions = `
+# The config, from the copy on flash ($1): moved, so it needs no room. Without
+# one (there was no room for it), from the one in RAM ($2): only the files that
+# differ, each beside its place first, else, with no room for that, over it.
+restore_config() {
+	c="$ROOT/etc/config"
+	if [ -d "$1" ]; then rm -rf "$c"; mv "$1" "$c"; return; fi
+	[ -d "$2" ] || return 1
+	mkdir -p "$c"; lacking=
+	for f in "$c"/*; do [ -e "$2/\${f##*/}" ] || rm -f "$f"; done
+	for f in "$2"/*; do
+		to="$c/\${f##*/}"
+		cmp -s "$f" "$to" && continue
+		{ cp -a "$f" "$c.onc-new" && mv "$c.onc-new" "$to"; } || { rm -f "$c.onc-new" "$to"; cp -a "$f" "$to"; } || lacking=1
+	done
+	[ -z "$lacking" ]
+}
+
+# What else the run changed, from what $1 holds: the files it made go, those it
+# changed come back, then the boot links, one by one, as a moment with no
+# links at all would be a boot with no services.
+restore_rest() {
+	while IFS= read -r p; do rm -f "$ROOT$p"; done < "$1/delete"
+	if [ -d "$1/files" ]; then
+		(cd "$1/files" && find . ! -type d) | while IFS= read -r p; do
+			p=\${p#.}
+			mkdir -p "$(dirname "$ROOT$p")" && rm -f "$ROOT$p" && cp -a "$1/files$p" "$ROOT$p"
+		done
+	fi
+	[ -d "$1/rc.d" ] || return 0
+	mkdir -p "$ROOT/etc/rc.d"
+	for l in "$1/rc.d"/*; do l=\${l##*/}; [ -L "$ROOT/etc/rc.d/$l" ] || cp -a "$1/rc.d/$l" "$ROOT/etc/rc.d/$l"; done
+	for l in "$ROOT/etc/rc.d"/*; do l=\${l##*/}; [ -L "$1/rc.d/$l" ] || rm -f "$ROOT/etc/rc.d/$l"; done
+}
+`;
+
+/**
  * Restores the config of an apply never confirmed when the device restarts
  * inside its window: early at boot (START=11, before the network), the oldest
  * copy if several, then all are dropped.
@@ -82,32 +124,29 @@ export const bootScript = `#!/bin/sh /etc/rc.common
 # openwrt-configurator: the device restarted inside an apply's rollback window.
 START=11
 start() { return 0; }
+${restoreFunctions}
 boot() {
-	root="\${ONC_ROOT:-}"
-	for d in $(ls -dtr "$root"/etc/onc/rollback/*/ 2>/dev/null); do
-		[ -d "$d/config" ] || continue
-		rm -rf "$root/etc/config.onc-new" "$root/etc/config.onc-failed"
-		if cp -a "$d/config" "$root/etc/config.onc-new"; then
-			mv "$root/etc/config" "$root/etc/config.onc-failed" && mv "$root/etc/config.onc-new" "$root/etc/config"
-			# The system log is not running this early: the kernel's is.
-			(echo "onc: restarted inside an unconfirmed apply's rollback window: its config restored" > /dev/kmsg) 2>/dev/null
-		fi
-		# What else the run changed, when the copy holds it whole: the files
-		# it made go, those it changed come back, then the boot links, swapped
-		# in only once copied. Packages stay as they are: their staged files
-		# were in /tmp.
+	ROOT="\${ONC_ROOT:-}"
+	for d in $(ls -dtr "$ROOT"/etc/onc/rollback/*/ 2>/dev/null); do
+		# Its config gone and the rest there: a rollback cut off halfway.
+		[ -d "$d/config" ] || [ -d "$d/extra" ] || continue
+		links=$(ls "$ROOT/etc/rc.d" 2>/dev/null)
+		[ ! -d "$d/config" ] || restore_config "$d/config"
+		# The system log is not running this early: the kernel's is.
+		(echo "onc: restarted inside an unconfirmed apply's rollback window: its config restored" > /dev/kmsg) 2>/dev/null
+		# When the copy holds it whole. Packages stay as they are: their
+		# staged files were in /tmp.
 		if [ -d "$d/extra" ]; then
-			while IFS= read -r p; do rm -f "$root$p"; done < "$d/extra/delete"
-			[ ! -d "$d/extra/files" ] || cp -a "$d/extra/files/." "$root/"
-			if [ -d "$d/extra/rc.d" ] && rm -rf "$root/etc/rc.d.onc-new" && cp -a "$d/extra/rc.d" "$root/etc/rc.d.onc-new"; then
-				rm -rf "$root/etc/rc.d.onc-old"
-				mv "$root/etc/rc.d" "$root/etc/rc.d.onc-old" && mv "$root/etc/rc.d.onc-new" "$root/etc/rc.d" && rm -rf "$root/etc/rc.d.onc-old"
-			fi
+			restore_rest "$d/extra"
 			(echo "onc: and its files and boot links; its packages are as the apply left them" > /dev/kmsg) 2>/dev/null
 		fi
-		break
+		rm -rf "$ROOT/etc/onc/rollback"; sync
+		# This boot starts the links it found: with others back (dnsmasq's,
+		# the firewall's), once more. Never twice: the copies are gone.
+		if [ "$links" != "$(ls "$ROOT/etc/rc.d" 2>/dev/null)" ] && [ ! -e "$ROOT/etc/onc/rollback" ]; then reboot; fi
+		return
 	done
-	rm -rf "$root/etc/onc/rollback"
+	rm -rf "$ROOT/etc/onc/rollback"
 }
 `;
 
@@ -128,6 +167,7 @@ INIT="$ROOT/etc/init.d/onc-rollback"
 # A detached command's output, in the step verbs' own directory.
 OUT="$W/out"
 ${prelude}
+${restoreFunctions}
 
 # What a pid runs now, and its parent, from /proc (ps where there is none, as in tests).
 comm_of() { { cat "/proc/$1/comm"; } 2>/dev/null || ps -o comm= -p "$1" 2>/dev/null; }
@@ -140,6 +180,9 @@ own_sleep() {
 		case "$(comm_of "$1")" in sleep | */sleep) true ;; *) false ;; esac
 }
 gone() { ! kill -0 "$1" 2>/dev/null; }
+# Seconds on a clock nothing sets: a device with no battery for its own has
+# the wrong time until it is online, which an apply can be what brings about.
+uptime_s() { cut -d. -f1 /proc/uptime 2>/dev/null || date +%s; }
 # Until "$@" holds: checked at once, then each second (busybox sleeps whole
 # seconds only, and a spin forking a check is too dear on a slow router), 5 at most.
 settle() {
@@ -174,6 +217,9 @@ begin() {
 
 step() { printf 'ONC_STEP %s\\n' "$*"; }
 
+# Checked before each step: once the watchdog restores, nothing may change behind it.
+in_time() { [ ! -f "$R/restoring" ] || { echo "onc-agent: too late: its rollback has started" >&2; return 1; }; }
+
 # The verb's records (stdin), kept: refused unless they end with "end", as
 # one cut short must not be half done.
 read_input() {
@@ -204,7 +250,7 @@ each_record() {
 			sed -n "\${n},$((n+c-1))p;$((n+c-1))q" "$IN" > "$W/body" || return 1
 			n=$((n+c))
 		fi
-		"$1" "$kind" || return 1
+		in_time && "$1" "$kind" || return 1
 	done
 }
 
@@ -241,7 +287,14 @@ prepare() {
 	each_record prepare_record || return 1
 	# Removed first, then installed: as many as there are, by one apk each.
 	if [ -s "$W/remove" ]; then step "apk del --rdepends $(words "$W/remove")"; detached apk del --rdepends $(cat "$W/remove") || return 1; fi
-	if [ -s "$W/add" ]; then step "apk add --update-cache $(words "$W/add")"; detached apk add --update-cache $(cat "$W/add") || return 1; fi
+	if [ -s "$W/add" ]; then
+		in_time || return 1
+		step "apk add $(words "$W/add")"
+		if [ -d "$R/cache" ]; then set -- --cache-dir "$R/cache"; else set -- --update-cache; fi
+		detached apk add "$@" $(cat "$W/add") || return 1
+		rm -rf "$R/cache"
+	fi
+	in_time || return 1
 	# The stock configs apk set aside for one of ours: never used.
 	if [ -s "$W/remove" ] || [ -s "$W/add" ]; then
 		while IFS= read -r p; do rm -f "$ROOT$p.apk-new"; done < "$W/seeds"
@@ -258,6 +311,15 @@ prepare() {
 # The wipe and the declared config, then the managed files: before the
 # commit, so a failure leaves nothing a revert cannot undo but files (the
 # watchdog's), and a new hotplug script is in place for the reload.
+# A service whose init script $1 goes is stopped first: removing the file
+# leaves procd running it until a reboot.
+stop_init() {
+	case "$1" in
+		/etc/init.d/*/*) ;;
+		/etc/init.d/*) if [ -x "$ROOT$1" ]; then "$ROOT$1" stop; "$ROOT$1" disable; fi > /dev/null 2>&1 ;;
+	esac
+}
+
 stage_record() {
 	case "$kind" in
 		# \`uci batch\` exits 0 when an operation fails, saying so on stderr only.
@@ -272,12 +334,7 @@ stage_record() {
 			uci "$kind" "$rest=$v" >&2 ;;
 		remove-file)
 			step "remove $rest"
-			# A service whose init script goes is stopped first: removing the
-			# file leaves procd running it until a reboot.
-			case "$rest" in
-				/etc/init.d/*/*) ;;
-				/etc/init.d/*) if [ -x "$ROOT$rest" ]; then "$ROOT$rest" stop; "$ROOT$rest" disable; fi > /dev/null 2>&1 ;;
-			esac
+			stop_init "$rest"
 			# One that stood over a stock file gives it back: an rm on the
 			# overlay would hide the image's copy too.
 			if [ -e "$ROOT/rom$rest" ]; then cp -a "$ROOT/rom$rest" "$ROOT$rest"; else rm -f "$ROOT$rest"; fi ;;
@@ -316,7 +373,13 @@ finalise_record() {
 	case "$kind" in
 		commit)
 			step "commit $rest"
-			if [ -f "$ROOT/etc/config/$rest" ]; then uci commit "$rest" >&2 || return 1; fi ;;
+			[ -f "$ROOT/etc/config/$rest" ] || return 0
+			# On a full flash \`uci commit\` writes part of the file and exits 0:
+			# read back, it must say what was staged.
+			staged=$(uci show "$rest" | md5sum)
+			uci commit "$rest" >&2 || return 1
+			[ "$(uci show "$rest" 2> /dev/null | md5sum)" = "$staged" ] ||
+				{ echo "/etc/config/$rest was not written whole: is the flash full?" >&2; return 1; } ;;
 		protocol) printf '%s\\n' "$rest" >> "$W/protocols" ;;
 		*) echo "onc-agent finalise: unexpected $kind" >&2; return 1 ;;
 	esac
@@ -337,6 +400,7 @@ changed_configs() {
 finalise() {
 	: > "$W/protocols"
 	each_record finalise_record || return 1
+	in_time || return 1
 	changed_configs
 	step reload_config
 	# Nothing written from here: the reload can drop the link, and the next
@@ -414,8 +478,24 @@ steps() {
 
 stage_packages() {
 	mkdir -p "$R/packages"
-	apk fetch --output "$R/packages" "$@" >/dev/null 2>&1
+	apk fetch --output "$R/packages" --pkgname-spec "$cached_name" "$@" >/dev/null 2>&1
 	echo "ONC_STAGED $(ls "$R/packages"/*.apk 2>/dev/null | wc -l)"
+}
+
+# How apk names a package in its cache.
+cached_name='\${name}-\${version}.\${hash:8}.apk'
+
+# What an install needs, into a cache of its own before the watchdog runs: a
+# slow download then takes none of its window. The packages to add, and each
+# to remove as "!name" (they can conflict). The staged ones too: one that
+# goes with a removal may come back with the install (hostapd-common, as one
+# wpad replaces another). Any failure and there is no cache: prepare downloads.
+fetch_packages() {
+	mkdir -p "$R/cache" && cp /var/cache/apk/* "$R/cache/" && need=$(apk add --simulate "$@") &&
+		need=$(echo "$need" | sed -n '/) Purging /d; s/^([ 0-9]*\\/[0-9]*) [A-Z][a-z]* \\([^ ]*\\) .*/\\1/p') &&
+		{ [ -z "$need" ] || apk fetch --output "$R/cache" --pkgname-spec "$cached_name" $need; } > /dev/null &&
+		{ [ ! -d "$R/packages" ] || ln "$R/packages"/*.apk "$R/cache/" 2> /dev/null || cp "$R/packages"/*.apk "$R/cache/"; } &&
+		echo ONC_FETCHED || { rm -rf "$R/cache"; return 1; }
 }
 
 # The boot script, then its link: before rc.d is copied, so a restore keeps it.
@@ -444,6 +524,32 @@ snapshot() {
 		[ -e "$ROOT$p" ] || [ -L "$ROOT$p" ] || continue
 		mkdir -p "$(dirname "$R/files$p")" && cp -a "$ROOT$p" "$R/files$p" || return 1
 	done < "$R/restore"
+}
+
+# Whether another run's watchdog is alive here, and not standing down.
+other_armed() {
+	for f in "$TMP/${runDirName}"*/${watchdogPidFile}; do
+		d=\${f%/*}
+		[ -f "$f" ] && [ "$d" != "$R" ] || continue
+		{ [ -f "$d/confirmed" ] && [ ! -f "$d/restoring" ]; } && continue
+		args_of "$(cat "$f")" | grep -qx watchdog && return 0
+	done
+	return 1
+}
+
+# This run's watchdog told to stand down, and woken to do so: false while it still runs.
+stand_down() {
+	p="$(cat "$R/${watchdogPidFile}" 2>/dev/null)"; s="$(cat "$R/sleep.pid" 2>/dev/null)"
+	touch "$R/confirmed"
+	own_sleep "$s" "$p" && kill "$s" 2> /dev/null
+	settle gone "$p"
+}
+
+# An install or removal still at work as the window ends: apk cut short leaves
+# half a package, and one still writing would add its config after the restore.
+await_apk() {
+	p=$(cat "$OUT.pid" 2>/dev/null) && args_of "$p" | grep -q '^\\(.*/\\)*apk$' || return 0
+	i=0; until gone "$p" || [ $i -ge 600 ]; do sleep 1; i=$((i+1)); done
 }
 
 arm() {
@@ -478,7 +584,8 @@ arm() {
 	snapshot || { echo "onc-agent: could not snapshot the device (no room in $TMP?)" >&2; return 1; }
 	# On flash too: a flash too full for it only loses this extra. The config
 	# first; then, whole or not at all, what else a restore puts back.
-	{ mkdir -p "$BOOT" && cp -a "$ROOT/etc/config" "$BOOT/config"; } || { rm -rf "$BOOT"; say "no room on flash for a boot-time rollback copy"; }
+	# (whole before it has its name: a power cut must leave no half of one).
+	{ mkdir -p "$BOOT" && cp -a "$ROOT/etc/config" "$BOOT/config.onc-new" && sync && mv "$BOOT/config.onc-new" "$BOOT/config"; } || { rm -rf "$BOOT"; say "no room on flash for a boot-time rollback copy"; }
 	if [ -d "$BOOT" ]; then
 		{ mkdir -p "$BOOT/extra.onc-new" && cp "$R/delete" "$BOOT/extra.onc-new/delete" &&
 			{ [ ! -d "$R/files" ] || cp -a "$R/files" "$BOOT/extra.onc-new/files"; } &&
@@ -489,15 +596,20 @@ arm() {
 	setsid sh "$AGENT" watchdog < /dev/null > /dev/null 2>&1 &
 	# Armed once its watchdog sleeps: until then a disarm or rollback-now could not find it.
 	settle [ -s "$R/sleep.pid" ] || { echo "onc-agent: the watchdog did not start" >&2; return 1; }
+	# Asked once this one's is there to be seen: of two arming at once, at least one finds the other.
+	if other_armed; then
+		stand_down
+		echo "another apply is changing this device: each would undo the other" >&2; return 1
+	fi
 	echo ONC_ARMED
 }
 
 watchdog() {
 	[ -d "$R" ] || exit 0
 	echo $$ > "$R/${watchdogPidFile}"
-	# When it fires, on the device's own clock: what asleep says, and what
+	# When it fires, by its uptime: what asleep says, and what
 	# another run's planning waits for.
-	echo $(( $(date +%s) + $(cat "$R/timeout") )) > "$R/fires"
+	echo $(( $(uptime_s) + $(cat "$R/timeout") )) > "$R/fires"
 	sleep "$(cat "$R/timeout")" & echo $! > "$R/sleep.pid"; wait $!
 	# Dropped meanwhile (an arm taken back): there is nothing of this run to restore.
 	[ -d "$R" ] || exit 0
@@ -510,19 +622,12 @@ watchdog() {
 	touch "$R/restoring"
 	mode="$(cat "$R/mode")"
 	say "provision not confirmed in time, rolling back [$mode]"
-	rm -rf "$ROOT/etc/config.onc-new" "$ROOT/etc/config.onc-failed"
-	if cp -a "$R/config" "$ROOT/etc/config.onc-new"; then
-		mv "$ROOT/etc/config" "$ROOT/etc/config.onc-failed" && mv "$ROOT/etc/config.onc-new" "$ROOT/etc/config"
-	else
-		say "rollback: could not stage the config snapshot, leaving current config in place"
-	fi
-	rm -rf "$BOOT"
+	await_apk
+	while IFS= read -r p; do stop_init "$p"; done < "$R/delete"
+	restored=1
+	restore_config "$BOOT/config" "$R/config" || { restored=; say "rollback: could not put the config back"; }
 	revert_pending
-	while IFS= read -r p; do rm -f "$ROOT$p"; done < "$R/delete"
-	while IFS= read -r p; do
-		[ -e "$R/files$p" ] || [ -L "$R/files$p" ] || continue
-		mkdir -p "$(dirname "$ROOT$p")" && cp -a "$R/files$p" "$ROOT$p"
-	done < "$R/restore"
+	restore_rest "$R"
 	if [ -s "$R/new-packages" ]; then
 		apk del $(cat "$R/new-packages") > /dev/null 2>&1 || say "rollback could not remove newly installed packages"
 	fi
@@ -531,10 +636,8 @@ watchdog() {
 	if ls "$R/packages"/*.apk > /dev/null 2>&1; then
 		apk add --allow-untrusted --repositories-file /dev/null "$R/packages"/*.apk > /dev/null 2>&1 || say "rollback could not reinstall removed packages"
 	fi
-	if [ -d "$R/rc.d" ] && rm -rf "$ROOT/etc/rc.d.onc-new" && cp -a "$R/rc.d" "$ROOT/etc/rc.d.onc-new"; then
-		rm -rf "$ROOT/etc/rc.d.onc-old"
-		mv "$ROOT/etc/rc.d" "$ROOT/etc/rc.d.onc-old" && mv "$ROOT/etc/rc.d.onc-new" "$ROOT/etc/rc.d" && rm -rf "$ROOT/etc/rc.d.onc-old"
-	fi
+	# The copy on flash goes only once all is back; one still there is the boot script's to try.
+	sync; [ -z "$restored" ] || rm -rf "$BOOT"
 	sync
 	if [ "$mode" = reboot ]; then reboot; exit 0; fi
 	# procd only re-reads what it is told to: reload_config fires the
@@ -555,7 +658,7 @@ watchdog() {
 		sleep 5
 		while IFS= read -r s; do [ -x "$ROOT/etc/init.d/$s" ] && "$ROOT/etc/init.d/$s" restart; done < "$R/restart" > /dev/null 2>&1
 	fi
-	touch "$R/restored"
+	[ -z "$restored" ] || touch "$R/restored"
 	# A reload is not proof the operator can reach the device: wait for them
 	# to get back in and say so, else reboot (unless the mode forbids it).
 	i=0; recover="$(cat "$R/recover")"
@@ -596,9 +699,7 @@ disarm() {
 	p="$(cat "$R/${watchdogPidFile}" 2>/dev/null)"; s="$(cat "$R/sleep.pid" 2>/dev/null)"
 	if died_asleep; then say "its watchdog had died before restoring anything: the change stays"; stood_down; return; fi
 	is_watchdog "$p" || { echo ONC_FIRED; return; }
-	touch "$R/confirmed"
-	own_sleep "$s" "$p" && kill "$s" 2> /dev/null
-	settle gone "$p"
+	stand_down
 	# Disarmed only on evidence: it still sleeps with the flag set (and stands
 	# down when it wakes), or it said so as it stood down. Asked in that
 	# order: one that exits between the two has written its marker first.
@@ -615,7 +716,7 @@ disarm() {
 asleep() {
 	p="$(cat "$R/${watchdogPidFile}" 2>/dev/null)"; s="$(cat "$R/sleep.pid" 2>/dev/null)"
 	if own_sleep "$s" "$p" && [ ! -f "$R/confirmed" ] && [ ! -f "$R/restoring" ]; then
-		echo "ONC_ASLEEP $(( $(cat "$R/fires" 2>/dev/null || date +%s) - $(date +%s) ))"
+		echo "ONC_ASLEEP $(( $(cat "$R/fires" 2>/dev/null || uptime_s) - $(uptime_s) ))"
 	elif died_asleep; then
 		echo ONC_KEPT
 	fi
@@ -624,10 +725,8 @@ asleep() {
 drop() {
 	p="$(cat "$R/${watchdogPidFile}" 2>/dev/null)"; s="$(cat "$R/sleep.pid" 2>/dev/null)"
 	if is_watchdog "$p"; then
-		touch "$R/confirmed"
-		own_sleep "$s" "$p" && kill "$s" 2> /dev/null
 		# Still running (restoring, past the flag): its run is its own to finish.
-		settle gone "$p" || { echo "onc-agent: its watchdog is still running" >&2; return 1; }
+		stand_down || { echo "onc-agent: its watchdog is still running" >&2; return 1; }
 	fi
 	rm -rf "$BOOT" "$R" "$W" "$DISARMED" "$R.committed" "$AGENT"
 	echo ONC_DROPPED
@@ -652,6 +751,7 @@ case "$1" in
 	revert) step "revert pending changes"; revert_pending >&2 && echo ONC_OK ;;
 	prepare | stage | finalise | services | hooks) steps "$1" ;;
 	stage-packages) shift; stage_packages "$@" ;;
+	fetch-packages) shift; fetch_packages "$@" ;;
 	arm) shift; arm "$@" ;;
 	watchdog) watchdog ;;
 	commit-finished) [ -f "$R/committed" ] && echo ONC_COMMITTED ;;

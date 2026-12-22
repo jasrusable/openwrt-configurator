@@ -20,7 +20,9 @@ The contracts to know before changing the apply path (`src/apply/`,
   watchdog restores unless confirmed in
   `--confirm-timeout` (90 s, minimum 60) per device; confirming waits for
   procd to settle and reconnects again; all devices are confirmed before any
-  is disarmed. `ONC_TEST_MIN_CONFIRM_WINDOW` is for tests only.
+  is disarmed. Packages are fetched before arming, so the window pays for the
+  install alone; once the watchdog has fired (`$R/restoring`) no step does
+  anything more, and it waits for an apk at work. `ONC_TEST_MIN_CONFIRM_WINDOW` is for tests only.
 
 | | Rewound by a rollback? |
 |---|---|
@@ -31,6 +33,20 @@ The contracts to know before changing the apply path (`src/apply/`,
 | A restart inside the window | Config, managed files and boot links, from a boot-time copy and `onc-rollback` (START=11); not packages (staged in `/tmp`) |
 | Root's password | No: it is the password the app logs back in with |
 
+- **A full flash.** `uci commit` writes part of a file and exits 0 there, so
+  planning refuses a device without room for three copies of its config, and
+  finalise reads each config back against what was staged. A restore needs no
+  room: the copy on flash is moved into place, not copied.
+- **Power cuts.** The copy on flash gets its name only once whole and synced,
+  and stays until its place is taken. Boot links are put back one by one,
+  never as a directory (a moment without them is a boot with no services).
+  A boot that put links back restarts once, as it had already listed them.
+- **Clocks.** Deadlines are counted in uptime on the device and with
+  `platform.steadyNow` here: a router without a battery has its clock set
+  while the apply runs.
+- **One at a time.** Planning refuses a device with a live watchdog, and
+  arming looks again after its own has started, so of two at once at least
+  one gives up.
 - **Host keys.** Trust on first use, a changed key refused; Node, OpenSSH
   and `dbclient` share `~/.config/openwrt-configurator/known_hosts`
   (`src/knownHosts.ts`), `dbclient` always through a throwaway `$HOME`

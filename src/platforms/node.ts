@@ -184,6 +184,8 @@ export const nodePlatform: Platform = {
   env: (name) => process.env[name],
   homedir,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  // Its clock is kept right, and a steadier one stops while a computer sleeps, as a device's watchdog does not.
+  steadyNow: Date.now,
   exit: (code) => process.exit(code),
 
   readTextFile: (path) => withPath(path, () => readFileSync(path, "utf-8")),

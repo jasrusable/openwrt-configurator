@@ -1,6 +1,6 @@
 import * as std from "std";
 import { ExecResult } from "../../platform";
-import { fileExists, os, sleep } from "./runtime";
+import { fileExists, os, sleep, steadyNow } from "./runtime";
 
 let privateDir: string | undefined;
 /**
@@ -139,7 +139,7 @@ export const spawn = async (
       if (setsid) os.kill(-pid, signal);
       os.kill(pid, signal);
     };
-    const started = Date.now();
+    const started = steadyNow();
     let killedAt: number | undefined;
     let delay = 2;
     for (;;) {
@@ -150,11 +150,11 @@ export const spawn = async (
       if (
         !killedAt &&
         timeoutMs !== undefined &&
-        Date.now() - started > timeoutMs
+        steadyNow() - started > timeoutMs
       ) {
         kill(os.SIGTERM);
-        killedAt = Date.now();
-      } else if (killedAt && Date.now() - killedAt > 5000) {
+        killedAt = steadyNow();
+      } else if (killedAt && steadyNow() - killedAt > 5000) {
         kill(9);
       }
       await sleep(delay);

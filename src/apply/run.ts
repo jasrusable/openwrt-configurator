@@ -33,7 +33,7 @@ export type DeviceRunOptions = {
   /** How long the device waits, after reverting, for us to reconnect. */
   recoverSeconds: number;
   sleep: (ms: number) => Promise<void>;
-  /** The clock deadlines are measured on (Date.now; virtual in tests). */
+  /** The clock deadlines are measured on (Platform.steadyNow; virtual in tests). */
   now: () => number;
   timing: ConfirmTiming;
   /** Where the device is, as data (applyEvents.ts); the log says it in words. */

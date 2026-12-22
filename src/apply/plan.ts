@@ -12,6 +12,7 @@ import {
   removalCascade as removalCascadeProbe,
   runProbe,
   runProbes,
+  settingsSpace,
   withDependencies,
 } from "../deviceProbes";
 import { deviceTmp, runDirName, watchdogPidFile } from "../agent/paths";
@@ -34,17 +35,19 @@ type ArmedRun = { run: string; seconds: number; recover: number };
 /**
  * Other runs' watchdogs alive on the device (one stopped or lost before it
  * confirmed, from this machine or another): each one's run, the seconds
- * before it fires on the device's own clock (negative: restoring now), and
+ * before it fires (negative: restoring now), and
  * how long it then waits to be reached before rebooting.
  */
 export const armedRuns: Probe<ArmedRun[]> = {
   command: [
+    // By its uptime, as the agent counts (script.ts, uptime_s).
+    `now=$(cut -d. -f1 /proc/uptime)`,
     `for f in ${deviceTmp}/${runDirName}*/${watchdogPidFile}; do`,
     // One confirmed restores nothing: it stands down as it wakes (a disarm that could not end its sleep).
     `[ -f "$f" ] || continue; d=\${f%/*}; { [ -f "$d/confirmed" ] && [ ! -f "$d/restoring" ]; } && continue; p=$(cat "$f")`,
     // Its pid still a watchdog: a pid is reused once its process ends.
     `tr '\\0' '\\n' < "/proc/$p/cmdline" 2>/dev/null | grep -qx watchdog || continue`,
-    `echo "\${d##*/${runDirName}} $(( $(cat "$d/fires" 2>/dev/null || date +%s) - $(date +%s) )) $(cat "$d/recover" 2>/dev/null || echo 60)"`,
+    `echo "\${d##*/${runDirName}} $(( $(cat "$d/fires" 2>/dev/null || echo "$now") - now )) $(cat "$d/recover" 2>/dev/null || echo 60)"`,
     "done",
   ].join("\n"),
   parse: ({ stdout }) =>
@@ -86,6 +89,7 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
       configNames,
       serviceTriggers,
       armed: armedRuns,
+      space: settingsSpace,
     });
     const { boardJson, installedPackages, managedFiles, unseeded } = facts;
     if (deviceModelId !== undefined && boardJson.model?.id !== deviceModelId) {
@@ -116,6 +120,19 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
     if (options.verify && stateHash(await readDeviceNow(ssh, []), options.verify.sha256) !== options.verify.hash) {
       return err(
         failure(`${hostname} changed since its changes were reviewed: review them again. Nothing was changed.`, {}, "plan-stale")
+      );
+    }
+
+    // A full flash takes part of a config and says nothing: refused while
+    // there is no room for the old config, the new one and the copy a restart
+    // would need.
+    const mib = (kb: number) => `${(kb / 1024).toFixed(1)} MiB`;
+    const settingsKb = facts.space ? facts.space.configKb * 3 : 0;
+    if (facts.space && facts.space.freeKb < settingsKb) {
+      return err(
+        failure(
+          `${hostname}'s flash is full: ${facts.space.freeKb} KiB free, and changing its settings safely takes ${settingsKb} KiB. Remove a package or files you added to it. Nothing was changed.`
+        )
       );
     }
 
@@ -162,8 +179,7 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
       }
       if (!space) {
         console.warn(`  ${hostname}: could not work out what the new packages take of the flash; installing without checking.`);
-      } else if (adding.length > 0 && space.needKb > space.freeKb) {
-        const mib = (kb: number) => `${(kb / 1024).toFixed(1)} MiB`;
+      } else if (adding.length > 0 && space.needKb + settingsKb > space.freeKb) {
         return err(
           failure(
             `${hostname} has too little room for the packages this run installs (${adding.join(", ")}): they take about ${mib(space.needKb)}, and it has ${mib(space.freeKb)} free. Nothing was changed.`

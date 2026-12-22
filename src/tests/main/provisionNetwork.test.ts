@@ -423,6 +423,27 @@ test.serial("packages that would not fit the flash are refused at plan, before a
   t.false(device.events.includes("arm"), "nothing armed, nothing changed");
 });
 
+test.serial("a full flash is refused at plan, packages or not: a config would be written in part", async (t) => {
+  const device = fakeDevice({ hostname: "ap", freeKb: 80, configBytes: 30_000 });
+  const error = await failure(t, run([device]));
+  t.regex(error!.message, /ap's flash is full: 80 KiB free, and changing its settings safely takes 90 KiB\. .* Nothing was changed/);
+  t.false(device.events.includes("arm"));
+  t.true((await run([fakeDevice({ hostname: "ap", freeKb: 90, configBytes: 30_000 })])).ok);
+});
+
+test.serial("what a run installs is fetched before anything is armed", async (t) => {
+  const device = fakeDevice({ hostname: "ap", newPackages: ["mwan3"] });
+  await applies(t, run([device]));
+  t.true(device.events.indexOf("fetch") > -1 && device.events.indexOf("fetch") < device.events.indexOf("arm"));
+});
+
+test.serial("a device that restarted during its window has its old settings back: found so at once, not waited for", async (t) => {
+  const device = fakeDevice({ hostname: "ap", lockedOutAfterCommit: true, restarts: true });
+  const error = await failure(t, run([device]));
+  t.regex(error!.message, /ap: rolled back/);
+  t.false(device.events.includes("recovered"), "nothing there to be told");
+});
+
 test.serial("a device that needs packages and has no internet is refused at plan, saying so; one that needs none is applied", async (t) => {
   const device = fakeDevice({ hostname: "ap", newPackages: ["mwan3"], noFeeds: true });
   const error = await failure(t, run([device]));

@@ -394,7 +394,7 @@ export const provisionConfig = async ({
       rollbackMode,
       recoverSeconds: 60,
       sleep: platform.sleep,
-      now: Date.now,
+      now: platform.steadyNow,
       timing: timing ?? confirmTiming(),
       report,
       ...(verify ? { verify: { hash: verify[deviceConfig.hostname], sha256: platform.sha256 } } : {}),

@@ -21,7 +21,7 @@ import {
 } from "./files";
 import { http } from "./http";
 import { removeTmpDir, resolveArgv, spawn, spawnDetached } from "./process";
-import { fileExists, os, sleep } from "./runtime";
+import { fileExists, os, sleep, steadyNow } from "./runtime";
 import { connect } from "./ssh";
 
 export const qjsPlatform: Platform = {
@@ -29,6 +29,7 @@ export const qjsPlatform: Platform = {
   env: (name) => std.getenv(name),
   homedir: () => std.getenv("HOME") || "/root",
   sleep,
+  steadyNow,
   exit: (code) => {
     removeTmpDir();
     std.out.flush();
