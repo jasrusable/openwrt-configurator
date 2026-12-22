@@ -6,8 +6,8 @@
 // request leaves a mark), slow otherwise, so the graphs have no gaps; never
 // while an apply runs. On a Mac it runs inside `onc ui`, writing beside the
 // intent; on a router it is its own service (`onc collect`), writing to RAM,
-// which the CGI reads, and copying what is worth keeping to flash every hour
-// and as it stops (`persistDir`), from where it starts again.
+// which the CGI reads, and copying what is worth keeping to flash a few
+// times a day and as it stops (`persistDir`), from where it starts again.
 import { z } from "zod";
 import { Platform } from "../platform";
 import { dirname } from "../posixPath";
@@ -43,24 +43,20 @@ import { Moves, movesSchema, updateMoves } from "./moves";
 export type Snapshot = { at: number; status: NetworkStatus };
 
 // Shapes checked lightly: only the collector writes them, and their format
-// number is raised when NetworkStatus or the history's points change. Kept
-// before the store, they were the values as written: still good.
-const asWritten = (stored: unknown, format: number | undefined) => (format === undefined ? stored : undefined);
+// number is raised when NetworkStatus or the history's points change.
 const snapshotKey = (dir: string): StoreKey<Snapshot> => ({
   path: `${dir}/status.json`,
   schema: z.object({ at: z.number(), status: z.custom<NetworkStatus>((v) => !!v && typeof v === "object") }),
   format: 1,
-  upgrade: asWritten,
 });
 /** Each range's points: the day's where they always were, the month's beside them. */
 const historyKey = (dir: string, range: Range = "day"): StoreKey<History> => ({
   path: range === "day" ? `${dir}/history.json` : `${dir}/history-${range}.json`,
   schema: z.custom<History>((v) => !!v && typeof v === "object" && !Array.isArray(v)),
   format: 1,
-  upgrade: asWritten,
 });
 /** When a page last asked for status. */
-const wantedKey = (dir: string): StoreKey<number> => ({ path: `${dir}/wanted`, schema: z.number(), format: 1, upgrade: asWritten });
+const wantedKey = (dir: string): StoreKey<number> => ({ path: `${dir}/wanted`, schema: z.number(), format: 1 });
 /** Each client's own series (history.ts, `clientRange`). */
 const clientHistoryKey = (dir: string): StoreKey<History> => ({
   path: `${dir}/client-history.json`,
@@ -94,6 +90,12 @@ export const unwatchedEveryMs = 60_000;
 const watchingForMs = 10 * 60_000;
 /** A snapshot older than this is not answered from (no collector running): the request reads itself. */
 export const snapshotFreshMs = unwatchedEveryMs + 30_000;
+/**
+ * How often what is worth keeping goes to a router's flash: some 3 MiB each
+ * time with a month of history, and flash wears. Only a power cut loses what
+ * came since: a stop or a restart copies it too.
+ */
+const copyEveryMs = 6 * 3_600_000;
 /** The hourly work beside the reads is let go after this, done or not. */
 const backgroundLimitMs = 10 * 60_000;
 
@@ -421,7 +423,7 @@ export const runCollector = async ({
   intentPath: string;
   platform: Platform;
   dir: string;
-  /** Where what is worth keeping is copied every hour and as it stops (a router's flash), and taken from at the start. */
+  /** Where what is worth keeping is copied every `copyEveryMs` and as it stops (a router's flash), and taken from at the start. */
   persistDir?: string;
   now?: () => number;
   tickMs?: number;
@@ -434,7 +436,7 @@ export const runCollector = async ({
   const keeping = persistDir && persistDir !== dir ? persistDir : undefined;
   if (keeping) {
     copyKept(platform, keeping, dir, true);
-    // Stopped (procd's stop, a reboot): the last hour kept too.
+    // Stopped (procd's stop, a reboot): what came since the last copy kept too.
     platform.onStop(() => copyKept(platform, dir, keeping));
   }
   removeCutOffWrites(platform, [dir, keeping, dirname(intentPath), stateLayout(intentPath).root], now());
@@ -477,7 +479,7 @@ export const runCollector = async ({
       }
     }
     // Not at the start: what it would copy is what was just taken from there.
-    if (keeping && t - lastCopied >= 3_600_000) {
+    if (keeping && t - lastCopied >= copyEveryMs) {
       if (lastCopied !== -Infinity) copyKept(platform, dir, keeping);
       lastCopied = t;
     }

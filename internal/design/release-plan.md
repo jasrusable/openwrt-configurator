@@ -49,7 +49,7 @@ architecture; Windows is dropped until someone asks.
 - Data in one directory (`/var/lib/onc`, the Docker volume): the intent, its
   `.state/`, the app's SSH key and known hosts. Nothing under `$HOME`.
 - The collector runs inside the server (as on the Mac), written to disk:
-  no flash budget, so the hourly copy is not needed.
+  no flash budget, so the copy to flash is not needed.
 - A health endpoint for Docker and systemd.
 
 ## One manager per network

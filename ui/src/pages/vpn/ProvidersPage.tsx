@@ -1,19 +1,19 @@
 // VPN › Providers: tunnels a network's internet can go out through (its
 // Internet line), from the provider's own file: WireGuard's .conf, read into
 // fields, or OpenVPN's .ovpn, kept as given.
-import { Alert, Button, PasswordInput, SegmentedControl, Text, Textarea, TextInput } from "@mantine/core";
+import { PasswordInput, SegmentedControl, Text, Textarea, TextInput } from "@mantine/core";
 import { IconShieldLock } from "@tabler/icons-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { freshId, withoutProvider } from "../../../../src/intent/edits";
 import { ovpnUnsafe } from "../../../../src/intent/vpn";
 import { where } from "../../../../src/intent/places";
 import { Intent } from "../../../../src/intent/schema";
 import { parseWgConf } from "../../../../src/wireguardConf";
-import { setIn, useDraft, useDraftValue } from "../../form/draft";
+import { useDraftValue } from "../../form/draft";
 import { NumberField, PasswordField, TagsField, TextField, Value } from "../../form/fields";
-import { addChecked, defineList, ListPage } from "../../form/ListPage";
-import { Experimental, ItemIcon, ItemName, Section, SettingRow, SettingsPage } from "../../kit/layout";
+import { defineList, ListPage } from "../../form/ListPage";
+import { Experimental, ItemIcon, ItemName, Section, SettingRow } from "../../kit/layout";
+import { NewItemPage } from "./shared";
 
 type Tunnel = Intent["vpn"]["providers"][number];
 
@@ -54,44 +54,25 @@ const fromFile = (kind: Tunnel["type"], id: string, name: string, text: string, 
 };
 
 const NewProviderPage = () => {
-  const navigate = useNavigate();
-  const draft = useDraft();
   const intent: Intent = useDraftValue();
   const [kind, setKind] = useState<Tunnel["type"]>("wireguard");
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [login, setLogin] = useState({ username: "", password: "" });
-  // What was wrong with the provider as it was when Add was pressed: gone once anything is edited.
-  const [failed, setFailed] = useState<{ message: string; inputs: string }>();
-  const inputs = JSON.stringify([kind, name, text, login]);
-  const error = failed?.inputs === inputs ? failed.message : undefined;
-  const setError = (message: string) => setFailed({ message, inputs });
-  const back = () => navigate("/settings/vpn/providers");
   const [free] = useState(() => freshId(intent, [...Array(9).keys()].map((n) => `tun${n + 1}`)));
-  const add = () => {
-    try {
-      if (!free) throw new Error("Nine providers at most.");
-      const providers = [...intent.vpn.providers, fromFile(kind, free, name.trim(), text, login)];
-      const problem = addChecked(draft, setIn(intent, "vpn.providers", providers), `vpn.providers.${providers.length - 1}`);
-      if (problem) return setError(problem);
-      back();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
   return (
-    <SettingsPage
-      title={[{ label: "Providers", onClick: back }, { label: name || "New provider" }]}
-      actions={
-        <>
-          <Button variant="default" onClick={back}>
-            Cancel
-          </Button>
-          <Button onClick={add} disabled={!name.trim() || !text.trim()}>
-            Add provider
-          </Button>
-        </>
-      }
+    <NewItemPage
+      list="vpn.providers"
+      base="/settings/vpn/providers"
+      section="Providers"
+      name={name || "New provider"}
+      addLabel="Add provider"
+      inputs={[kind, name, text, login]}
+      ready={!!name.trim() && !!text.trim()}
+      make={() => {
+        if (!free) throw new Error("Nine providers at most.");
+        return fromFile(kind, free, name.trim(), text, login);
+      }}
     >
       <Section>
         <SettingRow label="Name">
@@ -135,8 +116,7 @@ const NewProviderPage = () => {
           placeholder={kind === "wireguard" ? "[Interface]\nPrivateKey = …" : "client\nremote …"}
         />
       </Section>
-      {error && <Alert color="red">{error}</Alert>}
-    </SettingsPage>
+    </NewItemPage>
   );
 };
 

@@ -34,7 +34,7 @@ test("status is answered from a fresh snapshot without reading any device, and m
   const dir = tempDir("collector");
   const now = 1_000_000_000;
   const status = { connections: [], devices: [], networks: [], ssids: [], clients: { total: 0, wifi: 0 }, readAt: now - 5000 };
-  writeFileSync(join(dir, "status.json"), JSON.stringify({ at: now - 5000, status }));
+  writeFileSync(join(dir, "status.json"), JSON.stringify({ format: 1, value: { at: now - 5000, status } }));
   // No intent at this path: a read of the devices would fail, not answer.
   const response = await api(dir, () => now)(get("/api/status"));
   t.is(response.status, 200);
@@ -48,7 +48,7 @@ test("status is answered from a fresh snapshot without reading any device, and m
 
 test("history is answered whole, or from a time on", async (t) => {
   const dir = tempDir("collector");
-  writeFileSync(join(dir, "history.json"), JSON.stringify({ down: [[60_000, 1, 1], [120_000, 2, 1]] }));
+  writeFileSync(join(dir, "history.json"), JSON.stringify({ format: 1, value: { down: [[60_000, 1, 1], [120_000, 2, 1]] } }));
   const handle = api(dir);
   t.deepEqual(JSON.parse((await handle(get("/api/history"))).body).down.length, 2);
   t.deepEqual(JSON.parse((await handle(get("/api/history/130000"))).body), { down: [[120_000, 2, 1]] });
@@ -94,7 +94,7 @@ test("while an apply runs, status is what was read before, marked so, and no dev
   t.is(none.status, 409, "nothing kept, and nothing read: the apply is why");
   t.regex(JSON.parse(none.body).error, /being applied/);
   const status = { connections: [], devices: [], networks: [], ssids: [], clients: { total: 0, wifi: 0 }, readAt: 1 };
-  writeFileSync(join(dir, "status.json"), JSON.stringify({ at: 1, status }));
+  writeFileSync(join(dir, "status.json"), JSON.stringify({ format: 1, value: { at: 1, status } }));
   const kept = await handle(get("/api/status"));
   t.is(kept.status, 200, "however old");
   t.deepEqual(JSON.parse(kept.body), { ...status, applying: true });
@@ -143,21 +143,32 @@ test.serial("the collector goes on after a read that throws, and says it once", 
   t.deepEqual(errors, ["Reading status: No space left on device"]);
 });
 
-test("a mark of someone looking kept before the store still counts", async (t) => {
-  const dir = tempDir("collector");
+test("a router's history goes to its flash every six hours, not more often", async (t) => {
+  const [dir, persistDir] = [tempDir("collector"), tempDir("collector")];
+  const hour = 3_600_000;
   let clock = 0;
-  let calls = 0;
-  writeFileSync(join(dir, "wanted"), "0");
-  const platform = { ...nodePlatform, sleep: async (ms: number) => void (clock += ms) };
+  const copies: number[] = [];
+  const platform = {
+    ...nodePlatform,
+    onStop: () => {},
+    sleep: async (ms: number) => void (clock += ms),
+    writeFileAtomic: (path: string, text: string, mode: number) => {
+      if (path === `${persistDir}/events.json`) copies.push(clock);
+      nodePlatform.writeFileAtomic(path, text, mode);
+    },
+  };
+  write(nodePlatform, eventsKey(dir), []);
   await runCollector({
     intentPath: join(dir, "missing.json"),
     platform,
     dir,
+    persistDir,
     now: () => clock,
-    stop: () => clock >= 30_000,
-    collect: async ({ state }) => (calls++, ok(state)),
+    tickMs: hour / 2,
+    stop: () => clock > 13 * hour,
+    collect: async ({ state }) => ok(state),
   });
-  t.is(calls, 3, "every ten seconds");
+  t.deepEqual(copies, [6 * hour, 12 * hour]);
 });
 
 const network = (over: Partial<NetworkStatus> = {}): NetworkStatus => ({
@@ -219,7 +230,7 @@ test("what is worth keeping is copied from RAM to flash, and back at the next st
   const flash = tempDir("collector-flash");
   const events = [{ at: 1, kind: "line" as const, severity: "problem" as const, subject: "line:wan", text: "Fibre went down" }];
   write(nodePlatform, eventsKey(ram), events);
-  writeFileSync(join(ram, "status.json"), JSON.stringify({ at: 1, status: {} }));
+  writeFileSync(join(ram, "status.json"), JSON.stringify({ format: 1, value: { at: 1, status: {} } }));
   copyKept(nodePlatform, ram, flash);
   t.deepEqual(readEvents(nodePlatform, flash), events);
   t.false(existsSync(join(flash, "status.json")), "the snapshot is read again in seconds: never on flash");

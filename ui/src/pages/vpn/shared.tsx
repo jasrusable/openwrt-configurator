@@ -1,13 +1,16 @@
-// What the VPN's pages share: a zone's access, set as a network's is, and
-// a client's file and QR code, shown once.
+// What the VPN's pages share: a zone's access, set as a network's is, a new
+// item's page, and a client's file and QR code, shown once.
 import { Alert, Box, Button, Group, Stack, Text } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
+import { ReactNode, useState } from "react";
+import { useNavigate } from "react-router";
 import { renderSVG } from "uqr";
 import { vpnZones } from "../../../../src/intent/vpn";
 import { Intent } from "../../../../src/intent/schema";
-import { useDraftValue } from "../../form/draft";
+import { getIn, ItemOf, ListPath, setIn, useDraft, useDraftValue } from "../../form/draft";
 import { MultiSelectField, SegmentedField, SwitchField } from "../../form/fields";
-import { Section } from "../../kit/layout";
+import { addChecked } from "../../form/ListPage";
+import { Section, SettingsPage } from "../../kit/layout";
 import { routerAccessOptions, zoneLabels } from "../../../../src/intent/labels";
 
 /** What a zone may reach: every network, and the VPN's other zone. */
@@ -36,6 +39,75 @@ export const ZoneAccess = ({ base: zone }: { base: "vpn" | "sites" }) => {
         options={routerAccessOptions}
       />
     </Section>
+  );
+};
+
+/**
+ * A new item made from what the page asks for (a pasted file, a key made
+ * here), not edited in place: Cancel and Add, which adds what `make` returns
+ * to `list` if nothing is wrong with it. Why it could not be added (`make`
+ * may throw it) shows until any of `inputs` is edited.
+ */
+export const NewItemPage = <N extends ListPath>({
+  list,
+  base,
+  section,
+  name,
+  addLabel,
+  inputs,
+  ready,
+  make,
+  onAdded,
+  children,
+}: {
+  list: N;
+  /** Its list's page, which Cancel and Add go back to. */
+  base: string;
+  section: string;
+  name: string;
+  addLabel: string;
+  inputs: unknown;
+  /** Everything it needs is filled in. */
+  ready: boolean;
+  make: () => ItemOf<N>;
+  /** Instead of going back once added. */
+  onAdded?: (item: ItemOf<N>) => void;
+  children: ReactNode;
+}) => {
+  const navigate = useNavigate();
+  const draft = useDraft();
+  const intent: Intent = useDraftValue();
+  const [failed, setFailed] = useState<{ message: string; inputs: string }>();
+  const now = JSON.stringify(inputs);
+  const back = () => navigate(base);
+  const add = () => {
+    try {
+      const item = make();
+      const items = [...((getIn(intent, list) ?? []) as ItemOf<N>[]), item];
+      const message = addChecked(draft, setIn(intent, list, items as never), `${list}.${items.length - 1}`);
+      if (message) return setFailed({ message, inputs: now });
+      (onAdded ?? back)(item);
+    } catch (e) {
+      setFailed({ message: (e as Error).message, inputs: now });
+    }
+  };
+  return (
+    <SettingsPage
+      title={[{ label: section, onClick: back }, { label: name }]}
+      actions={
+        <>
+          <Button variant="default" onClick={back}>
+            Cancel
+          </Button>
+          <Button onClick={add} disabled={!ready}>
+            {addLabel}
+          </Button>
+        </>
+      }
+    >
+      {children}
+      {failed?.inputs === now && <Alert color="red">{failed.message}</Alert>}
+    </SettingsPage>
   );
 };
 

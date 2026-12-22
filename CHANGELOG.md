@@ -31,6 +31,8 @@ Many fixes, from a first tester's report and a review of the whole app.
 - First setup asks for your country instead of guessing it from the browser's language
 - Lists and tables fit a phone's screen
 - `secrets set` works without a keychain (#6)
+- The router writes its history to flash every 6 hours instead of every hour, to wear it less. A power cut can lose up to 6 hours of graphs; a restart loses nothing
+- Bookmarks to the settings pages' old addresses open the Overview
 
 ### Fixed
 

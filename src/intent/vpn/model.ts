@@ -117,8 +117,15 @@ export const encodeInvite = (invite: SiteInvite) => invitePrefix + toBase64(toUt
 export const decodeInvite = (text: string): SiteInvite => {
   const body = text.trim();
   if (!body.startsWith(invitePrefix)) throw new Error("Not a site invitation: it starts with onc-site:");
-  const invite = JSON.parse(fromUtf8(fromBase64(body.slice(invitePrefix.length))));
-  if (typeof invite?.public_key !== "string" || !Array.isArray(invite?.subnets)) throw new Error("A broken invitation.");
+  let invite: Partial<SiteInvite> | undefined;
+  try {
+    invite = JSON.parse(fromUtf8(fromBase64(body.slice(invitePrefix.length))));
+  } catch {
+    // Said below, as any other it cannot use.
+  }
+  if (typeof invite?.public_key !== "string" || !Array.isArray(invite.subnets)) {
+    throw new Error("Not a whole invitation: copy it again, all of it, with the other site's Copy button.");
+  }
   return invite as SiteInvite;
 };
 

@@ -85,7 +85,7 @@ export const collectCommand = ({ platform }: CliContext): CommandSpec => ({
       intentPath,
       platform,
       dir: options.dir,
-      // What it reads lives in RAM; its history, events and clients are copied beside the intent (flash) every hour and as it stops.
+      // What it reads lives in RAM; its history, events and clients are copied beside the intent (flash) every few hours and as it stops.
       persistDir: stateLayout(intentPath).status,
       // OpenWrt's releases, and this app's own (each fetched at most once a day).
       everyHour: () => Promise.all([readReleases({ intentPath, platform }), refreshAppIndex({ intentPath, platform })]),

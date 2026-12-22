@@ -225,7 +225,7 @@ the channel's own streams, which a leftover process would hold open; and
   read, and requests answered without it share one read; `/api/status` answers its snapshot. Each read is `digest`ed with
   what the last left: events from what changed (`events.ts`), every client
   remembered (`registry.ts`) and where each went (`moves.ts`), busy channels
-  and client series (`history.ts`); a router copies those to flash hourly and
+  and client series (`history.ts`); a router copies those to flash every six hours and
   as it stops. What was not read is not gone: a device is "cannot be reached"
   only after two reads, its Wi-Fi clients stay where they were, and without
   the router nobody left and the graphs have a gap. A restart is told by a

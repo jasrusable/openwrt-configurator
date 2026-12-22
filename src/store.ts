@@ -4,8 +4,7 @@
 // here. A value is kept as `{ "format": N, "value": ... }`, written whole and
 // atomically, owner-only unless its key says otherwise. Reading never throws:
 // a file that is missing, not JSON, of another shape or of an older format
-// reads as nothing, unless the key knows how to bring an older one up to date
-// (`upgrade`), which is also how files from before the store are read.
+// reads as nothing, unless the key can still use an older one (`upgrade`).
 import { z } from "zod";
 import { parseJson } from "./parseJson";
 import { dirname } from "./posixPath";
@@ -26,11 +25,10 @@ export type StoreKey<T> = {
   /** File permissions; owner-only unless said. */
   mode?: number;
   /**
-   * A value kept in another format (`format` undefined: a file from before
-   * the store, as written), as this one: what the schema then checks.
+   * A value kept in another format, as this one: what the schema then checks.
    * Without it, such a file reads as nothing.
    */
-  upgrade?: (stored: unknown, format: number | undefined) => unknown;
+  upgrade?: (stored: unknown) => unknown;
 };
 
 /** `{ format, value }`, as the store writes; anything else is a file from before it. */
@@ -49,7 +47,7 @@ export const read = <T>(files: Pick<Platform, "readTextFile">, key: StoreKey<T>)
   }
   const kept = envelopeOf(stored);
   const [format, value] = kept ? [kept.format, kept.value] : [undefined, stored];
-  const current = format === key.format ? value : key.upgrade?.(value, format);
+  const current = format === key.format ? value : key.upgrade?.(value);
   const parsed = key.schema.safeParse(current);
   return parsed.success ? parsed.data : undefined;
 };
