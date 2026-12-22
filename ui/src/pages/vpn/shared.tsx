@@ -5,7 +5,8 @@ import { IconDownload } from "@tabler/icons-react";
 import { ReactNode, useState } from "react";
 import { useNavigate } from "react-router";
 import { renderSVG } from "uqr";
-import { vpnZones } from "../../../../src/intent/vpn";
+import { noEndpoint, vpnZones } from "../../../../src/intent/vpn";
+import { where } from "../../../../src/intent/places";
 import { Intent } from "../../../../src/intent/schema";
 import { getIn, ItemOf, ListPath, setIn, useDraft, useDraftValue } from "../../form/draft";
 import { MultiSelectField, SegmentedField, SwitchField } from "../../form/fields";
@@ -129,6 +130,11 @@ export const KeyPanel = ({ name, conf, onDone }: { name: string; conf: string; o
           style={{ background: "white", padding: 12, borderRadius: 8 }}
           dangerouslySetInnerHTML={{ __html: renderSVG(conf, { border: 1 }) }}
         />
+        {conf.includes(`Endpoint = ${noEndpoint}:`) && (
+          <Alert color="red" w="100%" title="It has nowhere to connect to yet">
+            Remote access has no address, so this file cannot work. Set one first ({where("vpnRemote")}), then make this client a new key.
+          </Alert>
+        )}
         <Alert color="orange" w="100%">
           Save and apply your settings before it connects. Its private key exists only on this page: once you
           leave, a new one must be made.

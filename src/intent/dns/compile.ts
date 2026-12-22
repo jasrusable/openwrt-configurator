@@ -108,6 +108,11 @@ export const dns: Feature = (intent) => {
             // provider blips (dnsmasq's default is a day: too old). The init
             // script has no option for it; verified on 25.12.6.
             extraconftext: "use-stale-cache=3600",
+            // dnsmasq's own default, written out for its place: the init
+            // script puts extraconftext in a file procd does not watch, so a
+            // reload alone never starts it. This one is in the file it does,
+            // and new there once, which restarts dnsmasq (25.12.6).
+            dnsforwardmax: 150,
             authoritative: true,
             readethers: true,
             // In RAM, as stock: a lease file on flash is written on every lease.

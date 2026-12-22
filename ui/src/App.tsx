@@ -3,7 +3,7 @@ import { Hint } from "./kit/Hint";
 import { useDisclosure } from "@mantine/hooks";
 import { IconChevronLeft, IconLogout, IconSettings, IconTopologyStar3 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadSession, logIn, logOut, NoSettingsError, onLoginNeeded, UnreadableSettingsError } from "./data/api";
 import { prefetchApplyPlan, useFreshDevices } from "./data/devices";
 import { prefetchNetworkStatus, useNetworkStatus } from "./data/status";
@@ -151,14 +151,15 @@ const isSettings = (path: string) => path === "/settings" || path.startsWith("/s
 /** Log out, at the foot of the sidebar, where there is a login (a router). Unsaved edits go with it, as on any logout. */
 const LogOutLink = ({ dirty }: { dirty: boolean }) => {
   const session = useQuery({ queryKey: ["session"], queryFn: loadSession, staleTime: Infinity });
+  const leave = useMutation({ mutationFn: logOut });
   if (!session.data?.login) return null;
   return (
     <NavLink
       label="Log out"
-      description={dirty ? "Unsaved edits are lost" : undefined}
+      description={leave.error?.message ?? (dirty ? "Unsaved edits are lost" : undefined)}
       leftSection={<IconLogout size={18} />}
       className="onc-nav"
-      onClick={() => void logOut()}
+      onClick={() => leave.mutate()}
       style={{ borderRadius: 8 }}
     />
   );
@@ -184,7 +185,8 @@ const Shell = () => {
     document.title = site;
   }, [site]);
   const inSettings = isSettings(pathname);
-  useEffect(() => remember(inSettings ? "onc-last-settings" : "onc-last-status", pathname), [pathname, inSettings]);
+  // A client's page as the list: whose device was looked at is not kept in this browser.
+  useEffect(() => remember(inSettings ? "onc-last-settings" : "onc-last-status", pathname.replace(/^\/clients\/.*/, "/clients")), [pathname, inSettings]);
   const isActive = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
   const go = (path: string) => {
     navigate(path);

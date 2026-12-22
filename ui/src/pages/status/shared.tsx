@@ -20,7 +20,7 @@ import {
   IconPrinter,
   IconRouter,
 } from "@tabler/icons-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import type { ClientKind } from "../../../../src/status/clientKind";
 import type { NetworkEvent } from "../../../../src/status/events";
@@ -29,7 +29,7 @@ import type { NetworkStatus } from "../../../../src/status/network";
 import type { Intent } from "../../../../src/intent/schema";
 import type { Attention, ClientView, DeviceView } from "../../../../src/status/views";
 import { useRangeSwitch } from "../../data/history";
-import { useRestartService } from "../../data/status";
+import { useNetworkStatus, useRestartService } from "../../data/status";
 import { ago, duration } from "../../facts";
 import { SettingRow } from "../../kit/layout";
 
@@ -63,9 +63,16 @@ const icon = { problem: IconAlertTriangle, warning: IconAlertTriangle, info: Ico
 const AttentionRow = ({ item }: { item: Attention }) => {
   const navigate = useNavigate();
   const restart = useRestartService();
-  // Each read brings the item anew: "Done" lasts until then, and if it is
-  // still there the button is offered again.
-  useEffect(() => restart.reset(), [item]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Done" lasts until the devices are read again: still listed then, the
+  // button is offered again. By the read's own time, as an item that did not
+  // change is the same one from read to read.
+  const readAt = useNetworkStatus().data?.readAt;
+  const doneAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!restart.isSuccess) doneAt.current = undefined;
+    else if (doneAt.current === undefined) doneAt.current = readAt ?? 0;
+    else if (readAt !== doneAt.current) restart.reset();
+  }, [readAt, restart.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   const Icon = icon[item.severity];
   return (
     <SettingRow

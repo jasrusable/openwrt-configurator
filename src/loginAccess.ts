@@ -7,6 +7,7 @@ import { Platform } from "./platform";
 import { expandHome, isPublicKeyPath, loginKeyOn } from "./apply/provisionConfig";
 import { where } from "./intent/places";
 import { keyIdentity } from "./sshKeys";
+import { utf8ByteLength } from "./utf8";
 
 /** This app's public key: the file itself when it is one (the agent's key), else the private key's .pub beside it, or ssh-keygen's reading of it. */
 export const ownPublicKey = async (
@@ -29,6 +30,9 @@ export const ownPublicKey = async (
   }
 };
 
+/** The longest password dropbear takes (sysoptions.h, DROPBEAR_MAX_PASSWORD_LEN); the web login takes longer ones. */
+const sshPasswordBytes = 100;
+
 /**
  * Why applying `intent` would lock this app out, if it would: after it, the
  * app must still get in, by password (login on, and a password to send) or
@@ -42,8 +46,13 @@ export const lockoutReason = async (
   const { password_login, authorized_keys: keys } = intent.system.ssh;
   const { password } = intent.system.app_login;
   const keyPath = loginKeyOn(intent.system.app_login.key, platform);
-  if (password_login && password) return undefined;
-  const off = password_login ? "This app has no password to log in with" : "Password login would be off";
+  const tooLong = !!password && utf8ByteLength(password) > sshPasswordBytes;
+  if (password_login && password && !tooLong) return undefined;
+  const off = !password_login
+    ? "Password login would be off"
+    : tooLong
+      ? `The password is over ${sshPasswordBytes} bytes, which OpenWrt's SSH refuses (a letter like é counts as 2)`
+      : "This app has no password to log in with";
   if (!keyPath) {
     return `${off}, and no SSH key to log in with either (${where("system", "Administration", "SSH key")}).`;
   }

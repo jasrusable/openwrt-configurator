@@ -38,6 +38,9 @@ export const onLoginNeeded = (listener: () => void) => {
   return () => void loginListeners.delete(listener);
 };
 
+/** How long a read that is asked again and again may take: one left hanging as the network restarts would hold up the rest. */
+const pollMs = 10_000;
+
 const call = async (url: string, init: RequestInit = {}) => {
   const response = await fetch(url, { ...init, headers: { ...writeHeaders, ...(init.headers as Record<string, string>) } }).catch(
     () => {
@@ -63,7 +66,7 @@ const bodyOf = async <T,>(response: Response, failed: string): Promise<T> => {
   return body as T;
 };
 
-const getJson = async <T,>(path: string, failed: string): Promise<T> => bodyOf<T>(await call(path), failed);
+const getJson = async <T,>(path: string, failed: string, signal?: AbortSignal): Promise<T> => bodyOf<T>(await call(path, { signal }), failed);
 
 /**
  * Sends JSON. With `version` (a saved file's, "" for none saved), the server
@@ -99,7 +102,9 @@ export const loadSession = () => getJson<{ login: boolean }>("api/session", "Cou
 
 /** Ends the session, then forgets the network here as any logout does, and shows the login. */
 export const logOut = async () => {
-  await call("api/logout", { method: "POST" }).catch(() => undefined);
+  // Not reached, the session is still open: said, not shown as a logout.
+  const response = await call("api/logout", { method: "POST" });
+  if (!response.ok && response.status !== 401) throw new Error("Could not log out: the router did not end the session.");
   forgetDeviceReads();
   forgetEdits();
   loginListeners.forEach((listener) => listener());
@@ -238,7 +243,7 @@ export type ProvisionInfo = ProvisionStatus & {
   previous?: { appliedAt?: number; changes: Change[] };
 };
 
-export const loadProvision = () => getJson<ProvisionInfo>("api/provision", "Could not load the apply status.");
+export const loadProvision = () => getJson<ProvisionInfo>("api/provision", "Could not load the apply status.", AbortSignal.timeout(pollMs));
 
 /** Upgrade these devices' firmware (every one behind, when none are named), then apply the saved settings. */
 export const startUpgrade = ({ devices, acknowledged }: { devices?: string[]; acknowledged: Acknowledgements & { unapplied: boolean } }) =>

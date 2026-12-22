@@ -64,13 +64,20 @@ test("an apply that would lock this app out is refused, and says why", async (t)
   t.is(await lockoutReason(intent({ password: "pw", authorized_keys: [other] }), nodePlatform), undefined);
 });
 
-test("a password OpenWrt's SSH would refuse is not accepted: over 100 bytes, however few letters", (t) => {
-  const accepted = (password: string) => {
+test("a password too long for OpenWrt's SSH is no way in: refused without a key of this app's, fine with one", async (t) => {
+  const dir = tempDir("long-password");
+  const keyPath = join(dir, "id_ed25519");
+  writeFileSync(`${keyPath}.pub`, `${key}\n`);
+  const why = (password: string, own?: { key: string; authorized: string[] }) => {
     const s = sample();
-    return intentSchema.safeParse({ ...s, system: { ...s.system, app_login: { ...s.system.app_login, password } } }).success;
+    return lockoutReason(
+      { ...s, system: { ...s.system, app_login: { key: own?.key, password }, ssh: { authorized_keys: own?.authorized ?? [], password_login: true } } } as Intent,
+      nodePlatform
+    );
   };
-  t.true(accepted("a".repeat(100)));
-  t.false(accepted("a".repeat(101)));
-  t.true(accepted("é".repeat(50)));
-  t.false(accepted("é".repeat(51)));
+  t.is(await why("a".repeat(100)), undefined);
+  t.regex((await why("a".repeat(101)))!, /over 100 bytes/);
+  t.is(await why("é".repeat(50)), undefined);
+  t.regex((await why("é".repeat(51)))!, /over 100 bytes/);
+  t.is(await why("a".repeat(101), { key: keyPath, authorized: [key] }), undefined, "the key gets it in");
 });

@@ -1,6 +1,5 @@
 // The site, and who logs in to its devices.
 import { z } from "zod";
-import { utf8ByteLength } from "../../utf8";
 import { firmwareRelease } from "../validators";
 import { countries } from "./countries";
 import { timezones } from "./timezones";
@@ -43,9 +42,7 @@ export const systemSchema = z
          */
         password: z
           .string()
-          // dropbear refuses a longer one, so SSH would be closed to it
-          // (sysoptions.h, DROPBEAR_MAX_PASSWORD_LEN).
-          .refine((p) => utf8ByteLength(p) <= 100, "at most 100 bytes, as OpenWrt's SSH takes no longer one; a letter like é counts as 2")
+          .max(128, "at most 128 characters")
           .refine((p) => !/[\r\n]/.test(p), "one line")
           .optional(),
       })

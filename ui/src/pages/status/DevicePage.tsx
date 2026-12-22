@@ -12,7 +12,7 @@ import type { Intent } from "../../../../src/intent/schema";
 import { releaseNotesUrl } from "../../../../src/firmware/target";
 import { thresholds, tone as toneOf, Tone, worst } from "../../../../src/status/health";
 import { peerState } from "../../../../src/status/views";
-import { useUpdates } from "../../data/firmware";
+import { useFirmwareRows, useUpdates } from "../../data/firmware";
 import { useRangeSwitch, useSeries } from "../../data/history";
 import { useMeasureLink } from "../../data/mesh";
 import { eventTone, useNetworkStatus, useRestartService } from "../../data/status";
@@ -61,6 +61,11 @@ const ServiceRow = ({ device, service }: { device: string; service: { name: stri
         {service.name}
       </Text>
       <Group gap="sm" wrap="nowrap">
+        {restart.isError && (
+          <Text size="xs" c="red">
+            {(restart.error as Error).message}
+          </Text>
+        )}
         <ToneValue tone={service.running ? "good" : "poor"}>{service.running ? "Running" : service.missing ? "Not installed" : "Stopped"}</ToneValue>
         {!service.running && !service.missing && (
           <Button size="compact-xs" variant="default" loading={restart.isPending} disabled={restart.isSuccess} onClick={() => restart.mutate({ device, service: service.name })}>
@@ -77,6 +82,7 @@ export const DevicePage = ({ name }: { name: string }) => {
   const intent: Intent = useDraftValue();
   const status = useNetworkStatus();
   const updates = useUpdates();
+  const firmware = useFirmwareRows().find((r) => r.device === name);
   const live = status.data;
   const index = intent.hardware.findIndex((d) => d.name === name);
   const device = live?.deviceViews?.find((d) => d.name === name);
@@ -345,7 +351,7 @@ export const DevicePage = ({ name }: { name: string }) => {
             items={[
               ["OpenWrt", device?.version, `hardware.${index}.firmware`],
               ["Model", device?.model],
-              ["Update", update ? <Anchor key="u" href={releaseNotesUrl(update)} target="_blank" rel="noreferrer" size="sm">{update} is out</Anchor> : "Up to date"],
+              ["Update", update ? <Anchor key="u" href={releaseNotesUrl(update)} target="_blank" rel="noreferrer" size="sm">{update} is out</Anchor> : firmware?.state === "current" ? "Up to date" : firmware?.state === "held" ? "Held" : "Not known"],
               ["Up for", device?.uptime ? duration(device.uptime) : undefined],
             ]}
           />

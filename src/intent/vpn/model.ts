@@ -72,6 +72,9 @@ const clientRoutes = (intent: Pick<Intent, "vpn" | "networks" | "system">, clien
         ...(vpnReachesSites(intent) ? intent.vpn.sites.peers.flatMap((p) => p.subnets) : []),
       ];
 
+/** Where a client connects when no address is set yet: a file that cannot work, which its page says. */
+export const noEndpoint = "your-address";
+
 /** A client's .conf (and QR code), with its private key, which only the page that made it has. */
 export const clientConf = (
   intent: Pick<Intent, "vpn" | "networks" | "system" | "internet">,
@@ -85,7 +88,7 @@ export const clientConf = (
     peer: {
       publicKey: intent.vpn.remote_access.private_key ? publicKeyOf(intent.vpn.remote_access.private_key) : "",
       ...(client.preshared_key ? { presharedKey: client.preshared_key } : {}),
-      endpoint: withPort(vpnEndpoint(intent) ?? "your-address", intent.vpn.remote_access.port),
+      endpoint: withPort(vpnEndpoint(intent) ?? noEndpoint, intent.vpn.remote_access.port),
       allowedIps: clientRoutes(intent, client),
     },
     // Keeps a phone's tunnel open through mobile carriers' NAT.
