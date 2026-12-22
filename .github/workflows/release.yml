@@ -152,10 +152,15 @@ jobs:
 
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
+          # Named by attempt: a run keeps the files of its failed attempts, and
+          # deploy-pages refuses to choose between two of one name.
+          name: github-pages-${{ github.run_attempt }}
           path: site
 
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   homebrew:
     needs: release

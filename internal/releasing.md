@@ -55,7 +55,9 @@ for fixes and additions; the middle one when people must do something
 
 **When it goes wrong.** The tests failed: nothing was published, so fix it,
 delete the tag (`git push --delete origin vX.Y.Z`, `git tag -d vX.Y.Z`) and
-tag again. A later job failed (feed, Homebrew, macOS): `gh run rerun --failed`.
+tag again. A later job failed (feed, Homebrew, macOS): `gh run rerun --failed`,
+once the whole run has ended. GitHub cancels the macOS job when it finds no
+Mac for it in 15 minutes: the same command queues it again.
 Something bad is out: never replace a published version, as routers and
 Homebrew hold its checksums; release the next one, and say what was wrong.
 
