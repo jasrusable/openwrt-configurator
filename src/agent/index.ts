@@ -93,6 +93,16 @@ export const stagePackages = (runId: string, packages: string[]): Verb<number> =
   timeoutMs: packagesTimeoutMs,
 });
 
+/**
+ * Fetch what an install needs before the window opens, so the install inside
+ * it waits for no download. False: not done, and prepare downloads instead.
+ */
+export const fetchPackages = (runId: string, { add, remove }: { add: string[]; remove: string[] }): Verb<boolean> => ({
+  command: verb(runId, "fetch-packages", [...add, ...remove.map((name) => `!${name}`)]),
+  parse: says("ONC_FETCHED"),
+  timeoutMs: packagesTimeoutMs,
+});
+
 /** What a rollback puts back, beyond /etc/config. */
 export type ArmPlan = {
   timeoutSeconds: number;
@@ -169,8 +179,15 @@ export const finish = (runId: string): Verb<boolean> => ({ command: verb(runId, 
 /** End the watchdog's wait, so it restores now: whether it was woken (or already restoring). */
 export const wake = (runId: string): Verb<boolean> => ({ command: verb(runId, "rollback-now"), parse: says("ONC_WOKEN") });
 
-/** Once the old config is restored, tell the watchdog access is back, so it does not reboot. */
-export const recovered = (runId: string): Verb<boolean> => ({ command: verb(runId, "recovered"), parse: says("ONC_RECOVERED") });
+/**
+ * Once the old config is restored, tell the watchdog access is back, so it
+ * does not reboot. "restarted": no agent there, as /tmp went with a restart,
+ * whose boot script restores.
+ */
+export const recovered = (runId: string): Verb<"recovered" | "restarted" | "not yet"> => ({
+  command: `if [ -f ${agentPath(runId)} ]; then ${verb(runId, "recovered")}; else echo ONC_RESTARTED; fi`,
+  parse: ({ stdout }) => (saysLine(stdout, "ONC_RECOVERED") ? "recovered" : saysLine(stdout, "ONC_RESTARTED") ? "restarted" : "not yet"),
+});
 
 /** Undo a failed or refused arm: its snapshots, staged packages and watchdog. Whether all of it is gone. */
 export const drop = (runId: string): Verb<boolean> => ({ command: verb(runId, "drop"), parse: says("ONC_DROPPED") });

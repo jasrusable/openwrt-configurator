@@ -248,6 +248,16 @@ export const packageSpace = ({
   },
 });
 
+/** Room for the settings alone: what is free on the flash, and the size of /etc/config, in KiB. */
+export const settingsSpace: Probe<{ freeKb: number; configKb: number } | undefined> = {
+  command: "{ df -k /overlay 2> /dev/null || df -k /; } | tail -n 1; cat /etc/config/* | wc -c",
+  parse: ({ stdout }) => {
+    const [df, bytes] = lines(stdout);
+    const [freeKb, configKb] = [Number((df ?? "").trim().split(/\s+/)[3]), Math.ceil(Number(bytes) / 1024)];
+    return Number.isFinite(freeKb) && Number.isFinite(configKb) ? { freeKb, configKb } : undefined;
+  },
+};
+
 /**
  * These packages and all they depend on, whatever the device has already
  * (`apk add --simulate` leaves out what is installed); none where apk cannot

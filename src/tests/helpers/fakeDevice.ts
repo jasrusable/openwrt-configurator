@@ -2,7 +2,8 @@
 // phases without SSH or Docker, recording what happens to it. Not a test file
 // (ava skips helpers/).
 import { stateOf } from "./fixtures";
-import { AgentRecord, decodeRecords } from "../../agent/records";
+import { AgentRecord } from "../../agent/records";
+import { decodeRecords } from "./agentRecords";
 import { DeviceRunOptions } from "../../apply/run";
 import { commandTimeoutMs, ExecResult, Session } from "../../platform";
 import { confirmTiming } from "../../apply/reconnect";
@@ -121,6 +122,8 @@ export const fakeDevice = ({
   dropsDuringConfigure = false,
   stalls,
   freeKb = 100_000,
+  restarts = false,
+  configBytes = 30_000,
   noFeeds = false,
   extraConfig,
   newConfigs,
@@ -143,6 +146,10 @@ export const fakeDevice = ({
   newConfigs?: string[];
   /** The overlay's free space; each new package takes 1 MiB of it. */
   freeKb?: number;
+  /** Its old settings come back by a restart (a power cut), not its watchdog. */
+  restarts?: boolean;
+  /** The size of its /etc/config. */
+  configBytes?: number;
   /** Its package feeds do not answer (no internet). */
   noFeeds?: boolean;
   /**
@@ -296,6 +303,9 @@ export const fakeDevice = ({
       case "stage-packages":
         record("stage");
         return ok(`ONC_STAGED ${(removes ?? []).length - (stagesShort ? 1 : 0)}\n`);
+      case "fetch-packages":
+        record("fetch");
+        return ok("ONC_FETCHED\n");
       case "arm":
         if (arming === "refused") {
           record("arm-refused");
@@ -380,7 +390,9 @@ export const fakeDevice = ({
       watchdogTick();
       if (!device.reachable) return { stdout: "", stderr: "", code: null };
       // The agent (src/agent): written with its first verb, then called by verb.
-      const verb = /sh \/tmp\/onc-agent-\w+\.sh (\S+)/.exec(command)?.[1];
+      // Its /tmp went with the restart, the agent in it.
+      if (restarts && device.events.includes("watchdog-fired") && command.startsWith("if [ -f /tmp/onc-agent-")) return ok("ONC_RESTARTED\n");
+      const verb = /sh \/tmp\/onc-agent-\w+\.sh ([\w-]+)/.exec(command)?.[1];
       if (verb && verb === stalls) {
         record(`stalled ${verb}`);
         await clock!.sleep(options?.timeoutMs ?? commandTimeoutMs);
@@ -396,7 +408,7 @@ export const fakeDevice = ({
         );
       if (command === "apk info --no-network") return ok("dnsmasq\n");
       // Other runs' watchdogs still alive (apply/plan.ts).
-      if (command.startsWith("for f in /tmp/onc-run-")) return ok(otherRunArmed === undefined ? "" : `other1 ${otherRunArmed} 60\n`);
+      if (command.includes("for f in /tmp/onc-run-")) return ok(otherRunArmed === undefined ? "" : `other1 ${otherRunArmed} 60\n`);
       // packageSpace: totals now, after removals, after additions; then df.
       if (command.startsWith("apk update")) {
         if (noFeeds) return ok("ONC_FEEDS slow\n");
@@ -404,6 +416,7 @@ export const fakeDevice = ({
         const added = (newPackages ?? []).length;
         return ok(`ONC_FEEDS ok\nOK: ${now} MiB in 131 packages\nOK: ${now} MiB in 131 packages\nOK: ${now + added} MiB in ${131 + added} packages\noverlay 200000 100000 ${freeKb} 50% /overlay\n`);
       }
+      if (command.includes("cat /etc/config/* | wc -c")) return ok(`overlay 200000 100000 ${freeKb} 50% /overlay\n${configBytes}\n`);
       if (command.startsWith("apk fetch --simulate")) return ok(dependencies.map((p) => `Downloading ${p}-2025.03.17~b6e51575-r2`).join("\n"));
       if (command.startsWith("apk del --simulate")) return ok((removes ?? []).map((p, i) => `(${i + 1}/${removes!.length}) Purging ${p} (1.0)`).join("\n"));
       if (command.includes("uci export")) return ok(formatUciExport(staged));

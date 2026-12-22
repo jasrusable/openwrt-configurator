@@ -2,7 +2,7 @@
 import * as agent from "../agent";
 import { err, ok } from "../result";
 import { revertStaged } from "./configure";
-import { DeviceRun, failure, guarded, PhaseResult, step } from "./run";
+import { DeviceRun, failure, guarded, PhaseResult, scrubbed, step } from "./run";
 
 const dropped = () => console.log(`Connection dropped during commit (expected when network config changes).`);
 
@@ -24,11 +24,11 @@ export const commitDevice = async (run: DeviceRun): Promise<PhaseResult> => {
         return ok(run);
       }
       if (finalised.value.done) return ok(run);
-      console.error(`Failed to commit, at: ${finalised.value.step}\n${finalised.value.stderr}`);
+      console.error(`Failed to commit, at: ${finalised.value.step}`);
       // `uci commit` may have persisted before the failing step, and `uci
       // revert` cannot undo a commit: only the watchdog can.
       await revertStaged(run);
-      return err(failure(`Failed to commit configuration on ${hostname}.`, { committed: true }));
+      return err(failure(`Failed to commit configuration on ${hostname}: ${scrubbed(run, finalised.value.stderr) || finalised.value.step}`, { committed: true }));
     },
     { committed: true }
   );

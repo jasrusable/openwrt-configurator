@@ -29,12 +29,14 @@ export const waitForRecovery = async (run: DeviceRun) => {
   const { connect, ipAddress, hostname, sleep, rollbackMode, recoverSeconds } = run;
   if (rollbackMode === "reboot") return false;
   const reachable = reachableSession({ connect, host: ipAddress });
+  let restarted = false;
   const back = await reconnectUntil({
     // Each attempt a new connection, until one finds the restore done.
     connect: async () => {
       const session = await reachable();
       const told = await agent.call(session, agent.recovered(run.runId));
-      if (told.ok && told.value) return session;
+      restarted = told.ok && told.value === "restarted";
+      if (restarted || (told.ok && told.value === "recovered")) return session;
       session.dispose();
       throw new Error(`${hostname} has not restored its config yet`);
     },
@@ -46,7 +48,7 @@ export const waitForRecovery = async (run: DeviceRun) => {
   }).catch(() => undefined);
   if (back) {
     back.dispose();
-    console.error(`${hostname} rolled back and recovered without rebooting.`);
+    console.error(restarted ? `${hostname} restarted, and its old settings were put back as it did.` : `${hostname} rolled back and recovered without rebooting.`);
     step(run, "rolled-back");
     return true;
   }

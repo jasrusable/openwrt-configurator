@@ -109,6 +109,12 @@ export type Platform = {
   env: (name: string) => string | undefined;
   homedir: () => string;
   sleep: (ms: number) => Promise<void>;
+  /**
+   * The time (ms since the epoch) for measuring how long something takes:
+   * never set back or forward meanwhile. A router's clock is, once it is
+   * online, which can be what an apply it runs brings about.
+   */
+  steadyNow: () => number;
   exit: (code: number) => never;
 
   readTextFile: (path: string) => string;

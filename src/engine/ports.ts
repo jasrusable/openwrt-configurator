@@ -249,14 +249,14 @@ export const fitPorts = ({
   // wipe would otherwise remove: a NIC with none of its own (the R6S's
   // RTL8125s) gets a random one each boot, a new device to the upstream
   // router every time (a new address, a new IPv6 prefix). On a section the
-  // port already has, else one of its own; never on a switch's port, which
+  // port already has (one set there stays), else one of its own; never on a switch's port, which
   // is no device.
   const withMacs = physicalPorts
     .filter((port) => port.macaddr && !onSwitch(port.name))
     .reduce(
       (acc, port) =>
         acc.some((d) => d.options.name === port.name)
-          ? acc.map((d) => (d.options.name === port.name ? { ...d, options: { ...d.options, macaddr: port.macaddr! } } : d))
+          ? acc.map((d) => (d.options.name === port.name ? { ...d, options: { ...d.options, macaddr: d.options.macaddr ?? port.macaddr! } } : d))
           : [...acc, { name: `mac_${sanitizeName(port.name)}`, options: { name: port.name, macaddr: port.macaddr! } }],
       devices
     );

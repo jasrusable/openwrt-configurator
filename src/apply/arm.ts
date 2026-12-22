@@ -44,7 +44,7 @@ export const stageRollback = (run: DeviceRun): Promise<PhaseResult> =>
     const installed = await installAgent(run);
     if (!installed.ok) return installed;
     const total = removalCascade.length;
-    if (total === 0) return ok(run);
+    if (total === 0) return fetchAhead(run);
     console.log(`Staging ${total} package(s) so a rollback can reinstall them offline...`);
     const staged = await agent.call(ssh, agent.stagePackages(runId, removalCascade));
     const kept = staged.ok ? staged.value : 0;
@@ -58,8 +58,22 @@ export const stageRollback = (run: DeviceRun): Promise<PhaseResult> =>
               `(no room in /tmp, or the package feed unreachable), so they are not removed. Nothing was changed.`
           )
         )
-      : ok(run);
+      : fetchAhead(run);
   });
+
+/** The packages to install, fetched too: not having them is no failure, as the install can still download them. */
+const fetchAhead = async (run: DeviceRun): Promise<PhaseResult> => {
+  const add = packagesToAdd({ state: run.state, installedPackages: run.installedPackages });
+  if (add.length === 0) return ok(run);
+  console.log(`Fetching the package(s) to install on ${run.hostname}...`);
+  const remove = run.prepareRecords.flatMap((record) => (record.kind === "remove" ? [record.name] : []));
+  const fetched = await agent.call(run.ssh, agent.fetchPackages(run.runId, { add, remove }));
+  if (!(fetched.ok && fetched.value)) console.warn(`  ${run.hostname}: could not fetch them ahead (no room in /tmp?): downloaded as they are installed.`);
+  return ok(run);
+};
+
+/** The service of an init script, by its path. */
+const initService = (path: string) => /^\/etc\/init\.d\/([^/]+)$/.exec(path)?.[1] ?? [];
 
 /** What a rollback of this run puts back, beyond /etc/config. */
 export const armPlan = (run: DeviceRun, timeoutSeconds: number): agent.ArmPlan => {
@@ -78,7 +92,8 @@ export const armPlan = (run: DeviceRun, timeoutSeconds: number): agent.ArmPlan =
     filesToRestore: [...new Set([...managedFiles, ...newFilePaths, managedFilesManifest])],
     filesToDelete: newFilePaths.filter((path) => !managedFiles.includes(path)),
     newPackages: packagesToAdd({ state, installedPackages: run.installedPackages }),
-    services: (state.services || []).map((s) => s.name),
+    // Those of the init scripts it writes or drops too: one dropped was stopped with it.
+    services: [...new Set([...(state.services || []).map((s) => s.name), ...[...managedFiles, ...newFilePaths].flatMap(initService)])],
     // From this run's declarations, so it holds even where the files it
     // restores are older ones (an earlier fix-up hook that did not cover it).
     restartAfterRestore: state.services.filter((s) => s.restartAfterRollback).map((s) => s.name),

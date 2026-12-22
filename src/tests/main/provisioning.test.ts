@@ -1,6 +1,7 @@
 import test from "ava";
 import { stateOf, keepsOf } from "../helpers/fixtures";
-import { AgentRecord, decodeRecords } from "../../agent/records";
+import { AgentRecord } from "../../agent/records";
+import { decodeRecords } from "../helpers/agentRecords";
 import { finaliseRecords, getDeviceScript, prepareRecords, servicesRecords, stageRecords } from "../../getDeviceScript";
 import {
   installedPackages,

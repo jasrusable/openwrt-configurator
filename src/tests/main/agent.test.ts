@@ -6,7 +6,8 @@ import test from "ava";
 import { execFile, spawnSync } from "child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "fs";
 import { join } from "path";
-import { AgentRecord, decodeRecords, encodeRecords } from "../../agent/records";
+import { AgentRecord, encodeRecords } from "../../agent/records";
+import { decodeRecords } from "../helpers/agentRecords";
 import { stateOf } from "../helpers/fixtures";
 import { agentScript, bootScript } from "../../agent/script";
 import { appliedKeepList, appliedMarker } from "../../agent/paths";
@@ -40,7 +41,7 @@ const device = () => {
     "uci",
     `${say}\ncase "$1" in\n changes) cat "${state}/uci-changes" 2>/dev/null ;;\n batch) cat >> "${state}/batch"; grep -q FAIL "${state}/batch" && echo "uci: Parse error (invalid command) at line 1" >&2 ;;\n commit) [ -f "${state}/fail-commit" ] && exit 1 ;;\nesac\ntrue`
   );
-  stub(bin, "apk", `${say}\nif [ "$1" = fetch ]; then shift 2; d="$1"; shift; for p in "$@"; do : > "$d/$p.apk"; done; fi`);
+  stub(bin, "apk", `${say}\nif [ "$1" = fetch ]; then shift 2; d="$1"; shift; [ "$1" != --pkgname-spec ] || shift 2; for p in "$@"; do : > "$d/$p.apk"; done; fi`);
   // procd's service list: a running service is a top-level key.
   stub(bin, "ubus", `n=$(echo "$4" | sed 's/.*"name":"\\([^"]*\\)".*/\\1/'); [ -f "${state}/running/$n" ] && printf '{\\n\\t"%s": {}\\n}\\n' "$n"; true`);
   for (const name of ["svc", "other"]) {
@@ -108,6 +109,13 @@ const armed = async (d: ReturnType<typeof device>, ...options: string[]) => {
 const expectSleeping = (d: ReturnType<typeof device>) => {
   if (!existsSync(join(d.runDir, "sleep.pid"))) throw new Error("armed before its watchdog slept");
 };
+
+/** The device restarted: its boot script, as procd runs it early at boot (its `reboot` a stub, as every command is). */
+const restart = (d: ReturnType<typeof device>) =>
+  spawnSync("sh", ["-c", `. "${d.root}/etc/init.d/onc-rollback"; boot`], {
+    env: { ...process.env, PATH: `${d.bin}:${process.env.PATH}`, ONC_ROOT: d.root },
+    encoding: "utf8",
+  });
 
 const onc = (dir: string) => readdirSync(dir).filter((name) => name.startsWith("onc-"));
 
@@ -264,14 +272,16 @@ test("a device restarted inside the window boots its old config, files and boot 
   await d.run("begin");
   t.true((await d.arm(["delete /etc/new", "restore /etc/old"], "--timeout", "30")).stdout.includes("ONC_ARMED"));
   change(d);
-  // The restart: the boot script, as procd runs it early at boot.
-  const boot = spawnSync("sh", ["-c", `. "${d.root}/etc/init.d/onc-rollback"; boot`], { env: { ...process.env, ONC_ROOT: d.root }, encoding: "utf8" });
-  t.is(boot.status, 0);
+  t.is(restart(d).status, 0);
   t.is(readFileSync(`${d.root}/etc/config/network`, "utf8"), "config interface 'lan'\n");
   t.false(existsSync(`${d.root}/etc/new`), "a file the run made is gone");
   t.is(readFileSync(`${d.root}/etc/old`, "utf8"), "before\n", "one it changed is as it was");
   t.true(lstatSync(`${d.root}/etc/rc.d/S50svc`).isSymbolicLink(), "boot links as they were");
   t.false(existsSync(`${d.root}/etc/onc/rollback`));
+  // The links came back after this boot had listed them: what they start (dnsmasq, say) needs another.
+  t.is(d.log().match(/^reboot/gm)?.length, 1);
+  t.is(restart(d).status, 0);
+  t.is(d.log().match(/^reboot/gm)?.length, 1, "never twice: the copy is gone");
   await d.run("drop");
 });
 
@@ -305,7 +315,7 @@ test("every verb leaves the SSH session's cgroup for the agent's own, or the roo
 });
 
 test("the agent is one fixed script: no run's values in it", async (t) => {
-  t.notRegex(agentScript, /\$\{(?!ONC_ROOT|ONC_TMP|AGENT|RUN|line|rest|h[#%]|c#|v%|w%|n1?\}|f\})[a-z]/i, "only its own shell variables");
+  t.notRegex(agentScript, /\$\{(?!ONC_ROOT|ONC_TMP|AGENT|RUN|line|rest|h[#%]|c#|v%|w%|n1?\}|f\}|[dflp][#%]|name\}-|version\}\.|hash:8\})[a-z]/i, "only its own shell variables");
   t.false(agentScript.includes("\nONC_AGENT_EOF\n"));
 });
 
@@ -372,10 +382,78 @@ test("restarted with several runs' copies on flash: the oldest is the config bef
   copy("newer", "config interface 'middle'\n", 2_000_000);
   copy("older", "config interface 'first'\n", 1_000_000);
   writeFileSync(`${d.root}/etc/init.d/onc-rollback`, bootScript);
-  const boot = spawnSync("sh", ["-c", `. "${d.root}/etc/init.d/onc-rollback"; boot`], { env: { ...process.env, ONC_ROOT: d.root }, encoding: "utf8" });
-  t.is(boot.status, 0);
+  t.is(restart(d).status, 0);
   t.is(readFileSync(`${d.root}/etc/config/network`, "utf8"), "config interface 'first'\n");
   t.false(existsSync(`${d.root}/etc/onc/rollback`), "every copy dropped");
+});
+
+test("restarted with the boot links as they were: one boot is enough", async (t) => {
+  const d = device();
+  await d.run("begin");
+  t.true((await d.arm([], "--timeout", "30")).stdout.includes("ONC_ARMED"));
+  writeFileSync(`${d.root}/etc/config/network`, "config interface 'wan'\n");
+  t.is(restart(d).status, 0);
+  t.is(readFileSync(`${d.root}/etc/config/network`, "utf8"), "config interface 'lan'\n");
+  t.notRegex(d.log(), /^reboot/m);
+  await d.run("drop");
+});
+
+test("a power cut while the rollback itself runs: the boot script finishes it", async (t) => {
+  const d = device();
+  await d.run("begin");
+  t.true((await d.arm(["delete /etc/new", "restore /etc/old"], "--timeout", "30")).stdout.includes("ONC_ARMED"));
+  change(d);
+  // Cut off between the config leaving and its copy taking its place.
+  rmSync(`${d.root}/etc/config`, { recursive: true });
+  t.is(restart(d).status, 0);
+  t.is(readFileSync(`${d.root}/etc/config/network`, "utf8"), "config interface 'lan'\n");
+  // And after the config, before the rest.
+  const e = device();
+  await e.run("begin");
+  t.true((await e.arm(["delete /etc/new", "restore /etc/old"], "--timeout", "30")).stdout.includes("ONC_ARMED"));
+  change(e);
+  writeFileSync(`${e.root}/etc/config/network`, "config interface 'lan'\n");
+  rmSync(`${e.root}/etc/onc/rollback/t1/config`, { recursive: true });
+  t.is(restart(e).status, 0);
+  t.is(readFileSync(`${e.root}/etc/old`, "utf8"), "before\n");
+  t.false(existsSync(`${e.root}/etc/new`));
+  await d.run("drop");
+  await e.run("drop");
+});
+
+test("a flash with no room for a copy: the rollback still restores", async (t) => {
+  const d = device();
+  // Nothing more fits on the flash, but what is moved or freed.
+  writeFileSync(join(d.bin, "cp"), `#!/bin/sh\nfor last; do :; done\ncase "$last" in "${d.root}"/etc/config*) echo "cp: No space left on device" >&2; exit 1 ;; esac\nexec /bin/cp "$@"\n`);
+  chmodSync(join(d.bin, "cp"), 0o755);
+  await armed(d, "--timeout", "60", "--mode", "reload", "--recover", "1");
+  t.true((await d.run("rollback-now")).includes("ONC_WOKEN"));
+  await until(() => !existsSync(d.agent));
+  t.is(readFileSync(`${d.root}/etc/config/network`, "utf8"), "config interface 'lan'\n");
+  t.false(existsSync(`${d.root}/etc/onc/rollback/t1`));
+});
+
+test("one run at a time: a second one's arm is refused while the first one's watchdog lives, and leaves the first alone", async (t) => {
+  const d = device();
+  await armed(d, "--timeout", "60");
+  const other = join(d.tmp, "onc-agent-t2.sh");
+  writeFileSync(other, agentScript);
+  const env = { ...process.env, PATH: `${d.bin}:${process.env.PATH}`, ONC_ROOT: d.root, ONC_TMP: d.tmp };
+  // Async, as the other calls are.
+  const run = (...args: string[]) =>
+    new Promise<string>((resolve) => {
+      const child = execFile("sh", [other, ...args], { env, encoding: "utf8" }, (_, stdout, stderr) => resolve(stdout + stderr));
+      child.stdin!.on("error", () => {});
+      child.stdin!.end("");
+    });
+  await run("begin");
+  const refused = await run("arm", "--timeout", "60");
+  t.regex(refused, /another apply is changing this device/);
+  t.notRegex(refused, /ONC_ARMED/);
+  t.regex(await run("drop"), /ONC_DROPPED/);
+  t.regex(await d.run("asleep"), /ONC_ASLEEP/);
+  t.true((await d.run("disarm")).includes("ONC_DISARMED"));
+  await d.run("done");
 });
 
 // The steps an apply changes the device with: each verb reads its records
@@ -504,6 +582,47 @@ test("stage: a batch uci complains about fails the step, by name, with uci's wor
   t.regex(out.stdout, /ONC_STEP uci batch\s*$/);
   t.regex(out.stderr, /Parse error/);
   t.false(existsSync(`${d.root}/etc/never`), "nothing after it is done");
+});
+
+test("too late: once the rollback has started, no step changes anything", async (t) => {
+  const d = device();
+  await d.run("begin");
+  writeFileSync(join(d.runDir, "restoring"), "");
+  for (const [verb, records] of [
+    ["prepare", [{ kind: "add", name: "nlbwmon" }]],
+    ["stage", [{ kind: "remove-file", path: "/etc/old" }]],
+    ["finalise", [{ kind: "commit", config: "network" }]],
+  ] as [string, AgentRecord[]][]) {
+    const out = await d.steps(verb, records);
+    t.notRegex(out.stdout, /ONC_OK/, verb);
+    t.regex(out.stderr, /too late/, verb);
+  }
+  t.true(existsSync(`${d.root}/etc/old`));
+  t.notRegex(d.log(), /^apk add|^uci commit|^reload_config/m);
+});
+
+test("packages are fetched before the window, the removed ones shared, and installed from there; with none fetched, downloaded", async (t) => {
+  const d = device();
+  mkdirSync(`${d.base}/cache`);
+  // The device's own package index, where apk keeps it: not there on a Mac, so the fetch fails, and says so.
+  await d.run("begin");
+  t.notRegex(await d.run("fetch-packages", "nlbwmon"), /ONC_FETCHED/);
+  t.false(existsSync(join(d.runDir, "cache")));
+  mkdirSync(join(d.runDir, "cache"));
+  await d.steps("prepare", [{ kind: "add", name: "nlbwmon" }]);
+  t.regex(d.log(), /^apk add --cache-dir \S+\/cache nlbwmon$/m);
+  t.false(existsSync(join(d.runDir, "cache")), "its room in /tmp given back");
+});
+
+test("finalise: a config a full flash took only part of is a failure, never a commit", async (t) => {
+  const d = device();
+  await d.run("begin");
+  // What uci reads back after the commit is not what was staged.
+  stub(d.bin, "uci", `case "$1" in show) if [ -f "${d.state}/committed" ]; then echo part; else echo whole; fi ;; commit) : > "${d.state}/committed" ;; esac`);
+  const out = await d.steps("finalise", [{ kind: "commit", config: "network" }]);
+  t.notRegex(out.stdout, /ONC_OK/);
+  t.regex(out.stderr, /\/etc\/config\/network was not written whole/);
+  t.false((await d.run("commit-finished")).includes("ONC_COMMITTED"));
 });
 
 test("finalise: each config there committed by name, then the reload; netifd restarted for a protocol it does not know", async (t) => {

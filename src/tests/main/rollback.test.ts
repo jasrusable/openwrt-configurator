@@ -42,6 +42,11 @@ test("a rollback restores the files a run touches, removes the ones it makes, an
   t.is(plan.timeoutSeconds, 90);
 });
 
+test("a rollback puts back the services of the init scripts a run writes or drops", (t) => {
+  const plan = armPlan(run({ managedFiles: ["/etc/init.d/onc-dropped", "/etc/hotplug.d/net/20-aql"] }), 90);
+  t.deepEqual(plan.services, ["odhcpd", "firewall", "onc-dropped"], "it was running, and dropping its script stopped it");
+});
+
 test("what the agent is told: scalars as quoted arguments, lists a line each on stdin, a path with spaces or a quote whole", (t) => {
   const plan = { ...armPlan(run(), 90), filesToDelete: ["/etc/other's file", " /etc/padded "] };
   const { command, stdin } = agent.arm("r1", plan);
