@@ -41,12 +41,13 @@ export type PlanItem = {
 /**
  * What must be acknowledged before applying: devices dropping off (a "reconnect"
  * effect; a brief one is only listed), changes on a device it replaces, or
- * flash its packages take.
+ * flash its packages take (or that its package feeds did not answer, to tell).
  */
 export type PlanNeed =
   | { kind: "disruption"; device: string; effects: string[] }
   | { kind: "drift"; device: string; count: number }
-  | { kind: "flash"; device: string; needKb: number; freeKb: number };
+  | { kind: "flash"; device: string; needKb: number; freeKb: number }
+  | { kind: "feeds"; device: string };
 
 export type ApplyPlan = {
   /** When the devices were read. */
@@ -271,7 +272,7 @@ export const buildApplyPlan = ({
       return dropping.length ? [{ kind: "disruption", device, effects: dropping }] : [];
     }),
     ...groupBy(of("device"), (u) => u.device).map(([device, drifted]): PlanNeed => ({ kind: "drift", device, count: drifted.length })),
-    ...read.flatMap((d): PlanNeed[] => (d.space ? [{ kind: "flash", device: d.hostname, ...d.space }] : [])),
+    ...read.flatMap((d): PlanNeed[] => (!d.space ? [] : d.space === "no-feeds" ? [{ kind: "feeds", device: d.hostname }] : [{ kind: "flash", device: d.hostname, ...d.space }])),
   ];
   const tooBig = needs.flatMap((n) => (n.kind === "flash" && n.needKb > n.freeKb ? [n.device] : []));
   const seconds = devices.map((d) => d.seconds);
@@ -339,6 +340,8 @@ export const needWords = (need: PlanNeed) =>
     ? need.effects.join(" ")
     : need.kind === "drift"
     ? `Applying replaces ${plural(need.count, "change")} made on ${need.device} since the last apply.`
+    : need.kind === "feeds"
+    ? `${need.device} needs new packages, and OpenWrt's package feeds did not answer it in time. If it has no internet, the apply stops before changing anything.`
     : need.needKb > need.freeKb
       ? `${need.device} has ${mib(need.freeKb)} of flash free, and its new packages take about ${mib(need.needKb)}: they do not fit.`
       : `The new packages take about ${mib(need.needKb)} of the ${mib(need.freeKb)} of flash ${need.device} has free.`;

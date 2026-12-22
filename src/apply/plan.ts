@@ -57,6 +57,9 @@ export const armedRuns: Probe<ArmedRun[]> = {
 /** Restoring takes a while (packages reinstalled offline): allowed for in the wait said. */
 const restoreAllowanceSeconds = 60;
 
+/** How long the package feeds may take to answer: a slow device's do, well within a command's own limit (platform.ts). */
+const feedsSeconds = 75;
+
 /** Unique per device: several devices are armed within the same second. */
 const newRunId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -139,7 +142,14 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
     // halfway through apk add (a small-flash device and a role's packages).
     const adding = packagesToAdd({ state, installedPackages });
     if (adding.length > 0) {
-      const space = await runProbe(ssh, packageSpace({ add: adding, remove: packagesToRemove }));
+      const space = await runProbe(ssh, packageSpace({ add: adding, remove: packagesToRemove, seconds: feedsSeconds }));
+      if (space === "no-feeds") {
+        return err(
+          failure(
+            `${hostname} needs new packages (${adding.join(", ")}) and could not get them from OpenWrt's package feeds: check that it has internet and DNS. Nothing was changed.`
+          )
+        );
+      }
       if (!space) {
         console.warn(`  ${hostname}: could not work out what the new packages take of the flash; installing without checking.`);
       } else if (space.needKb > space.freeKb) {

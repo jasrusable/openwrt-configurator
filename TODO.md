@@ -114,13 +114,6 @@ over `src/server/`, and the React UI in `ui/`.
       through its config_generate): the main network's VLAN, the CPU tagging,
       the WAN's VLAN or NIC all match. A real switch (its port order, the CPU
       port's tagging on the wire) is what is left.
-- [ ] OpenWrt SNAPSHOT: a "wipe" rollback leaves the device without SSH
-      (25.12 passes). procd runs each service in a cgroup; the agent and its
-      watchdog, started from an SSH session, stay in dropbear's
-      (`/services/dropbear/instance1`, "failed to remove busy cgroup"), and the
-      snapshot's procd does not start dropbear again while they hold it. The
-      agent should move what outlives the session (the watchdog at least) out
-      of that cgroup. The rig's snapshot job shows it.
 - [ ] Router-hosted first run: today `/etc/onc/intent.json` must be copied there; a first-run page that starts one from the router itself (its facts, its current network) would make the package usable on its own. Also HTTPS: the session cookie travels in clear over plain HTTP, as LuCI's does.
 
 

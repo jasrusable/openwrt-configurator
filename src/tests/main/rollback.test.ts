@@ -60,7 +60,7 @@ test("a path with a line break cannot be armed: the agent reads a line each", (t
 // (firewall4 takes luci-app-firewall and the luci meta-packages on 25.12.5).
 test("the removal cascade reports everything apk would purge", (t) => {
   const probe = removalCascade(["firewall4"]);
-  t.is(probe.command, "apk del --simulate --rdepends 'firewall4'");
+  t.is(probe.command, "apk del --simulate --no-network --rdepends 'firewall4'");
   const stdout = [
     "( 1/3) Purging luci-ssl (26.180.75667~128a781)",
     "( 2/3) Purging uhttpd (2026.06.16~7b1bec45-r1)",

@@ -318,7 +318,7 @@ const readOf = ({
   hostname?: string;
   edit?: (intent: Intent) => Intent;
   drift?: (now: DeviceNow) => DeviceNow;
-  space?: { needKb: number; freeKb: number };
+  space?: DeviceRead["space"];
 }): DeviceRead => {
   const applied = stateFor(sample(), hostname);
   const now = drift(appliedWith(applied));
@@ -374,6 +374,13 @@ test("the plan: items by source, the most noticed first, with what to acknowledg
   t.true(text.startsWith(plan.summary.verdict));
   t.true(text.includes("[Your edit] Wi-Fi › “Home” › Name: Home → Renamed"));
   t.false(text.includes(sample().wifi.networks[0].password), "no secret in words");
+});
+
+test("the plan: a device whose package feeds do not answer is still reviewed, that said first", (t) => {
+  const plan = buildApplyPlan({ reads: [ok(readOf({ space: "no-feeds" }))], edits: [], readAt: 1 });
+  t.deepEqual(plan.needs, [{ kind: "feeds", device: "home-ap-1" }]);
+  t.is(plan.summary.blocked, undefined);
+  t.regex(planText(plan), /home-ap-1 needs new packages, and OpenWrt's package feeds did not answer it in time/);
 });
 
 test("the plan: nothing to change is up to date", (t) => {
