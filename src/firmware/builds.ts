@@ -9,7 +9,7 @@
 // flashed; there is never a stock image instead (it would lack the role's
 // packages: a mesh repeater on one could not rejoin).
 import { z } from "zod";
-import { downloadImage, pickSysupgradeImage, pollBuild, requestBuild } from "../buildImage";
+import { buildOnServer, downloadImage, pickSysupgradeImage } from "../buildImage";
 import type { DeviceSchema } from "../deviceSchema";
 import { resolveDeclarations } from "../engine/resolvePlan";
 import type { Intent } from "../intent/schema";
@@ -140,11 +140,11 @@ export const buildOnAsu = async ({
 }) => {
   const profile = await findProfile({ version: image.version, target: image.target, board: image.board, platform });
   log(`${image.board} ${image.version}: building on ASU (${image.target}/${profile})`);
-  const { requestHash } = await requestBuild({
+  const build = await buildOnServer({
     req: { version: image.version, target: image.target, profile, packages: image.packages, defaults: image.defaults },
     platform,
+    log: (line) => log(`${image.board} ${image.version}: ${line}`),
   });
-  const build = await pollBuild({ requestHash, platform });
   return { build, sysupgrade: pickSysupgradeImage(build) };
 };
 

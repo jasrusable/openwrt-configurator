@@ -184,7 +184,7 @@ export const upgradeFirst = async ({
   if (flashesSelf && !appDir) return fail("internal", `Nothing was flashed: where ${intentPath} is could not be told, to keep it through the upgrade.`);
   upgrade.steps.forEach((s) => report(s.device, "building"));
   log(`Building ${upgrade.images.length} image${upgrade.images.length === 1 ? "" : "s"} on OpenWrt's build server…`);
-  const images = await requestImages(upgrade.images, platform);
+  const images = await requestImages(upgrade.images, platform, log);
   if (!images.ok) {
     upgrade.steps.forEach((s) => report(s.device, "failed"));
     return images;

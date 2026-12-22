@@ -3,11 +3,10 @@
 // share one build, each build is downloaded and checked, and the manifest
 // says which image is whose. The CLI (src/cli/images.ts) only prints.
 import {
+  buildOnServer,
   downloadImage,
   getProfileTarget,
   pickSysupgradeImage,
-  pollBuild,
-  requestBuild,
   verifyImageFile,
 } from "./buildImage";
 import { DeviceBuildPlan } from "./getBuildPlan";
@@ -62,12 +61,11 @@ const buildGroup = async (
   log(`[${tag}] resolving profile for ${plan.version}...`);
   const { profile, target } = await getProfileTarget({ version: plan.version, modelId: plan.deviceConfig.modelId, platform });
   log(`[${tag}] requesting build (${target}/${profile})...`);
-  const { requestHash } = await requestBuild({
+  const result = await buildOnServer({
     req: { version: plan.version, target, profile, packages: plan.packages, defaults: plan.uciDefaults },
     platform,
+    log: (line) => log(`[${tag}] ${line}`),
   });
-  log(`[${tag}] build queued: ${requestHash}`);
-  const result = await pollBuild({ requestHash, platform });
   const sysupgrade = pickSysupgradeImage(result);
   const filename = imageFilename(plan, hash);
   const outPath = join(outDir, filename);
