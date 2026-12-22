@@ -5,7 +5,7 @@
 // port forwards (DNAT) into the zone of their target's network.
 import { anywhere, internet, router, wanZone as wan } from "../access";
 import { fw4Ports, portsApply, Rule } from "./schema";
-import { isIpv6, networkHolding, overlaps } from "../addresses";
+import { covers, isIpv6, networkHolding } from "../addresses";
 import { ipv6Interface, networkHasIpv6, tunnelOf } from "../connections";
 import { Feature, mainNetwork, onRouter, routerOnly } from "../fragment";
 import { named } from "../names";
@@ -87,9 +87,6 @@ const userRules = (intent: Intent): Options[] =>
     ];
   });
 
-/** An address or range as a range. */
-const asRange = (value: string) => (value.includes("/") ? value : `${value}/32`);
-
 /**
  * The devices a rule blocks by IPv4 address, by MAC: they have IPv6 addresses
  * too, which that rule does not match, so one blocked from the internet
@@ -98,12 +95,12 @@ const asRange = (value: string) => (value.includes("/") ? value : `${value}/32`)
  * theirs are IPv4 as well.
  */
 const blockedMacs = (intent: Intent, rule: Rule): string[] => {
-  const from = (rule.from_addresses ?? []).filter((a) => !isIpv6(a)).map(asRange);
+  const from = (rule.from_addresses ?? []).filter((a) => !isIpv6(a));
   if (rule.action !== "block" || rule.to_addresses?.length) return [];
   return intent.networks
     .filter((n) => (rule.from === anywhere || rule.from === n.id) && networkHasIpv6(intent, n))
     .flatMap((n) => n.dhcp.reservations)
-    .filter((r) => from.some((range) => overlaps(asRange(r.address), range)))
+    .filter((r) => from.some((range) => covers(range, r.address)))
     .map((r) => r.mac);
 };
 

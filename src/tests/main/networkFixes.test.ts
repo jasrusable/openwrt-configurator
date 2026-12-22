@@ -157,6 +157,11 @@ test("a device blocked by its reserved IPv4 address is blocked over IPv6 too, by
   t.like(ipv6, { name: "Tablet (IPv6)", family: "ipv6", target: "REJECT", src: main.id });
   t.deepEqual(ipv6.src_mac, [mac]);
   t.is(ipv6.src_ip, undefined);
+  for (const range of [address.replace(/50$/, "48/28"), address.replace(/50$/, "50/28"), address.replace(/50$/, "0/24"), "0.0.0.0/0", "8.0.0.0/6"]) {
+    const covered = !range.startsWith("8.") || /^(8|9|10|11)\./.test(address);
+    t.is(rules({ from_addresses: [range] }).length, covered ? 2 : 1, `a range holding it, however written: ${range}`);
+  }
+  t.is(rules({ from_addresses: [address.replace(/50$/, "64/28")] }).length, 1, "a range beside it");
   t.is(rules({ action: "allow" }).length, 1, "an allowed device gets no more than was asked");
   t.is(rules({ from_addresses: [address.replace(/50$/, "51")] }).length, 1, "nobody's reserved address: nothing says whose it is");
 });

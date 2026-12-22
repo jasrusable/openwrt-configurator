@@ -82,6 +82,18 @@ export const rangeOf = (addressWithPrefix: string) => {
   return `${[24, 16, 8, 0].map((shift) => Math.floor(start / 2 ** shift) % 256).join(".")}/${length ?? 32}`;
 };
 
+/**
+ * Whether a rule's IPv4 address or range covers an address, as the firewall
+ * reads it: any prefix length, and whatever is past it ignored
+ * (10.0.0.50/28 is 10.0.0.48 to .63). `parseCidr` takes neither.
+ */
+export const covers = (addressOrRange: string, address: string) => {
+  const [base, length = "32"] = addressOrRange.split("/");
+  const [a, b] = [parseIpv4(base), parseIpv4(address)];
+  const size = 2 ** (32 - Number(length));
+  return a !== undefined && b !== undefined && Math.floor(a / size) === Math.floor(b / size);
+};
+
 /** The first three parts of a network's /24: "10.0.99" for 10.0.99.0/24. */
 export const prefixOf = (subnet: string) => subnet.split(".").slice(0, 3).join(".");
 
