@@ -85,6 +85,8 @@ export type Service = {
   enabled?: boolean;
   /** Restarted after a rollback restores the config (its reload keeps the devices it had). */
   restartAfterRollback?: boolean;
+  /** Restarted when the run changes its config, though it reloads by itself: its reload keeps part of the old one. */
+  restartOnConfig?: boolean;
   /**
    * Restarted (inside the confirm window) when the run installs or removes
    * one of these packages: a package swap whose postinst does not restart

@@ -23,18 +23,18 @@ export const steeringValues: Record<
   {
     /** 1: a request the device may ignore; 3: one that says it will be disconnected, then is, unless it refuses (usteer documents a 4, but its code treats it as 3). */
     aggressiveness: number;
-    /** Below this, ask the device what it sees (an 802.11k beacon report). */
-    scanBelow: number;
-    /** Below this, ask it to move to a better access point or band. */
+    /** Below this, ask the device what it sees (an 802.11k beacon report), then to move to a better access point or band. */
     moveBelow: number;
+    /** The better one must hear it at least this well (usteer's roam_trigger_snr only filters where to). */
+    targetAtLeast: number;
     /** Below this for `floorFor`, disconnect it, so it reconnects somewhere better. */
     floor: number;
   }
 > = {
-  off: { aggressiveness: 1, scanBelow: 0, moveBelow: 0, floor: 0 },
-  advise: { aggressiveness: 1, scanBelow: 0, moveBelow: 0, floor: 0 },
-  nudge: { aggressiveness: 1, scanBelow: -70, moveBelow: -75, floor: 0 },
-  push: { aggressiveness: 3, scanBelow: -70, moveBelow: -75, floor: -82 },
+  off: { aggressiveness: 1, moveBelow: 0, targetAtLeast: 0, floor: 0 },
+  advise: { aggressiveness: 1, moveBelow: 0, targetAtLeast: 0, floor: 0 },
+  nudge: { aggressiveness: 1, moveBelow: -70, targetAtLeast: -75, floor: 0 },
+  push: { aggressiveness: 3, moveBelow: -70, targetAtLeast: -75, floor: -82 },
 };
 
 /** Whether an SSID takes part: roaming is not Off, and its roaming assistance is on. */
@@ -52,7 +52,12 @@ export const moveWithinMs = 10_000;
 /** How long a device stays below the floor before it is disconnected (Push). */
 export const floorForMs = 5_000;
 /** Prefer 5 GHz: a 2.4 GHz device this strong for this long is asked to move up. */
-export const bandSteering = { strongerThan: -60, forMs: 30_000 };
+export const bandSteering = {
+  strongerThan: -60,
+  forMs: 30_000,
+  /** usteer's own band_steering_signal_threshold (from May 2026): its init script passes the option on, the daemon ignores it (2026.12.16). */
+  grownBy: 5,
+};
 
 /** Each level in a few plain words, for descriptions. */
 export const steeringSummary: Record<SteeringLevel, string> = {
@@ -66,16 +71,16 @@ const seconds = (ms: number) => `${ms / 1000} seconds`;
 
 /** What a level does, in a sentence, with the values the compiler writes. */
 export const describeSteering = (level: SteeringLevel) => {
-  const { moveBelow, floor } = steeringValues[level];
+  const { moveBelow, targetAtLeast, floor } = steeringValues[level];
   switch (level) {
     case "off":
       return "Access points give no neighbour lists (802.11k/v off on every SSID) and usteer is stopped: devices find their own way.";
     case "advise":
       return "Access points share neighbour lists (802.11k/v), so devices find a better one sooner; devices decide when to move.";
     case "nudge":
-      return `Once a device's signal drops below ${moveBelow} dBm and another access point or band is ${betterBy} dB stronger, it is asked to move (802.11v), and may ignore it.`;
+      return `Once a device's signal drops below ${moveBelow} dBm and another access point or band is ${betterBy} dB stronger (and ${targetAtLeast} dBm or better), it is asked to move (802.11v), and may ignore it.`;
     case "push":
-      return `Once a device's signal drops below ${moveBelow} dBm and another access point or band is ${betterBy} dB stronger, it is asked to move (802.11v), told it will be disconnected, and after ${seconds(moveWithinMs)} it is; a device below ${floor} dBm for ${seconds(floorForMs)} is disconnected too, so it can reconnect somewhere better.`;
+      return `Once a device's signal drops below ${moveBelow} dBm and another access point or band is ${betterBy} dB stronger (and ${targetAtLeast} dBm or better), it is asked to move (802.11v), told it will be disconnected, and after ${seconds(moveWithinMs)} it is; a device below ${floor} dBm for ${seconds(floorForMs)} is disconnected too, so it can reconnect somewhere better.`;
   }
 };
 
@@ -85,7 +90,7 @@ export const describePrefer5g = (level: SteeringLevel) =>
     steeringValues[level].aggressiveness >= 3
       ? `, and disconnected after ${seconds(moveWithinMs)} if it does not (Steering is ${steeringLabels[level]}; a device set up before December 2026 may only ask until its firmware is upgraded)`
       : `; it may ignore it (with Steering on ${steeringLabels.push}, it would be disconnected)`
-  }.`;
+  }. An access point set up or upgraded since December 2026 asks only a device whose signal there has grown ${bandSteering.grownBy} dB since it joined, so one that joined on 2.4 GHz and stays in place is left there.`;
 
 /** Every level, for Steering's explainer. */
 export const describeSteeringLevels = () =>

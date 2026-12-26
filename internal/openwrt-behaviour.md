@@ -60,10 +60,15 @@ it was checked.
 - usteer changed within 25.12: its feeds, one set for every point release, went
   from 2025.10.04 to 2026.12.16 on 2026-12-18, and `apk add` does not upgrade
   one installed. The old has no `aggressiveness` and always disconnects after
-  a move request (`intent/patches/usteer-nudge-requests.ts`); the new's
-  `band_steering_signal_threshold` (default 5) asks only devices whose signal
-  rose since they joined, so it is set to 0 (`intent/wifi/compile.ts`). From
-  source; not yet seen on a device.
+  a move request (`intent/patches/usteer-nudge-requests.ts`); the new
+  asks a device to change band only once its signal has grown 5 dB since it
+  joined (`band_steering_signal_threshold`: its init script passes the option
+  on, the daemon ignores it), and gives a device its `aggressiveness` when it
+  first hears it, so a reload from 3 to 1 still disconnects those connected
+  and a restart does not (`intent/wifi/compile.ts`; 2026.12.16 in a 25.12.6
+  container with hostapd faked).
+- usteer's `roam_scan_snr` is where moves start; `roam_trigger_snr` only
+  filters where to (`intent/wifi/roaming.ts`; from source).
 - netifd learns protocol handlers only at start (agent, finalise).
 - dnsmasq's init script writes `extraconftext` to a file procd does not
   watch: a change to it alone never restarts dnsmasq (25.12.6;

@@ -40,7 +40,7 @@ const encryption = { wpa2: "psk2+ccmp", "wpa2-wpa3": "sae-mixed", wpa3: "sae" } 
 /**
  * usteer's steering, from Wi-Fi › Roaming, with the values in roaming.ts
  * (which the explainers quote). Nothing moves a device until its signal
- * drops below roam_scan_snr; aggressiveness is always set, since its default
+ * drops below roam_scan_snr, to somewhere above roam_trigger_snr; aggressiveness is always set, since its default
  * (3: disconnect after the request) would also apply to band moves.
  * roam_kick_delay is also how long a move request stays open, so it must not
  * be 0 while steering.
@@ -51,16 +51,13 @@ const steering = ({ steering, prefer_5g }: Intent["wifi"]["roaming"]) => {
   return {
     aggressiveness: String(level.aggressiveness),
     signal_diff_threshold: String(betterBy),
-    roam_scan_snr: String(level.scanBelow),
-    roam_trigger_snr: String(level.moveBelow),
+    roam_scan_snr: String(level.moveBelow),
+    roam_trigger_snr: String(level.targetAtLeast),
     roam_kick_delay: moves || prefer_5g ? String(moveWithinMs) : "0",
     min_snr: String(level.floor),
     ...(level.floor ? { min_snr_kick_delay: String(floorForMs) } : {}),
     band_steering_interval: prefer_5g ? String(bandSteering.forMs) : "0",
-    // The threshold off: at its default (5, usteer from May 2026), only a
-    // device 5 dB stronger than when it joined is asked, so one that joined
-    // 2.4 GHz where it stays never was. An older usteer ignores it.
-    ...(prefer_5g ? { band_steering_min_snr: String(bandSteering.strongerThan), band_steering_signal_threshold: "0" } : {}),
+    ...(prefer_5g ? { band_steering_min_snr: String(bandSteering.strongerThan) } : {}),
   };
 };
 
@@ -140,7 +137,10 @@ export const wifi: Feature = (intent) => {
     ],
     services: [
       { when: onRadioDevices, name: "wpad", running: true },
-      serviceWhen(broadcasting, "usteer", steeredSsids(intent).length > 0),
+      // Restarted, not reloaded: usteer gives a device its aggressiveness when
+      // it first hears it, so after a reload from Push to Nudge those connected
+      // were still disconnected (usteer 2026.12.16, in a container).
+      { ...serviceWhen(broadcasting, "usteer", steeredSsids(intent).length > 0), restartOnConfig: true, restartAfterRollback: true },
       ...(routerBroadcasts(intent) ? [] : [serviceWhen(onRouterRadios, "usteer", false)]),
     ],
     config: {

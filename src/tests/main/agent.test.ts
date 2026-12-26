@@ -792,4 +792,8 @@ test("services records: a running service with no trigger for its own config is 
   const records = servicesRecords(state, { dnsmasq: ["dhcp", "system"], quiet: [] });
   t.deepEqual(records.filter((r) => r.kind === "restart"), [{ kind: "restart", name: "quiet", config: "quiet" }]);
   t.deepEqual(decodeRecords(encodeRecords(records)), records, "the restart record round-trips");
+  const kept = stateOf({ services: [{ name: "usteer", running: true, restartOnConfig: true }] });
+  const restarts = (triggers: Record<string, string[]>) => servicesRecords(kept, triggers).filter((r) => r.kind === "restart");
+  t.deepEqual(restarts({ usteer: ["usteer"] }), [{ kind: "restart", name: "usteer", config: "usteer" }], "its reload is not enough");
+  t.deepEqual(restarts({}), [], "not running: started afresh");
 });

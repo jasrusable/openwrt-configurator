@@ -31,6 +31,8 @@ export type Service = {
   running: boolean;
   enabled?: boolean;
   restartAfterRollback?: boolean;
+  /** Restarted when the run changes its config, whatever its reload triggers. */
+  restartOnConfig?: boolean;
   /** Restarted when the run changes one of these packages (exact, or a prefix ending in `*`). */
   restartOnPackages?: string[];
 };

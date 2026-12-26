@@ -217,11 +217,14 @@ test("Nudge asks fading devices to move where the device's own usteer can ask wi
     )[0];
   const values = (usteer: ReturnType<typeof usteerWith>) =>
     ["aggressiveness", "roam_scan_snr", "roam_trigger_snr", "min_snr"].map((name) => String(option(usteer, name)));
-  t.deepEqual(values(usteerWith(true)), ["1", "-70", "-75", "0"]);
+  t.deepEqual(values(usteerWith(true)), ["1", "-70", "-75", "0"], "asked below -70, to somewhere at -75 or better");
   t.deepEqual(values(usteerWith(false)), ["1", "0", "0", "0"], "it would disconnect them");
   t.deepEqual(values(usteerWith(undefined)), ["1", "0", "0", "0"], "not read: held off");
-  // A newer usteer's default (5) would ask only devices whose signal rose since they joined.
-  t.is(String(option(usteerWith(true), "band_steering_signal_threshold")), "0");
+});
+
+test("usteer is restarted when its settings change, not only reloaded: a reload keeps Push's disconnects for those connected", (t) => {
+  const { services } = stateOn(sampleIntent(), "home-ap-1", "zyxel,nwa50ax-pro");
+  t.like(services.find((s) => s.name === "usteer"), { restartOnConfig: true, restartAfterRollback: true });
 });
 
 test("usteer's own init script says whether it has aggressiveness; none installed yet counts as having it", (t) => {

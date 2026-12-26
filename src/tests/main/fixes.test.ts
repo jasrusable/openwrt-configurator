@@ -72,6 +72,7 @@ test("a fix every device has moved past is one to drop; one still active or not 
   // Or before: its feeds have the fixed usteer too, so the device's own decides.
   const newer = { ...facts("25.12.6"), "home-ap-1": { schema: { ...schema("zyxel,nwa50ax-pro", "25.12.6"), usteer_aggressiveness: true } } };
   t.deepEqual(stateOf(patchStatus(nudge, newer), "usteer-nudge-requests")["home-ap-1"], ["fixed", "fixed by a newer usteer (May 2026 or later)"]);
+  t.deepEqual(droppableFixes(nudge, newer), [], "others on 25.12 still need it");
   t.deepEqual(droppableFixes(nudge, {}), [], "nothing known, nothing to drop");
 });
 

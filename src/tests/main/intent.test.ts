@@ -447,7 +447,6 @@ test("SSIDs: security mode, hidden, off, and fast roaming", (t) => {
     roam_kick_delay: "10000",
     band_steering_interval: "30000",
     band_steering_min_snr: "-60",
-    band_steering_signal_threshold: "0",
   });
 
   const intent = sample();

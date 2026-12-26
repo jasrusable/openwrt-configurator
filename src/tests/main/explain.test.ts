@@ -32,7 +32,7 @@ test("the roaming explainers quote what the access points are given", (t) => {
     const assistance = explainFor(["wifi", "networks", "0", "roaming", "assisted"], intent)!;
     const prefer5g = explainFor(["wifi", "roaming", "prefer_5g"], intent)!;
     // Each threshold the device gets, in the words the UI shows for it.
-    if (usteer.roam_trigger_snr !== "0") t.true(assistance.includes(`below ${usteer.roam_trigger_snr} dBm`), steering);
+    if (usteer.roam_trigger_snr !== "0") t.true(assistance.includes(`below ${usteer.roam_scan_snr} dBm`) && assistance.includes(`${usteer.roam_trigger_snr} dBm or better`), steering);
     if (usteer.min_snr !== "0") t.true(assistance.includes(`below ${usteer.min_snr} dBm`), steering);
     t.true(assistance.includes(`${usteer.signal_diff_threshold} dB stronger`) || usteer.roam_trigger_snr === "0", steering);
     t.true(prefer5g.includes(`${usteer.band_steering_min_snr} dBm or better`), steering);

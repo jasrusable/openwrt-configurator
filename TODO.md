@@ -177,6 +177,10 @@ over `src/server/`, and the React UI in `ui/`.
 - [ ] Wi-Fi security choices: PMF optional on WPA2; WPA3 compatibility mode
       (`sae-compat`) over mixed; fast roaming off on MT7981 beyond WPA3
       (openwrt#22308, mt76#1098 with WPA2-PSK).
+- [ ] usteer 2026.12.16 ignores `band_steering_signal_threshold`: missing from
+      ubus.c's `__config_items`, though its init script passes it on. Suggest it
+      upstream; once taken, set it to 0 with Prefer 5 GHz, which now leaves a
+      device that joined 2.4 GHz and stays in place.
 - [ ] https-dns-proxy gives no answer when the provider refuses a lookup (a 403
       from Quad9, 2026-12-22: "Response was faulty, skipping DNS reply"), so
       the fallback waits for the client to ask again (1 to 5 s). Answered

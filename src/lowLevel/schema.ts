@@ -87,6 +87,7 @@ export const lowLevelSchema = z
             running: z.boolean().optional(),
             enabled: z.boolean().optional(),
             restart_after_rollback: z.boolean().optional(),
+            restart_on_config: z.boolean().optional(),
             restart_on_packages: z.array(z.string().regex(/^[a-z0-9][a-z0-9._+-]*\*?$/, "a package name, or a prefix ending in *")).optional(),
           })
           .strict()

@@ -23,7 +23,7 @@ export const getOpenWrtState = ({
 
   // One entry per service: running if any declaration says so, and off
   // only if every declaration says so.
-  const services = declared.services.reduce<ServiceState[]>((acc, { name, running, enabled, restartAfterRollback, restartOnPackages }) => {
+  const services = declared.services.reduce<ServiceState[]>((acc, { name, running, enabled, restartAfterRollback, restartOnConfig, restartOnPackages }) => {
     const on = enabled !== false;
     const known = acc.find((s) => s.name === name);
     const restart = !!restartAfterRollback || !!known?.restartAfterRollback;
@@ -33,6 +33,7 @@ export const getOpenWrtState = ({
         ? { name, running: known.running || !!running, ...(known.enabled === false && !on ? { enabled: false } : {}) }
         : { name, running: !!running, ...(on ? {} : { enabled: false }) }),
       ...(restart ? { restartAfterRollback: true } : {}),
+      ...(restartOnConfig || known?.restartOnConfig ? { restartOnConfig: true } : {}),
       ...(onPackages.length ? { restartOnPackages: onPackages } : {}),
     };
     return known ? acc.map((s) => (s.name === name ? merged : s)) : [...acc, merged];

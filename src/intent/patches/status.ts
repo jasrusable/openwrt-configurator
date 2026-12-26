@@ -17,7 +17,8 @@ import { amendedSettings, describeTarget, effectsOf, Facts, Patch, targetParts }
  */
 export type FixState = "active" | "off" | "unused" | "elsewhere" | "fixed" | "unknown";
 
-export type DeviceFix = { device: string; state: FixState; why?: string };
+/** `byRelease`: fixed by the release it runs, not by something else it has (`fixedBy`). */
+export type DeviceFix = { device: string; state: FixState; why?: string; byRelease?: true };
 
 export type FixView = Pick<Patch, "id" | "title" | "why" | "kind" | "note" | "references" | "added" | "verified" | "dropWhen" | "affects"> & {
   required: boolean;
@@ -47,7 +48,9 @@ const onDevice = (patch: Patch, intent: Intent, device: Intent["hardware"][numbe
   if (!missed) return { state: "active" };
   const runs = missed.release ? `; it runs ${schema.version}` : "";
   return missed.fixed
-    ? { state: "fixed", why: missed.fixedBy ? `fixed by ${missed.fixedBy}` : `fixed in OpenWrt ${missed.release}${runs}` }
+    ? missed.fixedBy
+      ? { state: "fixed", why: `fixed by ${missed.fixedBy}` }
+      : { state: "fixed", why: `fixed in OpenWrt ${missed.release}${runs}`, byRelease: true }
     : { state: "elsewhere", why: `only ${missed.words}${runs}` };
 };
 
@@ -85,8 +88,9 @@ export const patchStatus = (intent: Intent, facts: Facts): FixView[] =>
 /**
  * Fixes past their use: needed by the settings, yet every device they would
  * apply to already runs the release that fixed them. Time to drop the patch.
+ * Not one fixed by what a device has within a release: others still need it.
  */
 export const droppableFixes = (intent: Intent, facts: Facts) =>
   patchStatus(intent, facts).filter(
-    (fix) => fix.devices.some((d) => d.state === "fixed") && !fix.devices.some((d) => d.state === "active" || d.state === "unknown")
+    (fix) => fix.devices.some((d) => d.byRelease) && !fix.devices.some((d) => d.state === "active" || d.state === "unknown" || (d.state === "fixed" && !d.byRelease))
   );

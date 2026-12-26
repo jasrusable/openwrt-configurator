@@ -180,7 +180,7 @@ const matchesPackage = (patterns: string[]) => (name: string) =>
  * feature unused) stopped and disabled; and restarted after the reload when
  * this run changed its config and procd holds no reload trigger of its for
  * that config (`triggers`, per running service: which configs its triggers
- * watch), or a package it names was swapped. One procd does not know is
+ * watch) or its reload is not enough (`restartOnConfig`), or a package it names was swapped. One procd does not know is
  * started afresh anyway, on the new config. Run over the first reconnect
  * after the commit, before the confirming one: a stopped firewall's new
  * rules take effect only as it starts, so a lockout there must still roll
@@ -199,7 +199,7 @@ export const servicesRecords = (
     ...state.services.filter((s) => s.enabled === false).map((s): AgentRecord => ({ kind: "disable", name: s.name })),
     ...enabled.filter(swapped).map((s): AgentRecord => ({ kind: "restart", name: s.name })),
     ...enabled
-      .filter((s) => !swapped(s) && s.name in triggers && !triggers[s.name].includes(configOfService(s.name)))
+      .filter((s) => !swapped(s) && s.name in triggers && (s.restartOnConfig || !triggers[s.name].includes(configOfService(s.name))))
       .map((s): AgentRecord => ({ kind: "restart", name: s.name, config: configOfService(s.name) })),
   ];
 };

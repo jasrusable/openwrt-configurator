@@ -11,11 +11,13 @@ Updating changes nothing on your devices until you apply.
 ### Fixed
 
 - **Steering on Nudge did nothing on OpenWrt 25.12.** A device whose signal fades is now asked to move to a better access point, and never disconnected, where the access point's steering service (usteer) is new enough: any set up, or its firmware upgraded, since 18 December 2026. An older one still only shares neighbour lists until its firmware is upgraded
-- Prefer 5 GHz left a device on 2.4 GHz if it joined there and stayed in place, on access points with the newer usteer
+- Changing Steering from Push to something gentler left devices already connected on Push, so a fading one was still disconnected
+- Steering's explanation said devices are asked to move below −75 dBm. It is below −70, to an access point or band that hears them at −75 or better
 
 ### On your devices
 
-- With Prefer 5 GHz on, the next apply restarts the steering service once.
+- An apply that changes Roaming's settings restarts the steering service on each access point
+- With Prefer 5 GHz on, an access point with the newer usteer asks only devices whose signal on 2.4 GHz has grown 5 dB since they joined; one that joins there and stays in place is left. usteer takes no setting for this yet
 - With Steering on Push, an access point with the newer usteer also disconnects a device that ignores Prefer 5 GHz's request. The older one only asked
 
 ## 0.1.9 - 2026-12-22
