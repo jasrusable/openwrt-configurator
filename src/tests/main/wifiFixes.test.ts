@@ -313,3 +313,18 @@ test("proxy ARP is off unless asked for; on, only that SSID has it, an isolated 
   t.false(of((i) => { everywhere(i); i.wifi.networks.forEach((w) => (w.enabled = false)); }).service);
   t.false(of(everywhere, "home-router", "friendlyarm,nanopi-r6s").service, "a router with no Wi-Fi");
 });
+
+test("the Wi-Fi's port flags are set after every Wi-Fi setup, whatever the settings, and at once when the fix arrives", (t) => {
+  const on = (hostname: string, model: string) => {
+    const intent = sampleIntent();
+    const { files, services } = stateOn(intent, hostname, model);
+    return { files: (files ?? []).filter((f) => f.path.includes("wifi-port-flags")), service: (services ?? []).find((s) => s.name === "onc-wifi-port-flags") };
+  };
+  const { files, service } = on("home-ap-1", "zyxel,nwa50ax-pro");
+  const init = files.find((f) => f.path.startsWith("/etc/init.d/"))!;
+  t.regex(init.content, /procd_add_raw_trigger "netifd\.wireless\.done" 0 \/etc\/init\.d\/onc-wifi-port-flags reload/);
+  t.true(files.length === 2 && files.every((f) => f.runAfterReload));
+  t.truthy(service);
+  t.falsy(service!.running, "no process to look for");
+  t.deepEqual(on("home-router", "friendlyarm,nanopi-r6s"), { files: [], service: undefined }, "a router with no Wi-Fi");
+});

@@ -12,9 +12,13 @@ Updating changes nothing on your devices until you apply.
 
 - A Wi-Fi network can have its access points answer ARP ("who has this address?") for its devices, so sleeping ones are woken less: Answer ARP for its devices, on the network's page. Off unless you turn it on: it is for hundreds of devices or a busy guest network, and a home gains little
 
+### Fixed
+
+- **Isolate clients, turned on for a Wi-Fi network already in use, did not keep all its devices apart until the access point restarted.** Those on one band could still reach those on the other, and other isolated networks on the same VLAN. An OpenWrt bug; it now takes effect with the apply. If you turned it on without a restart since, applying this version puts it right
+
 ### On your devices
 
-- Each device with Wi-Fi gets one more small package, `ucode-mod-socket`. With the new setting on, also a small service, `onc-proxy-arp`, and its Wi-Fi restarts once when you apply it
+- Each device with Wi-Fi gets one more small package, `ucode-mod-socket`, and a small script that runs after each Wi-Fi change, `onc-wifi-port-flags`. With the new setting on, also a small service, `onc-proxy-arp`, and its Wi-Fi restarts once when you apply it
 
 ## 0.1.10 - 2026-12-26
 

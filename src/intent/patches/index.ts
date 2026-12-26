@@ -18,6 +18,7 @@ import { wpadSwapRestart } from "./wpad-swap-restart";
 import { nlbwmonRmem } from "./nlbwmon-rmem";
 import { httpsDnsProxyLineRestart } from "./https-dns-proxy-line-restart";
 import { wifiDuplicateBroadcasts } from "./wifi-duplicate-broadcasts";
+import { wifiPortFlags } from "./wifi-port-flags";
 
 export const patches = [
   r6sPacketSteering,
@@ -33,6 +34,7 @@ export const patches = [
   nlbwmonRmem,
   httpsDnsProxyLineRestart,
   wifiDuplicateBroadcasts,
+  wifiPortFlags,
 ];
 
 /** A fix turned off must be one, and not one whose absence breaks something silently. */

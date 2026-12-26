@@ -82,6 +82,16 @@ it was checked.
   and never sees a DHCP reply sent straight to the device, so
   `intent/wifi/proxyArp.ts` learns them from the devices' own ARP (25.12.7 in
   QEMU with mac80211_hwsim).
+- A Wi-Fi setting changed by a reload is applied in place for a radio's first
+  SSID (hostapd's `Reload config for bss`), and netifd then leaves its bridge
+  port's flags (`isolated`, `hairpin_mode`, `proxyarp_wifi`) as they were
+  until a Wi-Fi restart (openwrt#27095): `intent/patches/wifi-port-flags.ts`
+  sets them on netifd's `netifd.wireless.done` event, which comes after every
+  setup. Test a Wi-Fi setting with `reload_config`, as an apply does, not only
+  with `wifi down; wifi up` (25.12.7 in QEMU with mac80211_hwsim).
+- hostapd keeps the bridge it first saw: once that is made anew under a kept
+  SSID, `proxy_arp` logs `ndisc_snoop: Adding ip neigh failed: -31` until a
+  Wi-Fi restart. Harmless: nothing answers from those entries (from source).
 - usteer's `roam_scan_snr` is where moves start; `roam_trigger_snr` only
   filters where to (`intent/wifi/roaming.ts`; from source).
 - netifd learns protocol handlers only at start (agent, finalise).
