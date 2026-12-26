@@ -6,11 +6,14 @@
 #   - a device's address is learnt from the first question it asks, and the
 #     access point then answers for it: the device no longer hears it;
 #   - only for its own Wi-Fi's devices, on their network's VLAN;
-#   - corrected when another device takes the address over;
+#   - never with a claim to an address another device holds, wired or not,
+#     until that one leaves; nor with one naming a device other than its sender;
 #   - never for the router's address, whoever claims it, nor another network's,
-#     and only a few a device;
+#     and only a few a device, also as the kernel's own table has them;
 #   - forgotten when it leaves;
 #   - back after a crash and a network restart.
+# And the Wi-Fi port flags (src/intent/patches/wifi-port-flags.ts), from a
+# faked status: each combination of settings, on the same bridge ports.
 #
 # Needs docker (privileged containers) and `npm ci` done.
 # Usage: [ONC_RIG_VERSION=...] scripts/proxy-arp-test.sh
@@ -36,7 +39,9 @@ mkdir -p "$work/t" "$work/apk"
 (cd "$root" && npx ts-node --transpile-only -e '
   const { proxyArp } = require("./src/intent/wifi/proxyArp");
   const { intentSchema } = require("./src/intent/schema");
+  const { wifiPortFlagsScript } = require("./src/intent/patches/wifi-port-flags");
   const { writeFileSync } = require("fs");
+  writeFileSync(process.argv[1] + "/wifi-port-flags", wifiPortFlagsScript);
   const intent = intentSchema.parse(require("./sampleConfigs/intent.json"));
   const { files } = proxyArp({ ...intent, wifi: { ...intent.wifi, networks: intent.wifi.networks.map((ssid) => ({ ...ssid, proxy_arp: true })) } });
   // This bridge and its VLAN, for the sample networks'"'"' devices.
@@ -47,18 +52,20 @@ docker run --rm ${platform:+--platform "$platform"} -v "$work/apk:/out" "$image"
   sh -c 'mkdir -p /var/lock; apk update >/dev/null 2>&1; apk fetch -R ucode-mod-socket ucode-mod-rtnl ip-full ip-bridge tcpdump-mini iputils-arping -o /out >/dev/null 2>&1' >/dev/null 2>&1
 ls "$work/apk"/ucode-mod-socket-*.apk >/dev/null
 
-# The one event the service asks nl80211 for: a file's MAC has left.
+# The two events the service asks nl80211 for: a file's MAC has joined or left.
 cat >"$work/t/nl80211.uc" <<'UC'
 import { readfile, unlink } from "fs";
 import * as uloop from "uloop";
-const c = { NL80211_CMD_DEL_STATION: 20 };
+const c = { NL80211_CMD_NEW_STATION: 19, NL80211_CMD_DEL_STATION: 20 };
 export { c as "const" };
 export function listener(heard, commands) {
 	return uloop.interval(200, () => {
-		const mac = trim(readfile("/tmp/left") ?? "");
-		if (mac == "" || commands[0] != 20) return;
-		unlink("/tmp/left");
-		heard({ cmd: 20, msg: { mac } });
+		for (let cmd, path in { "19": "/tmp/joined", "20": "/tmp/left" }) {
+			const mac = trim(readfile(path) ?? "");
+			if (mac == "" || index(commands, +cmd) < 0) continue;
+			unlink(path);
+			heard({ cmd: +cmd, msg: { mac } });
+		}
 	});
 };
 UC
@@ -76,6 +83,17 @@ ask() {
 	[ "$heard" = 0 ] || heard=some
 	echo "${who:-nobody} heard:$heard"
 }
+# Device $1 says $2 is at $3 (itself, unless named), in a frame from itself.
+cat > /tmp/say.uc <<'UC'
+import * as socket from "socket";
+const mac = (m) => join("", map(split(m, ":"), (b) => chr(hex(b)))), ip = join("", map(split(ARGV[1], "."), (b) => chr(+b)));
+const s = socket.create(socket.AF_PACKET, socket.SOCK_RAW), all = mac("ff:ff:ff:ff:ff:ff");
+s.bind({ family: socket.AF_PACKET, protocol: 0x0806, interface: "eth0", address: "00:00:00:00:00:00" });
+s.send(all + mac(ARGV[0]) + mac("08:06") + mac("00:01:08:00:06:04:00:01") + mac(ARGV[2]) + ip + mac("00:00:00:00:00:00") + ip);
+UC
+say() { m=$(nx "$1" cat /sys/class/net/eth0/address); nx "$1" ucode /tmp/say.uc "$m" "$2" "${3:-$m}"; sleep 1; }
+at() { ip -4 neigh show dev br-test.20 | sed -n "s/^$1 lladdr \([0-9a-f:]*\) .*/\1/p"; }
+flags() { for port in phy0-ap0 phy1-ap0; do for f in proxyarp_wifi hairpin_mode isolated; do printf %s "$(cat /sys/class/net/$port/brport/$f)"; done; printf ' '; done; }
 make_bridge() {
 	ip link add br-test type bridge vlan_filtering 1 vlan_default_pvid 0
 	ip link add link br-test name br-test.20 type vlan id 20
@@ -115,17 +133,28 @@ same "answered from the cable, the device not asked" "$a heard:0" "$(on_device '
 same "answered from the other band, the device not asked" "$b heard:0" "$(on_device 'ask a b 10.20.0.2')"
 same "a wired device is still asked" "$wired heard:some" "$(on_device 'ask a wired 10.20.0.3')"
 same "an address nobody has still goes out" "nobody heard:some" "$(on_device 'ask wired a 10.20.0.77')"
-on_device 'nx a ip addr del 10.20.0.1/24 dev eth0; nx b ip addr add 10.20.0.1/32 dev eth0; sleep 1; nx b arping -b -c 1 -w 1 -s 10.20.0.1 -I eth0 10.20.0.3 >/dev/null; sleep 1; true'
-same "another device took the address: its own is given" "$b heard:0" "$(on_device 'ask wired a 10.20.0.1')"
+on_device 'say b 10.20.0.1'
+same "another device claims its address: not answered with" "" "$(on_device 'at 10.20.0.1 | grep -v 02:00:00:00:00:01')"
+on_device 'say a 10.20.0.1'
+same "and its own is again, once it speaks" "$a" "$(on_device 'at 10.20.0.1')"
+on_device "echo $a > /tmp/left; sleep 1; say b 10.20.0.1"
+same "it left: the new holder's is given" "$b heard:0" "$(on_device 'nx a ip addr del 10.20.0.1/24 dev eth0; nx b ip addr add 10.20.0.1/32 dev eth0; ask wired a 10.20.0.1')"
+on_device 'nx b ip addr del 10.20.0.1/32 dev eth0'
 # As hostapd leaves it: the kernel takes a claim it did not ask for.
 on_device 'echo 1 > /proc/sys/net/ipv4/conf/br-test.20/arp_accept
   nx b ip addr add 10.20.0.3/32 dev eth0; nx b arping -U -c 2 -I eth0 10.20.0.3 >/dev/null; nx b ip addr del 10.20.0.3/32 dev eth0; sleep 1; nx a ip addr add 10.20.0.9/24 dev eth0'
 same "the router's address claimed over Wi-Fi: not passed on" "$wired heard:some" "$(on_device 'ask a wired 10.20.0.3')"
+on_device 'say wired 10.20.0.60; say b 10.20.0.60'
+same "a wired device's address claimed over Wi-Fi: not passed on" "" "$(on_device 'at 10.20.0.60 | grep -v 02:00:00:00:00:03')"
+on_device "say b 10.20.0.61 $a; say b 10.20.0.62 02:00:00:00:00:77"
+same "a claim naming another device: not passed on" " " "$(on_device 'echo "$(at 10.20.0.61) $(at 10.20.0.62)"')"
+on_device "ip neigh replace 10.20.0.3 lladdr 02:00:00:00:00:78 nud stale dev br-test.20; echo 02:00:00:00:00:78 > /tmp/joined; sleep 1"
+same "the router's address left by a device yet to join: dropped as it joins" "" "$(on_device 'at 10.20.0.3 | grep 78')"
 claim='nx b ip addr add $n/32 dev eth0; nx b arping -b -c 1 -w 1 -s $n -I eth0 10.20.0.3 >/dev/null; nx b ip addr del $n/32 dev eth0'
 on_device "n=10.99.0.5; $claim"
 same "another network's address: not learnt" "" "$(on_device 'table | tr " " "\n" | grep "^10.99" || true')"
-on_device "for i in 40 41 42 43 44 45 46 47 48 49; do n=10.20.0.\$i; $claim; done; sleep 1"
-same "a device claiming many: a few learnt" 8 "$(on_device "table | tr ' ' '\\n' | grep -c $b")"
+on_device "echo $b > /tmp/left; sleep 1; for i in 40 41 42 43 44 45 46 47 48 49; do say b 10.20.0.\$i; done"
+same "a device claiming many: a few learnt, the kernel's own dropped" 8 "$(on_device "table | tr ' ' '\\n' | grep -c $b")"
 on_device "echo $b > /tmp/left; sleep 1; nx a ip addr del 10.20.0.9/24 dev eth0; ip neigh flush dev br-test.20 lladdr $a 2>/dev/null; for n in \$(table); do case \$n in *$a) ip neigh del \${n%%=*} dev br-test.20 ;; esac; done"
 same "forgotten once it left" "" "$(on_device table)"
 
@@ -137,6 +166,23 @@ if [ -n "$after" ] && [ "$after" != "$before" ]; then pass "back after a crash";
 same "and learning" "10.20.0.2=$b" "$(on_device table)"
 on_device 'ip link del br-test; sleep 1; make_bridge; sleep 7; nx b arping -b -c 1 -w 1 -I eth0 10.20.0.3 >/dev/null; sleep 1; true'
 same "and after its network was made anew" "10.20.0.2=$b" "$(on_device table)"
+
+echo "the Wi-Fi port flags"
+# As network.wireless status has them; the password is one a shell could trip on.
+# The flags read: answers for its devices, hairpin mode, isolated.
+on_device 'cp /root/t/wifi-port-flags /tmp/; chmod 755 /tmp/wifi-port-flags; mkdir -p /tmp/fake; printf "#!/bin/sh\ncat /tmp/status\n" > /tmp/fake/ubus; chmod 755 /tmp/fake/ubus'
+set_flags() {
+  on_device "cat > /tmp/status <<'J'
+{\"radio0\":{\"interfaces\":[{\"ifname\":\"phy0-ap0\",\"config\":{\"mode\":\"ap\",\"key\":\"a\\\\n\\\"b \$(x) %s\"$1}},{\"config\":{\"mode\":\"ap\"}}]},\"radio1\":{\"interfaces\":[{\"ifname\":\"phy1-ap0\",\"config\":{\"mode\":\"ap\"}},{\"ifname\":\"lan9\",\"config\":{\"mode\":\"sta\",\"bridge_isolate\":true}}]}}
+J
+PATH=/tmp/fake:\$PATH /tmp/wifi-port-flags; flags; cat /sys/class/net/lan9/brport/isolated"
+}
+same "proxy ARP on for one SSID" "110 000 0" "$(set_flags ',"proxy_arp":true')"
+same "and off again" "000 000 0" "$(set_flags '')"
+same "isolated" "001 000 0" "$(set_flags ',"isolate":true,"bridge_isolate":true')"
+same "isolated, with proxy ARP" "101 000 0" "$(set_flags ',"proxy_arp":true,"isolate":true,"bridge_isolate":true')"
+on_device 'echo 1 > /sys/class/net/phy0-ap0/brport/multicast_to_unicast'
+same "hairpin mode kept where netifd wants it" "010 000 0" "$(set_flags '')"
 
 if [ "$failures" != 0 ]; then
   echo "$failures failed"
