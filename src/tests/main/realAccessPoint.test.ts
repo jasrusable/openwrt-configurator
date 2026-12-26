@@ -34,6 +34,12 @@ test("a real survey: every channel's busy time, and the neighbours without our o
   t.true(read.neighbours.every((n) => n.band && n.channel > 0 && n.signal < 0));
 });
 
+test("a survey that can be the other band's says nothing of how busy a channel is", (t) => {
+  const mixed = parseSurvey("ap", (recorded("survey") as object[]).map((radio) => ({ ...radio, mixed: true })));
+  t.is(mixed.channels.length, 40);
+  t.true(mixed.channels.every((c) => c.busy === undefined));
+});
+
 test("a real access point's channel counters: the survey's entry on each radio's own frequency, as counted (mt76 had wrapped both)", (t) => {
   const surveys = recorded("survey") as { ifname: string; survey: unknown }[];
   const withSurvey = (recorded("hostapd") as { object: string }[]).map((entry) => ({

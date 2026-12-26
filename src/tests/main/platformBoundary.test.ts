@@ -29,15 +29,19 @@ const isNodeOnly = (specifier: string) =>
   builtinModules.includes(specifier.split("/")[0]) ||
   nodeOnlyPackages.includes(specifier);
 
+/** A script for a device, in a template string from its `#!`: ucode has an `fs` of its own. */
+const deviceScript = /`#!(?:\\[\s\S]|[^`\\])*`/g;
+
 /** Every module a source names: `from`, a bare `import`, `require(…)` and `import(…)`, in either quote. */
 const specifiers = (text: string) =>
-  [...text.matchAll(/(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\()\s*(["'])([^"'\n]+)\1/g)].map((m) => m[2]);
+  [...text.replace(deviceScript, "").matchAll(/(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\()\s*(["'])([^"'\n]+)\1/g)].map((m) => m[2]);
 
 test("the module names found are every way a source can name one", (t) => {
   t.deepEqual(
     specifiers(`import a from "fs";\nimport b from 'child_process';\nimport "os";\nconst c = require('net');\nconst d = await import("node:dns");\nexport { e } from './local';`),
     ["fs", "child_process", "os", "net", "node:dns", "./local"]
   );
+  t.deepEqual(specifiers('const a = `#!/usr/bin/ucode\\nimport * as fs from "fs"; \\\\`x\\\\``;\\nimport b from "os";'), ["os"], "a device's script is not ours");
 });
 
 test("src/ outside platforms/ imports no Node-only modules", (t) => {

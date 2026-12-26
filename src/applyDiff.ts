@@ -99,8 +99,10 @@ export const fixSources = ({
       const otherLines = uciLines(declaredConfigs(other.config));
       const keys = [...new Set([...lines.keys(), ...otherLines.keys()])].filter((key) => lines.get(key)?.value !== otherLines.get(key)?.value);
       const files = state.files.filter((f) => other.files.find((o) => o.path === f.path)?.content !== f.content).map((f) => f.path);
+      // One two fixes need stays with either off: the fix that names it, then.
+      const named = patch.apply(intent).packages?.add ?? [];
       const packages = [...state.packages.add, ...state.packages.remove].filter(
-        (p) => !other.packages.add.includes(p) && !other.packages.remove.includes(p)
+        (p) => named.includes(p) || (!other.packages.add.includes(p) && !other.packages.remove.includes(p))
       );
       const by = (items: string[]) => Object.fromEntries(items.map((item) => [item, patch.title]));
       return {

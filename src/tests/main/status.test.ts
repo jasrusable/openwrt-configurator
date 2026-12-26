@@ -89,6 +89,11 @@ test("Wi-Fi rates and generation from iwinfo's assoclist; the channel's counters
     },
   ]);
   t.deepEqual(radio.airtime, { active: 600000, busy: 180000 }, "its own channel's, not the next one's");
+  // Where the survey can be the other band's (mt76#1135): from the radio's idle slots of 9 us, in the ms since the start.
+  const mixed = parseWifi([{ object: "hostapd.phy1-ap0", status: { freq: 5180 }, idle: { slots: 50_000_000, uptime: 500.25 } }])[0];
+  t.deepEqual(mixed.airtime, { active: 500250, busy: 50250 });
+  const none = parseWifi([{ object: "hostapd.phy1-ap0", status: { freq: 5180 }, idle: {} }])[0];
+  t.is(none.airtime, undefined, "no such counter: unknown");
   t.deepEqual(radio.clients, [
     { mac: "aa:bb:cc:00:00:01", signal: -58, connected: 3600, rxRate: 680.4, txRate: 1201, generation: 7 },
     { mac: "aa:bb:cc:00:00:02", signal: -71, txRate: 72.2, generation: 4 },

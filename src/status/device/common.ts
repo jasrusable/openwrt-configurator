@@ -34,6 +34,12 @@ export const eachHostapd = (members: string[]) =>
   ].join("\n");
 
 /**
+ * Shell test: a device whose firmware answers the survey for either band
+ * (mt76#1135), so its busy times say nothing (patches/mt76-survey-counters.ts).
+ */
+export const surveyMixesBands = `[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "zyxel,nwa50ax-pro" ]`;
+
+/**
  * Shell setting `$s` to where reads keep things in RAM between them: a
  * directory of root's own under /var/run (root's alone to make things in, so
  * no one can plant it or a symlink first), checked all the same; else a fresh

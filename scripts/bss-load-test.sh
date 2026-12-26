@@ -3,7 +3,8 @@
 # OpenWrt userland, with no radio: hostapd's ubus objects and the driver's
 # counters are faked, and the script, ucode and procd are the real ones.
 #   - its sums, a reading at a time (uloop faked, so at once): idle, busy,
-#     broken totals, a counter going back, a channel change, bad for a minute;
+#     averaged, told only when it changed or a minute on, the counter going
+#     back or missing, bad for a minute, an 802.11b device;
 #   - as a service, on the real ubus: advertised, back after a crash, gone
 #     when stopped.
 #
@@ -34,22 +35,32 @@ on_device() { docker exec "$dev" sh -c "$1"; }
 ' "$work")
 
 mkdir -p "$work/step" "$work/live"
-# Each reading: active and busy totals (ms) and the frequency.
-cat >"$work/step/nl80211.uc" <<'UC'
-let n = 0;
-const broken = 9989385881765763;
-const readings = [
-	[1000, broken, 5180], [7000, broken + 600, 5180], [13000, broken + 5280, 5180],
-	[19000, broken + 11340, 5180], [25000, 40, 5180], [31000, 640, 5180], [32000, 700, 5200], [38000, 3700, 5200],
-	...map([1,2,3,4,5,6,7,8,9,10,11,12], (i) => [38000 + i * 6000, 3700 + i * 90000, 5200]),
-	[116000, 1083700 + 3000, 5200],
+# Each reading, 6 s apart: how busy the radio was since the last (%), or what
+# went wrong. The counter is of idle slots of 9 us.
+cat >"$work/step/fs.uc" <<'UC'
+const steps = [
+	0, 20, 20, 21, 80, 80, 80, 80, 80, 80, // averaged up to 80 over half a minute
+	...map([1,2,3,4,5,6,7,8,9,10], () => 80), // the same: told once a minute
+	"back", 40, // the counter from nothing, then on
+	...map([1,2,3,4,5,6,7,8,9,10,11], () => "none"), // no counter
+	0, 50, "11b", "11b", 50,
 ];
-const c = { NL80211_CMD_GET_SURVEY: 50, NLM_F_DUMP: 768 };
-export { c as "const" };
-export function request() {
-	let r = readings[n++];
-	return [{ survey_info: { frequency: 5260, time: 5, busy: 5 } }, { survey_info: { frequency: r[2], in_use: true, time: r[0], busy: r[1] } }];
+let n = -1, idle = 1000000;
+export let old_device = false;
+export function popen(command) {
+	const step = steps[++n];
+	old_device = step == "11b";
+	if (step == "back") idle = 0;
+	else if (step != "none") idle += int(6.0 * (100 - (old_device ? 50 : step)) / 100 / 0.000009);
+	return { read: () => step == "none" ? "no stats" : `NIC statistics:\n     channel_idle_cnt: ${idle}\n     primary_cca_busy_time: 7\n`, close: () => 0 };
 };
+export function readfile() { return `${1000 + n * 6}.00 1.00\n`; };
+UC
+cat >"$work/step/nl80211.uc" <<'UC'
+import * as fs from "fs";
+const c = { NL80211_CMD_GET_STATION: 17, NLM_F_DUMP: 768 };
+export { c as "const" };
+export function request() { return [{ sta_info: { bss_param: { short_slot_time: true } } }, { sta_info: { bss_param: { short_slot_time: !fs.old_device } } }]; };
 UC
 cat >"$work/step/ubus.uc" <<'UC'
 export function connect() {
@@ -68,16 +79,18 @@ export function init() {};
 export function end() {};
 export function signal(name, f) { stop = f; };
 export function interval(ms, f) { print("every" + ms + " "); tick = f; };
-export function run() { for (let i = 0; i < 20; i++) { print("| "); tick(); } print("| stop "); stop(); };
+export function run() { for (let i = 0; i < 37; i++) { print("| "); tick(); } print("| stop "); stop(); };
 UC
 # A radio 20% busy, for the service.
+cat >"$work/live/ethtool" <<'SH'
+#!/bin/sh
+[ "$1 $2" = "-S phy1-ap0" ] || exit 1
+awk '{ printf "NIC statistics:\n     channel_idle_cnt: %.0f\n", $1 * 0.8 / 0.000009 }' /proc/uptime
+SH
 cat >"$work/live/nl80211.uc" <<'UC'
-const c = { NL80211_CMD_GET_SURVEY: 50, NLM_F_DUMP: 768 };
+const c = { NL80211_CMD_GET_STATION: 17, NLM_F_DUMP: 768 };
 export { c as "const" };
-export function request() {
-	let t = clock(true), ms = t[0] * 1000 + t[1] / 1000000;
-	return [{ survey_info: { frequency: 5180, in_use: true, time: ms, busy: 9989385881765763 + ms / 5 } }];
-};
+export function request() { return []; };
 UC
 cat >"$work/live/hostapd.uc" <<'UC'
 import * as ubus from "ubus";
@@ -102,15 +115,16 @@ docker cp "$work/." "$dev:/root/t" >/dev/null 2>&1
 
 echo "its sums"
 load() { printf '0b050300%s0000' "$1"; }
-bad='| '
-expected="cleared+refreshed every6000 | $(load 19) | $(load c6) | $(load ff) | | $(load 19) | | $(load 7f) $bad$bad$bad$bad$bad$bad$bad$bad$bad| cleared+refreshed $bad$bad| $(load 7f) | stop cleared+refreshed"
+cleared=cleared+refreshed
+expected="$cleared every6000 | $(load 33) | | | $(load 59) | $(load 70) | $(load 8f) | $(load ad) | $(load cc) | | | | | | | | | | $(load cc) | | | $(load 66)"
+expected="$expected | | | | | | | | | | $cleared | | | $(load 7f) | $cleared | | $(load 7f) | stop $cleared"
 got=$(on_device 'ucode -L /root/t/step /root/t/bss-load 2>&1' | tr -s ' ' | sed 's/ *$//')
 same "readings, one after another" "$expected" "$got"
 
 echo "as a service"
 # Its counters are the fake's; everything else is the device's own.
 on_device 'mkdir -p /usr/libexec/onc; cp /root/t/bss-load /usr/libexec/onc/; cp /root/t/onc-bss-load /etc/init.d/; chmod 755 /usr/libexec/onc/bss-load /etc/init.d/onc-bss-load
-  mkdir -p /usr/share/ucode; cp /root/t/live/nl80211.uc /usr/share/ucode/; echo stale > /tmp/beacon
+  mkdir -p /usr/share/ucode; cp /root/t/live/nl80211.uc /usr/share/ucode/; cp /root/t/live/ethtool /usr/sbin/; chmod 755 /usr/sbin/ethtool; echo stale > /tmp/beacon
   (ucode /root/t/live/hostapd.uc >/tmp/hostapd.log 2>&1 &); sleep 1; /etc/init.d/onc-bss-load start; sleep 2'
 same "a load left from before is cleared at the start" none "$(on_device 'cat /tmp/beacon')"
 sleep 6

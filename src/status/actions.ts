@@ -21,7 +21,7 @@ import { shellQuote } from "../shell";
 import { DeviceView, restartable } from "./views";
 import { arr, bandOf, channelOf, obj, wrapped } from "./values";
 import { parsePingOutput, pingNumbers } from "./device/internet";
-import { eachHostapd } from "./device/common";
+import { eachHostapd, surveyMixesBands } from "./device/common";
 
 /**
  * One device, found and logged in to as anywhere else (src/locate.ts), within
@@ -393,7 +393,8 @@ export type Survey = {
   accessPoint: string;
   /**
    * Each channel the radios measured: how busy it was (anyone's traffic,
-   * ours included), %; unknown where the counters cannot be right.
+   * ours included), %; unknown where the counters cannot be right, or are
+   * either band's (`mixed`).
    */
   channels: { band: string; channel: number; busy?: number; ours: boolean }[];
   /**
@@ -433,7 +434,7 @@ export const parseSurvey = (accessPoint: string, value: unknown): SurveyRead => 
       const entry = {
         band: bandOf(mhz)!,
         channel: channelOf(mhz),
-        ...(plausible(active, busy) ? { busy: Math.round((busy / active) * 100) } : {}),
+        ...(radio.mixed !== true && plausible(active, busy) ? { busy: Math.round((busy / active) * 100) } : {}),
         ours: s.in_use === true || mhz === own,
       };
       if (!seen.has(mhz) || entry.ours) seen.set(mhz, entry);
@@ -481,6 +482,7 @@ export const neighboursOf = (surveys: SurveyRead[], ssids: string[], complete: b
 
 export const surveyCommand = eachHostapd([
   `printf '"ifname":"%s","bssid":"%s","status":' "$d" "$(cat /sys/class/net/$d/address 2>/dev/null)"; call "$o" get_status`,
+  `${surveyMixesBands} && printf ',"mixed":true'`,
   `printf ',"scan":'; call iwinfo scan "{\\"device\\":\\"$d\\"}"`,
   `printf ',"survey":'; call iwinfo survey "{\\"device\\":\\"$d\\"}"`,
 ]);

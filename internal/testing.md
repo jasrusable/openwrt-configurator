@@ -44,7 +44,8 @@ prose:
 - **BSS Load:** `scripts/bss-load-test.sh` (CI too) runs the NWA50AX Pro's
   load service on a real ucode and procd, with hostapd and the driver's
   counters faked: its sums, and that it is back after a crash and gone on a
-  stop.
+  stop. The counters themselves only a real access point shows, and
+  differently from one boot to the next: test over several reboots.
 - **Proxy ARP:** `scripts/proxy-arp-test.sh` (CI too) runs the address
   service on a real ucode, procd and kernel bridge, its Wi-Fi interfaces
   veth pairs named like them: who is answered for, who still hears the

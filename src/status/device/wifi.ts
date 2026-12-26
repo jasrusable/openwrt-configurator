@@ -6,7 +6,7 @@
 // multiplies by 100 again), and it has no EHT flag.
 import type { Probe } from "../../deviceProbes";
 import { arr, num, obj, str } from "../values";
-import { eachHostapd, json } from "./common";
+import { eachHostapd, json, surveyMixesBands } from "./common";
 import type { WifiInterface } from "./types";
 
 /** The generation a link's rate says it uses: EHT is Wi-Fi 7, HE 6, VHT 5, HT 4. */
@@ -19,13 +19,23 @@ const mbps = (rate: Record<string, unknown>) => {
   return kbps !== undefined && kbps > 0 ? Math.round(kbps / 100) / 10 : undefined;
 };
 
+/** A slot of the idle counter below, ms. */
+const slotMs = 0.009;
+
 /**
  * The channel's counters, from iwinfo's survey: the entry on the radio's
  * own frequency (rpcd says nothing of which is in use), as they are: a
  * counter mt76 wrapped (mt76#1135) still counts on, so the difference
  * between two reads can be right (history.ts, `airtimeOf`).
+ *
+ * Where the survey can be the other band's (`surveyMixesBands`), from the
+ * radio's own idle slots instead: the time since the device started that it
+ * was not idle. A total that means nothing (the counter starts again from 0
+ * every 11 hours or more), but its difference is right.
  */
-const airtimeOf = (survey: unknown, freq: number | undefined) => {
+const airtimeOf = (survey: unknown, freq: number | undefined, idle: Record<string, unknown>) => {
+  const [slots, uptime] = [num(idle.slots), num(idle.uptime)];
+  if (slots !== undefined && uptime !== undefined) return { active: uptime * 1000, busy: Math.max(0, Math.round(uptime * 1000 - slots * slotMs)) };
   const own = arr(obj(survey).results)
     .map(obj)
     .find((s) => freq !== undefined && num(s.mhz) === freq);
@@ -46,7 +56,7 @@ export const parseWifi = (list: unknown): WifiInterface[] =>
           .map(obj)
           .flatMap((a) => (str(a.mac) ? [[str(a.mac)!.toLowerCase(), a] as const] : []))
       );
-      const airtime = airtimeOf(entry.survey, num(status.freq));
+      const airtime = airtimeOf(entry.survey, num(status.freq), obj(entry.idle));
       return {
         ifname: (str(entry.object) ?? "").replace(/^hostapd\./, ""),
         ...(str(status.ssid) ? { ssid: str(status.ssid) } : {}),
@@ -95,7 +105,9 @@ export const wifi: Probe<unknown> = {
     `printf ',"info":'; call iwinfo info "{\\"device\\":\\"$d\\"}"`,
     `printf ',"assoc":'; call iwinfo assoclist "{\\"device\\":\\"$d\\"}"`,
     // Passive: the radio's counters as kept, no scan (a scan takes it off its channel).
-    `printf ',"survey":'; call iwinfo survey "{\\"device\\":\\"$d\\"}"`,
+    `if ${surveyMixesBands}; then`,
+    `  printf ',"idle":'; ethtool -S "$d" 2>/dev/null | awk -v up="$(cut -d' ' -f1 /proc/uptime)" '/channel_idle_cnt:/ { s = $2 } END { printf (s == "" ? "{}" : "{\\"slots\\":" s ",\\"uptime\\":" up "}") }'`,
+    `else printf ',"survey":'; call iwinfo survey "{\\"device\\":\\"$d\\"}"; fi`,
   ]),
   parse: ({ stdout }) => json(stdout, "hostapd"),
 };
