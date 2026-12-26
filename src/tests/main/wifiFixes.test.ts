@@ -291,7 +291,11 @@ test("proxy ARP is off unless asked for; on, only that SSID has it, an isolated 
   t.deepEqual([off.devices, off.service], [undefined, false]);
   t.true(off.packages.includes("ucode-mod-socket"), "packages follow the hardware, not the setting");
 
-  const vlan = (id: string) => `br-lan.${intent.networks.find((n) => n.id === id)!.vlan ?? 1}`;
+  // Each network's device, and its router's address, which is never learnt.
+  const vlan = (id: string) => {
+    const { vlan: tag, subnet } = intent.networks.find((n) => n.id === id)!;
+    return `br-lan.${tag ?? 1}=${subnet.replace(/\.0\/24$/, ".1")}`;
+  };
   const [main, guest] = intent.wifi.networks;
   const guests = of((i) => Object.assign(i.wifi.networks[1], { proxy_arp: true, isolate_clients: true }));
   const named = (ssid: string) => guests.ssids.filter((s) => option(s, "ssid") === ssid);

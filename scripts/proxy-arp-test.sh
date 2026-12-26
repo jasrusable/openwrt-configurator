@@ -7,6 +7,8 @@
 #     access point then answers for it: the device no longer hears it;
 #   - only for its own Wi-Fi's devices, on their network's VLAN;
 #   - corrected when another device takes the address over;
+#   - never for the router's address, whoever claims it, nor another network's,
+#     and only a few a device;
 #   - forgotten when it leaves;
 #   - back after a crash and a network restart.
 #
@@ -38,7 +40,7 @@ mkdir -p "$work/t" "$work/apk"
   const intent = intentSchema.parse(require("./sampleConfigs/intent.json"));
   const { files } = proxyArp({ ...intent, wifi: { ...intent.wifi, networks: intent.wifi.networks.map((ssid) => ({ ...ssid, proxy_arp: true })) } });
   // This bridge and its VLAN, for the sample networks'"'"' devices.
-  for (const f of files) writeFileSync(process.argv[1] + "/" + f.path.split("/").pop(), f.content.replace(/^(\tprocd_set_param command \S+) .*/m, "$1 br-test.20"));
+  for (const f of files) writeFileSync(process.argv[1] + "/" + f.path.split("/").pop(), f.content.replace(/^(\tprocd_set_param command \S+) .*/m, "$1 br-test.20=10.20.0.3"));
 ' "$work/t")
 # ucode-mod-rtnl comes with OpenWrt's Wi-Fi scripts, which this image lacks.
 docker run --rm ${platform:+--platform "$platform"} -v "$work/apk:/out" "$image" \
@@ -115,7 +117,16 @@ same "a wired device is still asked" "$wired heard:some" "$(on_device 'ask a wir
 same "an address nobody has still goes out" "nobody heard:some" "$(on_device 'ask wired a 10.20.0.77')"
 on_device 'nx a ip addr del 10.20.0.1/24 dev eth0; nx b ip addr add 10.20.0.1/32 dev eth0; sleep 1; nx b arping -b -c 1 -w 1 -s 10.20.0.1 -I eth0 10.20.0.3 >/dev/null; sleep 1; true'
 same "another device took the address: its own is given" "$b heard:0" "$(on_device 'ask wired a 10.20.0.1')"
-on_device "echo $b > /tmp/left; sleep 1"
+# As hostapd leaves it: the kernel takes a claim it did not ask for.
+on_device 'echo 1 > /proc/sys/net/ipv4/conf/br-test.20/arp_accept
+  nx b ip addr add 10.20.0.3/32 dev eth0; nx b arping -U -c 2 -I eth0 10.20.0.3 >/dev/null; nx b ip addr del 10.20.0.3/32 dev eth0; sleep 1; nx a ip addr add 10.20.0.9/24 dev eth0'
+same "the router's address claimed over Wi-Fi: not passed on" "$wired heard:some" "$(on_device 'ask a wired 10.20.0.3')"
+claim='nx b ip addr add $n/32 dev eth0; nx b arping -b -c 1 -w 1 -s $n -I eth0 10.20.0.3 >/dev/null; nx b ip addr del $n/32 dev eth0'
+on_device "n=10.99.0.5; $claim"
+same "another network's address: not learnt" "" "$(on_device 'table | tr " " "\n" | grep "^10.99" || true')"
+on_device "for i in 40 41 42 43 44 45 46 47 48 49; do n=10.20.0.\$i; $claim; done; sleep 1"
+same "a device claiming many: a few learnt" 8 "$(on_device "table | tr ' ' '\\n' | grep -c $b")"
+on_device "echo $b > /tmp/left; sleep 1; nx a ip addr del 10.20.0.9/24 dev eth0; ip neigh flush dev br-test.20 lladdr $a 2>/dev/null; for n in \$(table); do case \$n in *$a) ip neigh del \${n%%=*} dev br-test.20 ;; esac; done"
 same "forgotten once it left" "" "$(on_device table)"
 
 echo "kept running"

@@ -1,6 +1,6 @@
 // Wi-Fi › SSIDs › Answer ARP for its devices: OpenWrt's proxy_arp
 // (compile.ts), and the service that fills what it answers from.
-import { Feature, onBroadcasting } from "../fragment";
+import { Feature, gatewayOf, onBroadcasting } from "../fragment";
 import { deviceOf } from "../networks";
 import type { Intent } from "../schema";
 
@@ -21,10 +21,16 @@ const service = "onc-proxy-arp";
  * Entries are STALE, not permanent, so the kernel itself corrects one from a
  * new holder's ARP; and externally learnt, or it would drop them after a
  * minute on a network of more than 128 devices (gc_thresh1).
+ *
+ * ARP proves nothing, and the access point repeats what it learns, to guests
+ * kept apart from the one who said it. So the router's address is never
+ * learnt, and dropped where the kernel took it from a Wi-Fi device
+ * (arp_accept, which hostapd sets); only the network's own addresses are,
+ * and a few a device, as the kernel does not limit externally learnt ones.
  */
 export const proxyArpScript = `#!/usr/bin/ucode
 // Wi-Fi devices' addresses, for the kernel to answer ARP with (proxy_arp).
-// Arguments: each network's device.
+// Arguments: each network's device and router, br-lan.20=192.168.20.1.
 import * as nl80211 from "nl80211";
 import * as rtnl from "rtnl";
 import * as socket from "socket";
@@ -32,6 +38,9 @@ import * as uloop from "uloop";
 
 const c = rtnl.const, AF_INET = 2, AF_BRIDGE = 7, ETH_P_ARP = 0x0806;
 const NUD_STALE = 0x04, NTF_EXT_LEARNED = 0x10, EAGAIN = 11;
+const most = 8; // addresses a device
+const routers = {};
+for (let a in ARGV) { a = split(a, "="); routers[a[0]] = a[1]; }
 
 const table = (family) => rtnl.request(c.RTM_GETNEIGH, c.NLM_F_DUMP, { family }) ?? [];
 const bytes = (s, from, n, format, separator) => join(separator, map(split(substr(s, from, n), ""), (b) => sprintf(format, ord(b))));
@@ -41,15 +50,21 @@ const on_wifi = (mac) => length(filter(table(AF_BRIDGE), (f) => f.lladdr == mac 
 function learn(dev, dst, lladdr) {
 	let known = rtnl.request(c.RTM_GETNEIGH, 0, { family: AF_INET, dev, dst });
 	if (known?.lladdr == lladdr && known.flags & NTF_EXT_LEARNED) return;
-	// 0.0.0.0: a device checking that an address is free, not using it yet.
-	if (dst == "0.0.0.0" || !on_wifi(lladdr)) return;
+	// Another network's, or 0.0.0.0: a device checking that an address is free.
+	const router = routers[dev];
+	if (index(dst, substr(router, 0, rindex(router, ".") + 1)) != 0 || !on_wifi(lladdr)) return;
+	if (dst == router) {
+		rtnl.request(c.RTM_DELNEIGH, 0, { family: AF_INET, dev, dst });
+		return;
+	}
+	if (length(filter(table(AF_INET), (n) => n.dev == dev && n.lladdr == lladdr)) >= most) return;
 	rtnl.request(c.RTM_NEWNEIGH, c.NLM_F_CREATE | c.NLM_F_REPLACE,
 		{ family: AF_INET, dev, dst, lladdr, state: NUD_STALE, flags: NTF_EXT_LEARNED });
 }
 
 function forget(mac) {
 	for (let n in table(AF_INET))
-		if (n.lladdr == mac && n.dev in ARGV)
+		if (n.lladdr == mac && routers[n.dev])
 			rtnl.request(c.RTM_DELNEIGH, 0, { family: AF_INET, dev: n.dev, dst: n.dst });
 }
 
@@ -69,20 +84,20 @@ function listen(dev) {
 uloop.init();
 // Held, or they are collected and stop.
 const left = nl80211.listener((m) => { if (m.msg?.mac) forget(m.msg.mac); }, [ nl80211.const.NL80211_CMD_DEL_STATION ]);
-const heard = map(ARGV, listen);
+const heard = map(keys(routers), listen);
 uloop.run();
 `;
 
-/** The networks of the SSIDs that have it on, by the device each is on. */
-const devicesOf = (intent: Intent) => [
+/** The networks of the SSIDs that have it on: the device each is on, and its router. */
+const networksOf = (intent: Intent) => [
   ...new Set(
-    intent.wifi.networks.flatMap((ssid) => (ssid.enabled && ssid.proxy_arp ? intent.networks.filter((n) => n.id === ssid.network).map(deviceOf) : []))
+    intent.wifi.networks.flatMap((ssid) => (ssid.enabled && ssid.proxy_arp ? intent.networks.filter((n) => n.id === ssid.network).map((n) => `${deviceOf(n)}=${gatewayOf(n)}`) : []))
   ),
 ];
 
 export const proxyArp: Feature = (intent) => {
-  const devices = devicesOf(intent);
-  if (!devices.length) return {};
+  const networks = networksOf(intent);
+  if (!networks.length) return {};
   const broadcasting = onBroadcasting(intent);
   // A changed script, or other networks: procd is not told by a reload.
   const runAfterReload = `/etc/init.d/${service} restart`;
@@ -101,7 +116,7 @@ USE_PROCD=1
 
 start_service() {
 	procd_open_instance
-	procd_set_param command ${script} ${devices.join(" ")}
+	procd_set_param command ${script} ${networks.join(" ")}
 	# However often it stops: a network restart takes its devices away.
 	procd_set_param respawn 3600 5 0
 	procd_close_instance
