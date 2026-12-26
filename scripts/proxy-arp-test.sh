@@ -12,6 +12,7 @@
 #   - only the last address a device named, so its old one is free for the next;
 #   - forgotten when it leaves, not when it only changes band;
 #   - a flood of ARP holds nothing else up;
+#   - stopped when told to, also while still starting;
 #   - back after a crash and a network restart, and kept over an apply that
 #     changes nothing here.
 # And the fix of the Wi-Fi's bridge ports (src/intent/patches/wifi-ports.ts),
@@ -58,11 +59,13 @@ ls "$work/apk"/ucode-mod-socket-*.apk >/dev/null
 # The two events the service asks nl80211 for: a file's MAC has joined or left
 # (the interface after it, or the one its MAC is on).
 cat >"$work/t/nl80211.uc" <<'UC'
-import { readfile, unlink } from "fs";
+import { access, readfile, unlink } from "fs";
 import * as uloop from "uloop";
 const c = { NL80211_CMD_NEW_STATION: 19, NL80211_CMD_DEL_STATION: 20 };
 export { c as "const" };
 export function listener(heard, commands) {
+	// Asked to stop while it is still starting.
+	if (access("/tmp/stop-early")) system("kill -TERM $PPID");
 	return uloop.interval(200, () => {
 		for (let cmd, path in { "19": "/tmp/joined", "20": "/tmp/left" }) {
 			const said = split(trim(readfile(path) ?? ""), " "), mac = said[0], dev = said[1];
@@ -207,6 +210,10 @@ same "an apply that changes nothing here: kept as it was" "10.20.0.2=$b" "$(on_d
 before=$(on_device service_pid)
 on_device 'echo "// changed" >> /usr/libexec/onc/proxy-arp; /etc/init.d/onc-proxy-arp start; sleep 2'
 if [ "$(on_device service_pid)" != "$before" ]; then pass "a changed script: started again"; else fail "a changed script: still the old one"; fi
+
+same "told to stop while still starting: stops" "stopped" "$(on_device 'touch /tmp/stop-early
+  ucode /usr/libexec/onc/proxy-arp br-test.20=10.20.0.3 & p=$!
+  sleep 2; rm /tmp/stop-early; if kill -9 $p 2>/dev/null; then echo "still there"; else echo stopped; fi')"
 
 echo "the Wi-Fi's bridge ports"
 # As network.wireless status has them; the password is one a shell could trip on.

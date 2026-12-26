@@ -150,6 +150,8 @@ for (let n in table(AF_INET)) if (holders[n.dev]) drop(n);
 
 uloop.init();
 // Held, or they are collected and stop.
+// Asked to stop while still starting: run() forgets that, but not this.
+const stop = uloop.signal("SIGTERM", () => uloop.end());
 const moves = nl80211.listener((m) => { if (m.msg?.mac) moved(m.msg.mac, m.msg.dev, m.cmd == nl80211.const.NL80211_CMD_NEW_STATION); },
 	[ nl80211.const.NL80211_CMD_NEW_STATION, nl80211.const.NL80211_CMD_DEL_STATION ]);
 const heard = map(keys(routers), listen);
