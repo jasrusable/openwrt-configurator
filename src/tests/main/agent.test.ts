@@ -189,6 +189,7 @@ test("not confirmed in time: config, files, packages, boot links, services and s
   const d = device();
   writeFileSync(`${d.state}/running/svc`, "");
   writeFileSync(`${d.root}/etc/a b's`, "spaces and a quote\n");
+  writeFileSync(`${d.root}/etc/config/wireless`, "config wifi-iface 'one'\n");
   await d.run("begin");
   t.regex(await d.run("stage-packages", "luci-ssl", "uhttpd"), /ONC_STAGED\s+2/);
   const lists = ["delete /etc/new", "restore /etc/old", "restore /etc/missing", "restore /etc/a b's", "new-package nlbwmon", "service svc", "service other", "restart svc"];
@@ -209,13 +210,30 @@ test("not confirmed in time: config, files, packages, boot links, services and s
   t.true(at("uci revert network") > -1 && at("uci revert network") < at("apk del nlbwmon"), "staged changes dropped before any package step");
   t.true(at("apk del nlbwmon") < at("apk add --allow-untrusted --repositories-file /dev/null"), "new packages out before old ones back");
   t.true(at("apk add") < at("reload_config"));
-  t.true(at("reload_config") < at("wifi reload"), "wireless reloaded after the config");
+  t.true(at("reload_config") < at("wifi reload"), "wireless reloaded after the config, its radios kept: this run changed none of it");
+  t.notRegex(log, /wifi up/);
   t.regex(log, /svc start/, "a service that ran is running again");
   t.regex(log, /other stop/, "one that did not is stopped again");
   t.true(at("svc start") < at("svc restart"), "restarted once the restored config is live");
   t.notRegex(log, /^reboot/m, "--rollback=reload never reboots");
   t.regex(log, /forbids rebooting/);
   t.deepEqual(onc(d.tmp), [], "it cleans up after itself");
+});
+
+// OpenWrt leaves a kept SSID's bridge port as it was (openwrt#27095): isolated, say.
+test("a rollback of changed Wi-Fi settings restarts the Wi-Fi, not only reloads it", async (t) => {
+  const d = device();
+  const wireless = `${d.root}/etc/config/wireless`;
+  writeFileSync(wireless, "config wifi-iface 'one'\n");
+  await d.run("begin");
+  await d.arm([], "--timeout", "60", "--mode", "reload", "--recover", "1", "--wireless");
+  writeFileSync(wireless, "config wifi-iface 'one'\n\toption bridge_isolate '1'\n");
+  await d.run("rollback-now");
+  await until(() => !existsSync(d.agent));
+  t.is(readFileSync(wireless, "utf8"), "config wifi-iface 'one'\n");
+  const log = d.log();
+  t.true(log.indexOf("reload_config") > -1 && log.indexOf("reload_config") < log.indexOf("wifi up"));
+  t.notRegex(log, /wifi reload/);
 });
 
 test("a rollback leaves root's password file saying the password that is set, so going back to the old one sets it", async (t) => {

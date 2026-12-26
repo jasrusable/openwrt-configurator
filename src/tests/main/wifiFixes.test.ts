@@ -323,7 +323,8 @@ test("the Wi-Fi's port flags are set after every Wi-Fi setup, whatever the setti
   const { files, service } = on("home-ap-1", "zyxel,nwa50ax-pro");
   const init = files.find((f) => f.path.startsWith("/etc/init.d/"))!;
   t.regex(init.content, /procd_add_raw_trigger "netifd\.wireless\.done" 0 \/etc\/init\.d\/onc-wifi-port-flags reload/);
-  t.true(files.length === 2 && files.every((f) => f.runAfterReload));
+  t.is(files.length, 2);
+  t.is(init.runAfterReload, "/etc/init.d/onc-wifi-port-flags restart");
   t.truthy(service);
   t.falsy(service!.running, "no process to look for");
   t.deepEqual(on("home-router", "friendlyarm,nanopi-r6s"), { files: [], service: undefined }, "a router with no Wi-Fi");

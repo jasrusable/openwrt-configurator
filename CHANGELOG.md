@@ -15,6 +15,7 @@ Updating changes nothing on your devices until you apply.
 ### Fixed
 
 - **Isolate clients, turned on for a Wi-Fi network already in use, did not keep all its devices apart until the access point restarted.** Those on one band could still reach those on the other, and other isolated networks on the same VLAN. An OpenWrt bug; it now takes effect with the apply. If you turned it on without a restart since, applying this version puts it right
+- Changed Wi-Fi settings that were rolled back could leave devices kept apart until the access point restarted. A rollback of them now restarts its Wi-Fi
 
 ### On your devices
 

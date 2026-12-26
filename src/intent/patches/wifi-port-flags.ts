@@ -58,7 +58,7 @@ export const wifiPortFlags: Patch = {
     // No process: procd runs it on the event.
     services: [{ name: service }],
     files: [
-      { path: script, mode: "0755", content: wifiPortFlagsScript, runAfterReload: script },
+      { path: script, mode: "0755", content: wifiPortFlagsScript },
       {
         path: `/etc/init.d/${service}`,
         mode: "0755",
@@ -71,6 +71,7 @@ start_service() { ${script}; }
 reload_service() { ${script}; }
 service_triggers() { procd_add_raw_trigger "netifd.wireless.done" 0 /etc/init.d/${service} reload; }
 `,
+        // Sets them, and has procd listen, in the run that brings it.
         runAfterReload: `/etc/init.d/${service} restart`,
       },
     ],

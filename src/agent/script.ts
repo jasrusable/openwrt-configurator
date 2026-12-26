@@ -632,6 +632,9 @@ watchdog() {
 	say "provision not confirmed in time, rolling back [$mode]"
 	await_apk
 	while IFS= read -r p; do stop_init "$p"; done < "$R/delete"
+	# A changed SSID reloaded in place keeps its bridge port's flags, isolation
+	# too (openwrt#27095), and what sets them may go with this run's files.
+	radios=reload; cmp -s "$R/config/wireless" "$ROOT/etc/config/wireless" || radios=up
 	restored=1
 	restore_config "$BOOT/config" "$R/config" || { restored=; say "rollback: could not put the config back"; }
 	revert_pending
@@ -651,7 +654,7 @@ watchdog() {
 	# procd only re-reads what it is told to: reload_config fires the
 	# triggers of every config that changed.
 	reload_config
-	[ "$(cat "$R/wireless")" = 1 ] && wifi reload
+	[ "$(cat "$R/wireless")" = 1 ] && wifi "$radios"
 	while IFS= read -r s; do
 		[ -x "$ROOT/etc/init.d/$s" ] || continue
 		if grep -qxF "$s" "$R/running" 2> /dev/null; then
