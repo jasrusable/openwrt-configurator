@@ -116,6 +116,18 @@ export const usbPorts: Probe<string[]> = {
   parse: ({ stdout }) => lines(stdout).filter((name) => /^[A-Za-z0-9._-]+$/.test(name)),
 };
 
+/**
+ * Whether usteer has `aggressiveness` (May 2026 on): without it, every request
+ * to move ends in a disconnect. 25.12's feeds moved to one that has it in
+ * December 2026, under every point release, so the release does not say; its
+ * init script, which passes the option on, does. Not installed: yes, as an
+ * apply installs the feed's.
+ */
+export const usteerAggressiveness: Probe<boolean> = {
+  command: "[ ! -e /etc/init.d/usteer ] || grep -qw aggressiveness /etc/init.d/usteer",
+  parse: ({ code }) => code === 0,
+};
+
 /** The wifi-device sections, for a device whose board.json has no `wlan`. */
 export const radios: Probe<unknown> = {
   command: `ubus call uci get '{"config": "wireless", "type": "wifi-device"}' || echo '{"values":{}}'`,

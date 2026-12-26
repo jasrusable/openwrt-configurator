@@ -20,7 +20,8 @@ By what you want to change. What each part is: [architecture.md](architecture.md
   - **Target:** `models`, `targets` (OpenWrt target/subtarget,
     `device.target`, e.g. `mediatek/filogic`), `roles`, `releases`
     (`from`/`before`: give `before` the fixed release once known). `applies`
-    when only some intents need it.
+    when only some intents need it. `fixedBy` where a package updated within a
+    release fixed it: a fact the device's own answer gives.
   - **Effects:** files, config sections, packages, keeps and services as a
     feature emits; `amend` (options over sections other features made, as
     target-conditioned overrides after the merge: nothing duplicated), scoped

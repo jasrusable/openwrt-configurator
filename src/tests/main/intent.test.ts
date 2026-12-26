@@ -430,7 +430,7 @@ test("SSIDs: security mode, hidden, off, and fast roaming", (t) => {
     min_snr: "0",
     band_steering_interval: "0",
   });
-  // On 25.12's usteer (no aggressiveness: a request is always followed by a
+  // On an older usteer (no aggressiveness: a request is always followed by a
   // disconnect, and its roam check runs on roam_scan_snr alone), Nudge's
   // roam check is off: the usteer-nudge-requests patch.
   t.like(roaming("nudge"), {
@@ -447,6 +447,7 @@ test("SSIDs: security mode, hidden, off, and fast roaming", (t) => {
     roam_kick_delay: "10000",
     band_steering_interval: "30000",
     band_steering_min_snr: "-60",
+    band_steering_signal_threshold: "0",
   });
 
   const intent = sample();

@@ -96,7 +96,7 @@ Note that `files` is not the way to create a UCI config: write to `/etc/config/<
 
 Your UCI configuration as JSON. Add `.if` and/or `.overrides` keys to apply configuration conditionally.
 
-Conditions compare a device's properties: `device.tag.<key>`, `device.hostname`, `device.ipaddr`, `device.model_id`, `device.version`, `device.sw_config`, and per band (`2g`, `5g`, `6g`) `device.wifi_<band>` (it has a radio there) and `device.mesh_<band>` (one that can mesh), each `== true` or `== false`.
+Conditions compare a device's properties: `device.tag.<key>`, `device.hostname`, `device.ipaddr`, `device.model_id`, `device.version`, `device.sw_config`, `device.usteer_aggressiveness` (its usteer has that option, or none is installed yet), and per band (`2g`, `5g`, `6g`) `device.wifi_<band>` (it has a radio there) and `device.mesh_<band>` (one that can mesh), each `== true` or `== false`.
 
 | Syntax | Meaning |
 |---|---|

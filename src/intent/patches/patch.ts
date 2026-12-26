@@ -40,6 +40,8 @@ export type Target = {
   roles?: Role[];
   /** OpenWrt releases: from one (inclusive), before another (exclusive). */
   releases?: { from?: string; before?: string };
+  /** What a device past the problem has, where its release does not say (a package updated within one), with words for "fixed by …". */
+  fixedBy?: { when: When; note: string };
   /** Anything else the device must have, as a condition over its facts (a radio), with words for listings. */
   requires?: { when: When; note: string };
 };
@@ -135,12 +137,12 @@ export type Patch = {
 /**
  * A part of a target: a condition with its words. `role`: decided by the
  * intent, so known before any facts; `release`: the one it names; `fixed`:
- * a device past it runs a release with the fix.
+ * a device past it has the fix, by its release or by what it has (`fixedBy`).
  */
-type TargetPart = { when: When; words: string; role?: boolean; release?: string; fixed?: boolean };
+type TargetPart = { when: When; words: string; role?: boolean; release?: string; fixed?: boolean; fixedBy?: string };
 
 /** The target's parts: the one source of the engine's condition, the listing's words and each device's state (status.ts). */
-export const targetParts = ({ models, targets, roles, releases, requires }: Target): TargetPart[] => [
+export const targetParts = ({ models, targets, roles, releases, requires, fixedBy }: Target): TargetPart[] => [
   ...(requires ? [{ when: requires.when, words: `where it ${requires.note}` }] : []),
   ...(models ? [{ when: when.oneOf("device.model_id", models), words: `on ${models.join(" or ")}` }] : []),
   ...(targets ? [{ when: when.oneOf("device.target", targets), words: `on ${targets.join(" or ")}` }] : []),
@@ -151,6 +153,7 @@ export const targetParts = ({ models, targets, roles, releases, requires }: Targ
   ...(releases?.before
     ? [{ when: when.order("device.version", "<", releases.before), words: `before OpenWrt ${releases.before}`, release: releases.before, fixed: true }]
     : []),
+  ...(fixedBy ? [{ when: when.not(fixedBy.when), words: `without ${fixedBy.note}`, fixed: true, fixedBy: fixedBy.note }] : []),
 ];
 
 /** The target as a condition: each part narrowing it, every device when it has none. */

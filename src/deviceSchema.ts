@@ -49,6 +49,8 @@ export const deviceSchemaSchema = z.object({
       })
     )
     .optional(),
+  /** Whether its usteer can ask a device to move without disconnecting it (`aggressiveness`); unknown when not read. */
+  usteer_aggressiveness: z.boolean().optional(),
   /** What the device has but this app could not use, in words. */
   skipped: z.array(z.string()).optional(),
 });

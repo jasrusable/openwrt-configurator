@@ -57,7 +57,10 @@ const steering = ({ steering, prefer_5g }: Intent["wifi"]["roaming"]) => {
     min_snr: String(level.floor),
     ...(level.floor ? { min_snr_kick_delay: String(floorForMs) } : {}),
     band_steering_interval: prefer_5g ? String(bandSteering.forMs) : "0",
-    ...(prefer_5g ? { band_steering_min_snr: String(bandSteering.strongerThan) } : {}),
+    // The threshold off: at its default (5, usteer from May 2026), only a
+    // device 5 dB stronger than when it joined is asked, so one that joined
+    // 2.4 GHz where it stays never was. An older usteer ignores it.
+    ...(prefer_5g ? { band_steering_min_snr: String(bandSteering.strongerThan), band_steering_signal_threshold: "0" } : {}),
   };
 };
 

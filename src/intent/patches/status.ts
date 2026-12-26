@@ -47,7 +47,7 @@ const onDevice = (patch: Patch, intent: Intent, device: Intent["hardware"][numbe
   if (!missed) return { state: "active" };
   const runs = missed.release ? `; it runs ${schema.version}` : "";
   return missed.fixed
-    ? { state: "fixed", why: `fixed in OpenWrt ${missed.release}${runs}` }
+    ? { state: "fixed", why: missed.fixedBy ? `fixed by ${missed.fixedBy}` : `fixed in OpenWrt ${missed.release}${runs}` }
     : { state: "elsewhere", why: `only ${missed.words}${runs}` };
 };
 

@@ -21,7 +21,7 @@ export const steeringLabels: Record<SteeringLevel, string> = {
 export const steeringValues: Record<
   SteeringLevel,
   {
-    /** 1: a request the device may ignore; 3: one that says it will be disconnected, then is. */
+    /** 1: a request the device may ignore; 3: one that says it will be disconnected, then is, unless it refuses (usteer documents a 4, but its code treats it as 3). */
     aggressiveness: number;
     /** Below this, ask the device what it sees (an 802.11k beacon report). */
     scanBelow: number;
@@ -83,7 +83,7 @@ export const describeSteering = (level: SteeringLevel) => {
 export const describePrefer5g = (level: SteeringLevel) =>
   `A device that supports 802.11v and holds ${bandSteering.strongerThan} dBm or better on 2.4 GHz for ${seconds(bandSteering.forMs)} is asked to move to a faster band on the same access point${
     steeringValues[level].aggressiveness >= 3
-      ? `, and disconnected after ${seconds(moveWithinMs)} if it does not (Steering is ${steeringLabels[level]}; OpenWrt 25.12's usteer only asks)`
+      ? `, and disconnected after ${seconds(moveWithinMs)} if it does not (Steering is ${steeringLabels[level]}; a device set up before December 2026 may only ask until its firmware is upgraded)`
       : `; it may ignore it (with Steering on ${steeringLabels.push}, it would be disconnected)`
   }.`;
 

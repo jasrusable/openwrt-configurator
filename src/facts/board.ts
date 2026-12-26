@@ -177,6 +177,7 @@ export const parseDeviceFacts = ({
   meshSupport,
   wiphys,
   usbPorts = [],
+  usteerAggressiveness,
 }: {
   /** /etc/board.json. */
   board: unknown;
@@ -190,6 +191,8 @@ export const parseDeviceFacts = ({
   wiphys?: unknown;
   /** USB network adapters plugged in, by name (deviceProbes' usbPorts). */
   usbPorts?: string[];
+  /** Whether its usteer has `aggressiveness` (deviceProbes' usteerAggressiveness); unknown where absent. */
+  usteerAggressiveness?: boolean;
 }): DeviceSchema => {
   const board = object(boardRaw);
   const system = object(systemRaw);
@@ -237,6 +240,7 @@ export const parseDeviceFacts = ({
     ...(fromSwitch ? { switch: switches[0] } : {}),
     ports,
     ...(radios.length ? { radios } : {}),
+    ...(usteerAggressiveness === undefined ? {} : { usteer_aggressiveness: usteerAggressiveness }),
     ...(skipped.length ? { skipped } : {}),
   };
 };

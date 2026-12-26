@@ -57,6 +57,13 @@ it was checked.
   (`intent/networks/compile.ts`).
 - https-dns-proxy, usteer and mwan3 still act when "disabled"; they are
   stopped (`intent/fragment.ts` `serviceWhen`, each feature's compile).
+- usteer changed within 25.12: its feeds, one set for every point release, went
+  from 2025.10.04 to 2026.12.16 on 2026-12-18, and `apk add` does not upgrade
+  one installed. The old has no `aggressiveness` and always disconnects after
+  a move request (`intent/patches/usteer-nudge-requests.ts`); the new's
+  `band_steering_signal_threshold` (default 5) asks only devices whose signal
+  rose since they joined, so it is set to 0 (`intent/wifi/compile.ts`). From
+  source; not yet seen on a device.
 - netifd learns protocol handlers only at start (agent, finalise).
 - dnsmasq's init script writes `extraconftext` to a file procd does not
   watch: a change to it alone never restarts dnsmasq (25.12.6;

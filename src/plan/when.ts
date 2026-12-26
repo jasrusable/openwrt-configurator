@@ -16,6 +16,7 @@ export type Fact =
   | "device.version"
   | "device.target"
   | "device.sw_config"
+  | "device.usteer_aggressiveness"
   | `device.wifi_${RadioBand}`
   | `device.mesh_${RadioBand}`;
 
@@ -39,6 +40,7 @@ const builtInFacts: Fact[] = [
   "device.model_id",
   "device.version",
   "device.target",
+  "device.usteer_aggressiveness",
   ...radioBands.map((band): Fact => `device.wifi_${band}`),
   ...radioBands.map((band): Fact => `device.mesh_${band}`),
 ];

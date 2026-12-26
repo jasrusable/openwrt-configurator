@@ -2,6 +2,10 @@
 // and nowhere else, the radar setting, the survey's implausible counters, and
 // the mesh nodes' releases (src/intent/patches, wifi, status).
 import test from "ava";
+import { spawnSync } from "child_process";
+import { writeFileSync } from "fs";
+import { join } from "path";
+import { usteerAggressiveness } from "../../deviceProbes";
 import { deviceSchemaSchema } from "../../deviceSchema";
 import { getOpenWrtState } from "../../engine/getOpenWrtState";
 import { availability } from "../../intent/choices";
@@ -15,6 +19,7 @@ import { firstBootOf, firstBootScript } from "../../firmware/firstBoot";
 import { pinnedWidth } from "../../intent/radios";
 import { intentSchema } from "../../intent/schema";
 import { readRepoJson, sampleIntent } from "../helpers/fixtures";
+import { tempDir } from "../helpers/tempDir";
 
 const board = (model: string, version: string) => ({
   ...deviceSchemaSchema.parse(readRepoJson("deviceSchemas", `${model}.json`)),
@@ -53,12 +58,12 @@ test("BSS Load is off only where mt76#1135 was seen; elsewhere OpenWrt's default
   t.true(other.every((s) => option(s, "max_inactivity") === undefined), "OpenWrt's own inactivity check (it polls before dropping)");
 });
 
-test("Nudge on 25.12's usteer asks devices what they see but never triggers a move-then-disconnect", (t) => {
+test("Nudge on an older usteer never triggers a move-then-disconnect", (t) => {
   const intent = sampleIntent();
   intent.wifi.roaming.steering = "nudge";
   const [usteer] = sections(stateOn(intent, "home-ap-1", "zyxel,nwa50ax-pro"), "usteer", "usteer");
   t.is(String(option(usteer, "roam_trigger_snr")), "0");
-  t.regex(explainFor(["wifi", "roaming", "steering"], intent) ?? "", /On OpenWrt 25\.12.*Nudge only shares neighbour lists/);
+  t.regex(explainFor(["wifi", "roaming", "steering"], intent) ?? "", /usteer is too old.*Nudge only shares neighbour lists/);
   intent.wifi.roaming.steering = "push";
   const [pushed] = sections(stateOn(intent, "home-ap-1", "zyxel,nwa50ax-pro"), "usteer", "usteer");
   t.not(String(option(pushed, "roam_trigger_snr")), "0", "Push keeps its trigger");
@@ -197,6 +202,40 @@ test("the script sent to OpenWrt's build server says nobody's name: keys go with
   t.true(script.includes("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAbc+/="));
   t.true(script.includes("ssh-rsa AAAAB3Nza"));
   t.notRegex(script, /jane/);
+});
+
+test("Nudge asks fading devices to move where the device's own usteer can ask without disconnecting", (t) => {
+  const intent = sampleIntent();
+  intent.wifi.roaming = { steering: "nudge", prefer_5g: true };
+  const plan = compileIntent(intent);
+  const deviceConfig = plan.devices.find((d) => d.hostname === "home-ap-1")!;
+  const usteerWith = (usteer_aggressiveness?: boolean) =>
+    sections(
+      getOpenWrtState({ plan, deviceConfig, deviceSchema: { ...board("zyxel,nwa50ax-pro", "25.12.6"), usteer_aggressiveness } }) as never,
+      "usteer",
+      "usteer"
+    )[0];
+  const values = (usteer: ReturnType<typeof usteerWith>) =>
+    ["aggressiveness", "roam_scan_snr", "roam_trigger_snr", "min_snr"].map((name) => String(option(usteer, name)));
+  t.deepEqual(values(usteerWith(true)), ["1", "-70", "-75", "0"]);
+  t.deepEqual(values(usteerWith(false)), ["1", "0", "0", "0"], "it would disconnect them");
+  t.deepEqual(values(usteerWith(undefined)), ["1", "0", "0", "0"], "not read: held off");
+  // A newer usteer's default (5) would ask only devices whose signal rose since they joined.
+  t.is(String(option(usteerWith(true), "band_steering_signal_threshold")), "0");
+});
+
+test("usteer's own init script says whether it has aggressiveness; none installed yet counts as having it", (t) => {
+  const dir = tempDir("usteer-probe");
+  const script = join(dir, "usteer");
+  const ask = () => {
+    const { status } = spawnSync("sh", ["-c", usteerAggressiveness.command.replace(/\/etc\/init\.d\/usteer/g, script)]);
+    return usteerAggressiveness.parse({ stdout: "", stderr: "", code: status });
+  };
+  t.true(ask(), "an apply installs the feed's, which has it");
+  writeFileSync(script, "\tfor opt in \\\n\t\tmeasurement_report_timeout \\\n");
+  t.false(ask(), "2025.10.04's options");
+  writeFileSync(script, "\tfor opt in \\\n\t\taggressiveness measurement_report_timeout \\\n");
+  t.true(ask(), "2026.12.16's options");
 });
 
 test("Nudge asks and never disconnects on a router with Wi-Fi too", (t) => {
