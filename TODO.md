@@ -178,9 +178,20 @@ over `src/server/`, and the React UI in `ui/`.
       (`sae-compat`) over mixed; fast roaming off on MT7981 beyond WPA3
       (openwrt#22308, mt76#1098 with WPA2-PSK).
 - [ ] usteer 2026.12.16 ignores `band_steering_signal_threshold`: missing from
-      ubus.c's `__config_items`, though its init script passes it on. Suggest it
-      upstream; once taken, set it to 0 with Prefer 5 GHz, which now leaves a
-      device that joined 2.4 GHz and stays in place.
+      ubus.c's `__config_items`, though its init script passes it on. Suggested
+      upstream (usteer#28, open); once taken, set it to 0 with Prefer 5 GHz, which
+      now leaves a device that joined 2.4 GHz and stays in place.
+- [ ] usteer with one access point: `local_mode` 1. It broadcasts its state
+      every second for others to hear (5.7 KB with 28 devices, on every SSID:
+      over half the broadcast airtime of a home, 2026-12-26), and there are none.
+- [ ] MT7981 at 2.4 GHz sends at a third to a half of the rate its clients do,
+      at a strong signal (NWA50AX Pro, 25.12.7; openwrt#27951, no cause yet).
+      Its `tx failed` counts retries, not losses: Status should not call them lost.
+- [ ] Wi-Fi packages added to a running 25.12 with none: ubusd has not read
+      wpad's ACL, so no SSID comes up until a restart (openwrt#27131). A patch:
+      ubusd told to read them (SIGHUP), then wpad restarted.
+- [ ] umdns asks once for each address it knows of a name (a host with eight IPv6
+      addresses: seven same questions in a row): suggest one, upstream.
 - [ ] https-dns-proxy gives no answer when the provider refuses a lookup (a 403
       from Quad9, 2026-12-22: "Response was faulty, skipping DNS reply"), so
       the fallback waits for the client to ask again (1 to 5 s). Answered
