@@ -8,6 +8,7 @@ import { airtime } from "./airtime";
 import { wifiChecks } from "./checks";
 import { wifi } from "./compile";
 import { wifiFields } from "./fields";
+import { proxyArp } from "./proxyArp";
 import { wifiRules } from "./rules";
 
 export const wifiFeature: FeatureModule = {
@@ -17,6 +18,7 @@ export const wifiFeature: FeatureModule = {
   compile: [
     { order: 70, compile: wifi },
     { order: 80, compile: airtime },
+    { order: 85, compile: proxyArp },
   ],
 };
 

@@ -98,3 +98,20 @@ jobs:
       - run: npm ci
 
       - run: scripts/bss-load-test.sh
+
+  # Proxy ARP's address service, on a real ucode, procd and kernel bridge.
+  # See scripts/proxy-arp-test.sh.
+  proxy-arp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: ".node-version"
+          cache: "npm"
+
+      - run: npm ci
+
+      - run: scripts/proxy-arp-test.sh

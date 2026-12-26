@@ -53,6 +53,7 @@ const wifiNetworks = defineList({
     network: intent.networks.find((n) => n.vlan === undefined)?.id ?? "",
     hidden: false,
     isolate_clients: false,
+    proxy_arp: false,
     roaming: { fast: true, assisted: true },
   }),
   itemTitle: (i) => <Value name={`wifi.networks.${i}.ssid`} fallback="New network" />,
@@ -144,6 +145,9 @@ const wifiNetworks = defineList({
         />
         <SwitchField
           name={`wifi.networks.${i}.isolate_clients`}
+        />
+        <SwitchField
+          name={`wifi.networks.${i}.proxy_arp`}
         />
       </Section>
       <RoamingSection index={i}>

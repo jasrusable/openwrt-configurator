@@ -74,6 +74,14 @@ export const wifiFields: FieldInfo[] = [
     explain:
       "Devices on this SSID cannot reach each other on the same access point (across its bands and its other isolated SSIDs too), only the internet and what the network's access allows. Good for guests. Devices on different access points, or wired, still can: every cable carries every network.",
   },
+  {
+    path: "wifi.networks.*.proxy_arp",
+    label: "Answer ARP for its devices",
+    description: "The access point answers “who has this address?” for them, so sleeping ones are woken less.",
+    openwrt: "wifi-iface proxy_arp, and the onc-proxy-arp service",
+    explain:
+      "ARP is how devices find each other: a question sent to everyone, which wakes sleeping devices and takes up airtime. With this on, an access point answers for the devices it knows on this SSID, and only questions it cannot answer go out. Worth it with hundreds of devices, or on a busy guest network; a home gains little. Devices on the same access point and band then reach each other through its bridge instead of directly, which may slow large transfers between them. IPv4 only.",
+  },
   { path: "wifi.radios", label: "Radios" },
   { path: "wifi.roaming", label: "Roaming" },
   {

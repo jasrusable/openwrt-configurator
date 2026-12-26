@@ -78,6 +78,7 @@ const ssidOrigin = (i: number): Origin => {
       bridge_isolate: at("isolate_clients"),
       ieee80211r: at("roaming.fast"),
       ft_over_ds: at("roaming.fast"),
+      proxy_arp: at("proxy_arp"),
     },
   };
 };
@@ -130,8 +131,9 @@ export const wifi: Feature = (intent) => {
     packages: [
       {
         when: onRadioDevices,
-        // The full wpad, for 802.11r and WPA3; usteer steers clients between APs.
-        add: ["wpad-mbedtls", "usteer", "luci-app-usteer"],
+        // The full wpad, for 802.11r and WPA3; usteer steers clients between
+        // APs; proxyArp.ts's service listens with ucode-mod-socket.
+        add: ["wpad-mbedtls", "usteer", "luci-app-usteer", "ucode-mod-socket"],
         remove: ["wpad-basic-mbedtls"],
       },
     ],
@@ -203,6 +205,10 @@ export const wifi: Feature = (intent) => {
             // bridge: two isolated ports cannot reach each other, both reach
             // the router's).
             ...(ssid.isolate_clients ? { isolate: true, bridge_isolate: true } : {}),
+            // OpenWrt isolates with it (hostapd asks for that), but turns
+            // hairpin mode on, so devices still reach each other through the
+            // bridge; proxyArp.ts has the addresses it answers for.
+            ...(ssid.proxy_arp ? { proxy_arp: true } : {}),
             // Roaming: neighbour reports (k, filled in by usteer) and
             // transition management (v) let a client pick the next access
             // point itself; fast handover (r) makes the move seamless.

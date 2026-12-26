@@ -208,6 +208,7 @@ A list of your Wi-Fi networks (SSIDs), broadcast by every device with Wi-Fi.
 | `network` | a network's id | **required** | Id of the network its devices join. |
 | `bands` | list of `"2g"`, `"5g"`, `"6g"` | – | Where it is broadcast. Unset, on every band that is on. |
 | `isolate_clients` | `true`, `false` | `false` | Its devices cannot reach each other on the same access point. |
+| `proxy_arp` | `true`, `false` | `false` | Access points answer ARP for its devices, so sleeping ones are woken less. For hundreds of devices or a busy guest network; a home gains little. |
 | `security` | `"wpa2"`, `"wpa2-wpa3"`, `"wpa3"` | `"wpa2"` | `wpa2-wpa3` lets older devices still join. 6 GHz is always WPA3. |
 | `password` | 8–63 characters | **required** | Its password. |
 | `extra_passwords` | list, each 8–63 characters | – | More passwords for it, like one per person. WPA2 only. |

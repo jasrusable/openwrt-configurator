@@ -269,3 +269,43 @@ test("Nudge asks and never disconnects on a router with Wi-Fi too", (t) => {
   const onRouter = getOpenWrtState({ plan: usteer, deviceConfig: usteer.devices[0], deviceSchema: { ...board("friendlyarm,nanopi-r6s", "25.12.6"), radios: board("zyxel,nwa50ax-pro", "25.12.6").radios } });
   t.is(String(option(sections(onRouter as never, "usteer", "usteer")[0], "roam_scan_snr")), "0");
 });
+
+test("proxy ARP is off unless asked for; on, only that SSID has it, an isolated one stays isolated, and the service watches its network's device", (t) => {
+  const intent = sampleIntent();
+  const of = (change: (intent: Intent) => void, hostname = "home-ap-1", model = "zyxel,nwa50ax-pro") => {
+    const changed = structuredClone(intent);
+    change(changed);
+    const state = stateOn(changed, hostname, model);
+    const init = (state.files ?? []).find((f) => f.path === "/etc/init.d/onc-proxy-arp")?.content;
+    return {
+      devices: init && /command \S+ (.*)/.exec(init)![1].split(" "),
+      service: (state.services ?? []).some((s) => s.name === "onc-proxy-arp" && s.running),
+      ssids: sections(state, "wireless", "wifi-iface").filter((s) => option(s, "mode") === "ap"),
+      packages: state.packages.add,
+    };
+  };
+  const on = (s: Options, name: string) => [true, 1, "1"].includes(option(s, name) as never);
+
+  const off = of(() => {});
+  t.true(off.ssids.length > 0 && off.ssids.every((s) => option(s, "proxy_arp") === undefined));
+  t.deepEqual([off.devices, off.service], [undefined, false]);
+  t.true(off.packages.includes("ucode-mod-socket"), "packages follow the hardware, not the setting");
+
+  const vlan = (id: string) => `br-lan.${intent.networks.find((n) => n.id === id)!.vlan ?? 1}`;
+  const [main, guest] = intent.wifi.networks;
+  const guests = of((i) => Object.assign(i.wifi.networks[1], { proxy_arp: true, isolate_clients: true }));
+  const named = (ssid: string) => guests.ssids.filter((s) => option(s, "ssid") === ssid);
+  t.true(named(guest.ssid).length > 0 && named(guest.ssid).every((s) => on(s, "proxy_arp")));
+  t.true(named(main.ssid).every((s) => option(s, "proxy_arp") === undefined), "the others left as they were");
+  // Hairpin mode can come with it: the bridge's own isolation is what keeps guests apart.
+  t.true(named(guest.ssid).every((s) => on(s, "isolate") && on(s, "bridge_isolate")));
+  t.true(guests.service);
+  t.deepEqual(guests.devices, [vlan(guest.network)]);
+
+  const everywhere = (i: Intent) => i.wifi.networks.forEach((w) => (w.proxy_arp = true));
+  t.deepEqual(of(everywhere).devices, [...new Set([vlan(main.network), vlan(guest.network)])]);
+  // An SSID that is off has nothing to answer for; with none on, no service.
+  t.deepEqual(of((i) => { everywhere(i); i.wifi.networks[1].enabled = false; }).devices, [vlan(main.network)]);
+  t.false(of((i) => { everywhere(i); i.wifi.networks.forEach((w) => (w.enabled = false)); }).service);
+  t.false(of(everywhere, "home-router", "friendlyarm,nanopi-r6s").service, "a router with no Wi-Fi");
+});

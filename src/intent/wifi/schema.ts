@@ -27,6 +27,12 @@ const ssidSchema = z
      * access point and band.
      */
     isolate_clients: z.boolean().default(false),
+    /**
+     * Access points answer ARP for its devices, which then need not hear it.
+     * Off: it saves little in a home, and devices on one band then reach
+     * each other through the bridge.
+     */
+    proxy_arp: z.boolean().default(false),
     /** WPA2; WPA2 and WPA3 side by side; or WPA3 only. 6 GHz is always WPA3. */
     security: z.enum(securityModes).default("wpa2"),
     password: wifiPassword,

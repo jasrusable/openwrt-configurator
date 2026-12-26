@@ -80,6 +80,7 @@ const notes: Record<string, { text?: string; value?: string; required?: true }> 
   "wifi.networks.*.enabled": { text: "`false` keeps it in the file without broadcasting it." },
   "wifi.networks.*.bands": { text: "Where it is broadcast. Unset, on every band that is on." },
   "wifi.networks.*.security": { text: "`wpa2-wpa3` lets older devices still join. 6 GHz is always WPA3." },
+  "wifi.networks.*.proxy_arp": { text: "Access points answer ARP for its devices, so sleeping ones are woken less. For hundreds of devices or a busy guest network; a home gains little." },
   "wifi.networks.*.roaming.fast": { text: "Move between access points without a pause (802.11r). Turn it off if an old device can't join." },
   "wifi.networks.*.roaming.assisted": { text: "Tell devices about better access points (802.11k/v)." },
   "wifi.radios.<band>.enabled": { text: "Whether the band is used. 6 GHz needs WPA3." },

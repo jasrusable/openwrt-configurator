@@ -73,6 +73,15 @@ it was checked.
   to its SSID (`intent/patches/wifi-duplicate-broadcasts.ts`). A changed bridge
   option makes netifd take the bridge down and up; the SSIDs stay on air and
   devices connected (25.12.7 in QEMU with mac80211_hwsim).
+- hostapd's `proxy_arp` needs `ap_isolate`, and turns hairpin mode on so
+  devices still reach each other through the bridge; `bridge_isolate` still
+  keeps an isolated SSID's apart, and `multicast_to_unicast 0` on the bridge
+  does not turn hairpin off under it. The kernel answers only from the VLAN
+  device's table, for a device behind a port with `proxyarp_wifi`. hostapd
+  puts DHCP's addresses on the bridge (openwrt#25936, fix pending in #25943),
+  and never sees a DHCP reply sent straight to the device, so
+  `intent/wifi/proxyArp.ts` learns them from the devices' own ARP (25.12.7 in
+  QEMU with mac80211_hwsim).
 - usteer's `roam_scan_snr` is where moves start; `roam_trigger_snr` only
   filters where to (`intent/wifi/roaming.ts`; from source).
 - netifd learns protocol handlers only at start (agent, finalise).

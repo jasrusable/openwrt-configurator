@@ -92,6 +92,7 @@ const plainSettings: [string, unknown[]][] = [
   ["networks.*.access.via", [undefined, "wan", "wanb", "tun1"]],
   ["wifi.networks.*.enabled", [true, false]],
   ["wifi.networks.*.bands", [undefined, ["2g"], ["5g"], ["2g", "5g"]]],
+  ["wifi.networks.*.proxy_arp", [true, false]],
   ["firewall.port_forwards.*.enabled", [true, false]],
   ["dns.rebind_protection", [true, false]],
   ["hardware.*.uplink", ["cable", "mesh"]],

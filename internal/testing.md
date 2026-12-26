@@ -45,6 +45,12 @@ prose:
   load service on a real ucode and procd, with hostapd and the driver's
   counters faked: its sums, and that it is back after a crash and gone on a
   stop.
+- **Proxy ARP:** `scripts/proxy-arp-test.sh` (CI too) runs the address
+  service on a real ucode, procd and kernel bridge, its Wi-Fi interfaces
+  veth pairs named like them: who is answered for, who still hears the
+  question, takeovers, a crash and a network restart. Guests staying apart,
+  roaming and hostapd's own part need radios: checked by hand in QEMU with
+  mac80211_hwsim (2026-12-26, 25.12.7).
 - **Releases and boards:** `patchReleases.test.ts` applies every patch
   through the engine on each side of its release range;
   `swconfigLayout.test.ts` checks a swconfig router's layout against
