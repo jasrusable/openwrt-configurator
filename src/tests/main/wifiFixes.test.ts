@@ -64,6 +64,21 @@ test("BSS Load is the app's own only where mt76#1135 was seen, hostapd's then of
   t.true(other.every((s) => option(s, "max_inactivity") === undefined), "OpenWrt's own inactivity check (it polls before dropping)");
 });
 
+test("what one Wi-Fi device broadcasts is passed on once: hairpin mode off on every bridge of a device with Wi-Fi, and nowhere else", (t) => {
+  const intent = sampleIntent();
+  const bridges = (state: ReturnType<typeof stateOn>) => sections(state, "network", "device").filter((s) => option(s, "type") === "bridge");
+  const off = (s: Options) => [false, 0, "0"].includes(option(s, "multicast_to_unicast") as never);
+  // One bridge on a DSA board, one a network on a swconfig one.
+  for (const model of ["zyxel,nwa50ax-pro", "tplink,archer-c50-v4"]) {
+    const found = bridges(stateOn(intent, "home-ap-1", model));
+    t.true(found.length > 0 && found.every(off), model);
+  }
+  const router = sections(stateOn(intent, "home-router", "friendlyarm,nanopi-r6s"), "network", "device");
+  t.true(router.length > 0 && router.every((s) => option(s, "multicast_to_unicast") === undefined), "no Wi-Fi, nothing to fix");
+  intent.system.patches = { off: ["wifi-duplicate-broadcasts"] };
+  t.true(bridges(stateOn(intent, "home-ap-1", "zyxel,nwa50ax-pro")).every((s) => option(s, "multicast_to_unicast") === undefined), "turned off: as OpenWrt has it");
+});
+
 test("Nudge on an older usteer never triggers a move-then-disconnect", (t) => {
   const intent = sampleIntent();
   intent.wifi.roaming.steering = "nudge";

@@ -430,6 +430,7 @@ const reasons: Record<string, string> = {
   "miniupnpd-firewall-reload": "A firewall reload closes ports opened by UPnP, and they never come back.",
   "nlbwmon-rmem": "With thousands of connections, the traffic counter's buffer overflows and counts nothing.",
   "https-dns-proxy-line-restart": "Encrypted DNS can stay down for a minute or more after the internet comes back.",
+  "wifi-duplicate-broadcasts": "What one Wi-Fi device broadcasts (looking for printers, speakers) reaches the others on its Wi-Fi twice.",
 };
 
 export const fixesPage = () => {

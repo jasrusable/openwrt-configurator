@@ -17,6 +17,7 @@ import { nwa50axEeeOff } from "./nwa50ax-eee-off";
 import { wpadSwapRestart } from "./wpad-swap-restart";
 import { nlbwmonRmem } from "./nlbwmon-rmem";
 import { httpsDnsProxyLineRestart } from "./https-dns-proxy-line-restart";
+import { wifiDuplicateBroadcasts } from "./wifi-duplicate-broadcasts";
 
 export const patches = [
   r6sPacketSteering,
@@ -31,6 +32,7 @@ export const patches = [
   miniupnpdFirewallReload,
   nlbwmonRmem,
   httpsDnsProxyLineRestart,
+  wifiDuplicateBroadcasts,
 ];
 
 /** A fix turned off must be one, and not one whose absence breaks something silently. */

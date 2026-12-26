@@ -67,6 +67,12 @@ it was checked.
   first hears it, so a reload from 3 to 1 still disconnects those connected
   and a restart does not (`intent/wifi/compile.ts`; 2026.12.16 in a 25.12.6
   container with hostapd faked).
+- An access point interface's bridge port gets `multicast_to_unicast` from
+  netifd with nothing set, and hairpin mode with it, while hostapd keeps
+  `ap_isolate=0`: mac80211 and the bridge both forward a device's broadcasts
+  to its SSID (`intent/patches/wifi-duplicate-broadcasts.ts`). A changed bridge
+  option makes netifd take the bridge down and up; the SSIDs stay on air and
+  devices connected (25.12.7 in QEMU with mac80211_hwsim).
 - usteer's `roam_scan_snr` is where moves start; `roam_trigger_snr` only
   filters where to (`intent/wifi/roaming.ts`; from source).
 - netifd learns protocol handlers only at start (agent, finalise).

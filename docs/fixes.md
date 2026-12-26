@@ -20,5 +20,6 @@ To turn an optional one off, add its id to [`system.patches.off`](configuration.
 | **UPnP mappings restored after firewall reloads**<br>`miniupnpd-firewall-reload` | A firewall reload closes ports opened by UPnP, and they never come back. | on routers | yes | [link](https://github.com/openwrt/packages/pull/30506) |
 | **Traffic counting kept working on a busy network**<br>`nlbwmon-rmem` | With thousands of connections, the traffic counter's buffer overflows and counts nothing. | on routers | yes | [link](https://github.com/jow-/nlbwmon) |
 | **https-dns-proxy restarted when an internet line comes up**<br>`https-dns-proxy-line-restart` | Encrypted DNS can stay down for a minute or more after the internet comes back. | on routers | no | [link](https://github.com/openwrt/packages/blob/master/net/https-dns-proxy/files/etc/init.d/https-dns-proxy) |
+| **Broadcasts between Wi-Fi devices sent once, not twice**<br>`wifi-duplicate-broadcasts` | What one Wi-Fi device broadcasts (looking for printers, speakers) reaches the others on its Wi-Fi twice. | where it has Wi-Fi, from OpenWrt 25.12.0 | yes | [link](https://github.com/openwrt/openwrt/pull/26613) |
 
 Each fix's full reasoning, references and what will let it go are in [`src/intent/patches/`](../src/intent/patches/).
