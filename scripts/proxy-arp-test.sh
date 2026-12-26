@@ -6,12 +6,14 @@
 #   - a device's address is learnt from the first question it asks, and the
 #     access point then answers for it: the device no longer hears it;
 #   - only for its own Wi-Fi's devices, on their network's VLAN;
-#   - never with a claim to an address another device holds, wired or not,
-#     until that one leaves; nor with one naming a device other than its sender;
-#   - never for the router's address, whoever claims it, nor another network's,
-#     and only a few a device, also as the kernel's own table has them;
-#   - forgotten when it leaves;
-#   - back after a crash and a network restart.
+#   - an address two devices claim, wired or not: with neither, until one
+#     leaves; nor with a claim naming a device other than its sender;
+#   - never for the router's address, whoever claims it, nor another network's;
+#   - only the last address a device named, so its old one is free for the next;
+#   - forgotten when it leaves, not when it only changes band;
+#   - a flood of ARP holds nothing else up;
+#   - back after a crash and a network restart, and kept over an apply that
+#     changes nothing here.
 # And the Wi-Fi port flags (src/intent/patches/wifi-port-flags.ts), from a
 # faked status: each combination of settings, on the same bridge ports.
 #
@@ -52,7 +54,8 @@ docker run --rm ${platform:+--platform "$platform"} -v "$work/apk:/out" "$image"
   sh -c 'mkdir -p /var/lock; apk update >/dev/null 2>&1; apk fetch -R ucode-mod-socket ucode-mod-rtnl ip-full ip-bridge tcpdump-mini iputils-arping -o /out >/dev/null 2>&1' >/dev/null 2>&1
 ls "$work/apk"/ucode-mod-socket-*.apk >/dev/null
 
-# The two events the service asks nl80211 for: a file's MAC has joined or left.
+# The two events the service asks nl80211 for: a file's MAC has joined or left
+# (the interface after it, or the one its MAC is on).
 cat >"$work/t/nl80211.uc" <<'UC'
 import { readfile, unlink } from "fs";
 import * as uloop from "uloop";
@@ -61,10 +64,10 @@ export { c as "const" };
 export function listener(heard, commands) {
 	return uloop.interval(200, () => {
 		for (let cmd, path in { "19": "/tmp/joined", "20": "/tmp/left" }) {
-			const mac = trim(readfile(path) ?? "");
-			if (mac == "" || index(commands, +cmd) < 0) continue;
+			const said = split(trim(readfile(path) ?? ""), " "), mac = said[0], dev = said[1];
+			if (!length(mac) || index(commands, +cmd) < 0) continue;
 			unlink(path);
-			heard({ cmd: +cmd, msg: { mac } });
+			heard({ cmd: +cmd, msg: { mac, dev: dev ?? (substr(mac, -1) == "1" ? "phy0-ap0" : "phy1-ap0") } });
 		}
 	});
 };
@@ -133,10 +136,14 @@ same "answered from the cable, the device not asked" "$a heard:0" "$(on_device '
 same "answered from the other band, the device not asked" "$b heard:0" "$(on_device 'ask a b 10.20.0.2')"
 same "a wired device is still asked" "$wired heard:some" "$(on_device 'ask a wired 10.20.0.3')"
 same "an address nobody has still goes out" "nobody heard:some" "$(on_device 'ask wired a 10.20.0.77')"
+on_device "echo '$a phy1-ap0' > /tmp/left; sleep 1"
+same "gone from one band, as it is on the other: still known" "$a heard:0" "$(on_device 'ask wired a 10.20.0.1')"
 on_device 'say b 10.20.0.1'
-same "another device claims its address: not answered with" "" "$(on_device 'at 10.20.0.1 | grep -v 02:00:00:00:00:01')"
+same "another device claims its address: answered with neither" "" "$(on_device 'at 10.20.0.1')"
 on_device 'say a 10.20.0.1'
-same "and its own is again, once it speaks" "$a" "$(on_device 'at 10.20.0.1')"
+same "nor once its own speaks again: the question goes out" "$a heard:some" "$(on_device 'ask wired a 10.20.0.1')"
+on_device "echo $b > /tmp/left; sleep 1; say a 10.20.0.1"
+same "the other left: its own is given again" "$a heard:0" "$(on_device 'ask wired a 10.20.0.1')"
 on_device "echo $a > /tmp/left; sleep 1; say b 10.20.0.1"
 same "it left: the new holder's is given" "$b heard:0" "$(on_device 'nx a ip addr del 10.20.0.1/24 dev eth0; nx b ip addr add 10.20.0.1/32 dev eth0; ask wired a 10.20.0.1')"
 on_device 'nx b ip addr del 10.20.0.1/32 dev eth0'
@@ -153,8 +160,21 @@ same "the router's address left by a device yet to join: dropped as it joins" ""
 claim='nx b ip addr add $n/32 dev eth0; nx b arping -b -c 1 -w 1 -s $n -I eth0 10.20.0.3 >/dev/null; nx b ip addr del $n/32 dev eth0'
 on_device "n=10.99.0.5; $claim"
 same "another network's address: not learnt" "" "$(on_device 'table | tr " " "\n" | grep "^10.99" || true')"
-on_device "echo $b > /tmp/left; sleep 1; for i in 40 41 42 43 44 45 46 47 48 49; do say b 10.20.0.\$i; done"
-same "a device claiming many: a few learnt, the kernel's own dropped" 8 "$(on_device "table | tr ' ' '\\n' | grep -c $b")"
+on_device "for i in 40 41 42 43; do say b 10.20.0.\$i; done"
+same "a device naming many: the last only, the kernel's own dropped" "10.20.0.43=$b" "$(on_device "table | tr ' ' '\\n' | grep $b")"
+same "its old address is free for the next, asking first as DHCP clients do" free "$(on_device 'nx wired arping -D -c 2 -w 2 -I eth0 10.20.0.42 >/dev/null && echo free || echo taken')"
+# As fast as it can, from one device; meanwhile another leaves.
+on_device 'say a 10.20.0.9; cat > /tmp/flood.uc <<"UC"
+import * as socket from "socket";
+const s = socket.create(socket.AF_PACKET, socket.SOCK_RAW), me = "\x02\x00\x00\x00\x00\x02";
+s.bind({ family: socket.AF_PACKET, protocol: 0x0806, interface: "eth0", address: "00:00:00:00:00:00" });
+const end = time() + 8;
+for (let n = 0; time() < end; n++) {
+	const ip = "\x0a\x14\x00" + chr(100 + n % 100);
+	s.send("\xff\xff\xff\xff\xff\xff" + me + "\x08\x06\x00\x01\x08\x00\x06\x04\x00\x01" + me + ip + "\x00\x00\x00\x00\x00\x00" + ip);
+}
+UC'
+same "in a flood of ARP, another leaving is noticed" noticed "$(on_device "nx b ucode /tmp/flood.uc & sleep 2; echo $a > /tmp/left; sleep 3; [ -e /tmp/left ] && echo missed || echo noticed; wait")"
 on_device "echo $b > /tmp/left; sleep 1; nx a ip addr del 10.20.0.9/24 dev eth0; ip neigh flush dev br-test.20 lladdr $a 2>/dev/null; for n in \$(table); do case \$n in *$a) ip neigh del \${n%%=*} dev br-test.20 ;; esac; done"
 same "forgotten once it left" "" "$(on_device table)"
 
@@ -166,6 +186,12 @@ if [ -n "$after" ] && [ "$after" != "$before" ]; then pass "back after a crash";
 same "and learning" "10.20.0.2=$b" "$(on_device table)"
 on_device 'ip link del br-test; sleep 1; make_bridge; sleep 7; nx b arping -b -c 1 -w 1 -I eth0 10.20.0.3 >/dev/null; sleep 1; true'
 same "and after its network was made anew" "10.20.0.2=$b" "$(on_device table)"
+
+on_device '/etc/init.d/onc-proxy-arp start; sleep 1'
+same "an apply that changes nothing here: kept as it was" "10.20.0.2=$b" "$(on_device table)"
+before=$(on_device service_pid)
+on_device 'echo "// changed" >> /usr/libexec/onc/proxy-arp; /etc/init.d/onc-proxy-arp start; sleep 2'
+if [ "$(on_device service_pid)" != "$before" ]; then pass "a changed script: started again"; else fail "a changed script: still the old one"; fi
 
 echo "the Wi-Fi port flags"
 # As network.wireless status has them; the password is one a shell could trip on.

@@ -48,8 +48,9 @@ prose:
 - **Proxy ARP:** `scripts/proxy-arp-test.sh` (CI too) runs the address
   service on a real ucode, procd and kernel bridge, its Wi-Fi interfaces
   veth pairs named like them: who is answered for, who still hears the
-  question, false claims, a crash and a network restart; and the script that
-  sets the Wi-Fi's port flags (`wifi-port-flags`), from a faked status. Guests staying apart,
+  question, false claims, an address given up, a band change, a flood, a
+  crash and a network restart; and the script that sets the Wi-Fi's port
+  flags (`wifi-port-flags`), from a faked status. Guests staying apart,
   roaming and hostapd's own part need radios: checked by hand in QEMU with
   mac80211_hwsim (2026-12-26, 25.12.7).
 - **Releases and boards:** `patchReleases.test.ts` applies every patch
