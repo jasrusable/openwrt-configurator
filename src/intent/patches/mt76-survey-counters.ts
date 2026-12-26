@@ -89,8 +89,9 @@ export const mt76SurveyCounters: Patch = {
   ],
   added: "2026-10-13",
   verified:
-    "the user's NWA50AX Pro on 25.12.7, 2026-12-26, its 5 GHz totals broken: 7-10% idle and 78% under a download, read from " +
-    "the beacons by a Windows client; back after a Wi-Fi restart, gone on a stop (at 10 s a reading). scripts/bss-load-test.sh",
+    "the user's NWA50AX Pro on 25.12.7, 2026-12-26, its 5 GHz totals broken: 4% idle, 80% under a download, 61-67% under an upload, " +
+    "read from the beacons by a Windows client; 10 minutes with no bad reading, lost ping or driver message; back after a " +
+    "Wi-Fi restart, gone on a stop. scripts/bss-load-test.sh",
   dropWhen: "an OpenWrt release carries the fix for mt76#1135, or a hostapd that judges the change and not the totals",
   // Seen on this model; other mt7915/mt7981 boards likely share it (the
   // driver's), added as they are confirmed.
