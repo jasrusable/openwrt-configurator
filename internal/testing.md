@@ -41,6 +41,10 @@ prose:
   log lines (recorded with `RECORD=1` into
   `src/tests/helpers/status/mwan3-failover.txt`, read by `mwan3Log.test.ts`)
   and the IPv6-follows-the-line hook taking `wan6` down and back.
+- **BSS Load:** `scripts/bss-load-test.sh` (CI too) runs the NWA50AX Pro's
+  load service on a real ucode and procd, with hostapd and the driver's
+  counters faked: its sums, and that it is back after a crash and gone on a
+  stop.
 - **Releases and boards:** `patchReleases.test.ts` applies every patch
   through the engine on each side of its release range;
   `swconfigLayout.test.ts` checks a swconfig router's layout against

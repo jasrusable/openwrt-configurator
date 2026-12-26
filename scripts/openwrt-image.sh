@@ -1,4 +1,4 @@
-# Sourced by the Docker tests (rig-test.sh, mwan3-test.sh): which OpenWrt
+# Sourced by the Docker tests (rig-test.sh, mwan3-test.sh, bss-load-test.sh): which OpenWrt
 # image to boot, and how. Sets version, image, platform (for docker run),
 # pull_platform and node_platform, and pulls the image if it is not here.
 #

@@ -49,8 +49,14 @@ test("fast roaming is held off on 25.12 with WPA3 (the FT key race), kept with W
   t.notRegex(explainFor(["wifi", "networks", "1", "roaming", "fast"], intent) ?? "", /Held off/);
 });
 
-test("BSS Load is off only where mt76#1135 was seen; elsewhere OpenWrt's default", (t) => {
+test("BSS Load is the app's own only where mt76#1135 was seen, hostapd's then off; elsewhere OpenWrt's default", (t) => {
   const intent = sampleIntent();
+  const ours = (model: string) => {
+    const state = stateOn(intent, "home-ap-1", model);
+    return [...(state.files ?? []).map((f) => f.path), ...(state.services ?? []).map((s) => s.name)].filter((x) => /bss-load/.test(x)).sort();
+  };
+  t.deepEqual(ours("zyxel,nwa50ax-pro"), ["/etc/init.d/onc-bss-load", "/usr/libexec/onc/bss-load", "onc-bss-load"]);
+  t.deepEqual(ours("tplink,archer-c50-v4"), []);
   const zyxel = sections(stateOn(intent, "home-ap-1", "zyxel,nwa50ax-pro"), "wireless", "wifi-iface");
   t.true(zyxel.every((s) => String(option(s, "bss_load_update_period")) === "0" && String(option(s, "chan_util_avg_period")) === "0"));
   const other = sections(stateOn(intent, "home-ap-1", "tplink,archer-c50-v4"), "wireless", "wifi-iface");

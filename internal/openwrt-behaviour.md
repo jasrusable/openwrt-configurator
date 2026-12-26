@@ -90,7 +90,10 @@ it was checked.
   has them right (`status/device/wifi.ts`). rpcd's `iwinfo survey` has no
   in-use flag: the radio's own frequency says which (same, and the survey
   action); mt76 wraps its busy counter and counts on (`status/history.ts`
-  `airtimeOf`).
+  `airtimeOf`): the change between two readings holds, checked against known
+  traffic (25.12.7). hostapd wants the totals plausible, so its BSS Load
+  freezes; emptying `set_vendor_elements` leaves the old beacon on air until
+  `update_beacon` (`patches/mt76-survey-counters.ts`).
 - 25.12.6: base-files' `14_network-generate-duid` runs on each flash's first
   boot and writes a random DUID where none is set, which netifd then sends as
   the DHCP client-id: a new lease, a new address (`sendclientid`,

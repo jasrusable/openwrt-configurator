@@ -92,7 +92,7 @@ test("the apply diff says which changes come from a fix, worked out from what th
   });
   const fastRoaming = diff.config.filter((c) => c.key.endsWith(".ieee80211r"));
   t.true(fastRoaming.some((c) => c.after === "'0'" && c.fix === "Fast roaming held off with WPA3 on OpenWrt 25.12"), "the held-off line says which fix");
-  t.true(diff.config.some((c) => c.key.endsWith(".bss_load_update_period") && c.fix === "Channel load not advertised on the NWA50AX Pro"));
+  t.true(diff.config.some((c) => c.key.endsWith(".bss_load_update_period") && c.fix === "Channel load advertised correctly on the NWA50AX Pro"));
   t.true(diff.files.some((f) => f.fix === "Energy Efficient Ethernet off on the NWA50AX Pro's port"));
   t.is(diff.packages.fixes?.["ethtool-full"], "Energy Efficient Ethernet off on the NWA50AX Pro's port");
   t.true(diff.config.filter((c) => c.key.endsWith(".ssid")).every((c) => !c.fix), "what the settings make has no fix");

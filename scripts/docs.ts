@@ -422,7 +422,7 @@ const reasons: Record<string, string> = {
   "odhcpd-ra-restart": "The IPv6 announcer can start too early and go silent, so devices lose IPv6.",
   "ubihealthd-config": "The flash health monitor's settings are only written at first boot, so an apply would lose them.",
   "leases-to-ram": "Moves leases from where older setups kept them, without losing devices' names.",
-  "mt76-survey-counters": "The radio's load counters break after some days, and devices then move to the slower band.",
+  "mt76-survey-counters": "The radio's load counters break after some days: devices are told the fast band is full, and move to the slower one.",
   "ft-key-race": "Devices can fail to roam when fast roaming and WPA3 are both on.",
   "usteer-nudge-requests": "The steering service disconnects devices that were only meant to be asked to move.",
   "nwa50ax-eee-off": "The 2.5G port drops its link now and then with Energy Efficient Ethernet on.",

@@ -530,6 +530,8 @@ test("patches apply only where they say: by model, by role", (t) => {
   t.deepEqual(files("home-ap-1", "zyxel,nwa50ax-pro"), [
     "/etc/hotplug.d/net/20-aql",
     "/usr/libexec/onc/ubihealthd-config",
+    "/usr/libexec/onc/bss-load",
+    "/etc/init.d/onc-bss-load",
     "/etc/hotplug.d/net/30-onc-eee-off",
   ]);
   t.deepEqual(
