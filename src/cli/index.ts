@@ -38,7 +38,7 @@ export const main = async ({
     {
       name: "openwrt-configurator",
       description: "OpenWrt Configurator",
-      version: "0.1.9",
+      version: "0.1.10",
       // In the order help lists them.
       commands: [
         provisionCommand,

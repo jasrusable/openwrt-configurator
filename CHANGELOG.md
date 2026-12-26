@@ -8,6 +8,8 @@ Updating changes nothing on your devices until you apply.
 
 ## Unreleased
 
+## 0.1.10 - 2026-12-26
+
 ### Fixed
 
 - **Steering on Nudge did nothing on OpenWrt 25.12.** A device whose signal fades is now asked to move to a better access point, and never disconnected, where the access point's steering service (usteer) is new enough: any set up, or its firmware upgraded, since 18 December 2026. An older one still only shares neighbour lists until its firmware is upgraded
