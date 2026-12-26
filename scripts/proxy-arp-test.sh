@@ -14,8 +14,9 @@
 #   - a flood of ARP holds nothing else up;
 #   - back after a crash and a network restart, and kept over an apply that
 #     changes nothing here.
-# And the Wi-Fi port flags (src/intent/patches/wifi-port-flags.ts), from a
-# faked status: each combination of settings, on the same bridge ports.
+# And the fix of the Wi-Fi's bridge ports (src/intent/patches/wifi-ports.ts),
+# with a faked netifd: the flags for each combination of settings, and a port
+# left in its old network taken out and set up again, once, no other touched.
 #
 # Needs docker (privileged containers) and `npm ci` done.
 # Usage: [ONC_RIG_VERSION=...] scripts/proxy-arp-test.sh
@@ -41,9 +42,9 @@ mkdir -p "$work/t" "$work/apk"
 (cd "$root" && npx ts-node --transpile-only -e '
   const { proxyArp } = require("./src/intent/wifi/proxyArp");
   const { intentSchema } = require("./src/intent/schema");
-  const { wifiPortFlagsScript } = require("./src/intent/patches/wifi-port-flags");
+  const { wifiPortsScript } = require("./src/intent/patches/wifi-ports");
   const { writeFileSync } = require("fs");
-  writeFileSync(process.argv[1] + "/wifi-port-flags", wifiPortFlagsScript);
+  writeFileSync(process.argv[1] + "/wifi-ports", wifiPortsScript);
   const intent = intentSchema.parse(require("./sampleConfigs/intent.json"));
   const { files } = proxyArp({ ...intent, wifi: { ...intent.wifi, networks: intent.wifi.networks.map((ssid) => ({ ...ssid, proxy_arp: true })) } });
   // This bridge and its VLAN, for the sample networks'"'"' devices.
@@ -72,6 +73,20 @@ export function listener(heard, commands) {
 	});
 };
 UC
+# netifd, as the port fix sees it: "main" is VLAN 20 of the bridge, "own" a
+# bridge of its own, "down" has no device. What it is asked to do is noted.
+cat >"$work/t/fake-ubus" <<'SH'
+#!/bin/sh
+case "$*" in
+	"call network.wireless status") cat /tmp/status;;
+	"call network.interface.main status") echo '{"device":"br-test.20"}';;
+	"call network.interface.own status") echo '{"device":"br-own"}';;
+	"call network.interface."*" status") echo '{}';;
+	"list network.interface.*") printf 'network.interface.main\nnetwork.interface.own\n';;
+	*" remove_device "*) echo "$2 $(printf %s "$4" | jsonfilter -e '@.name')" >> /tmp/asked;;
+	"call network.wireless reconf {}") echo reconf >> /tmp/asked;;
+esac
+SH
 cat >"$work/t/lib.sh" <<'SH'
 nx() { ip netns exec "$@"; }
 table() { ip -4 neigh show dev br-test.20 | sed -n 's/^\([0-9.]*\) lladdr \([0-9a-f:]*\) .*/\1=\2/p' | sort | tr '\n' ' ' | sed 's/ $//'; }
@@ -193,15 +208,15 @@ before=$(on_device service_pid)
 on_device 'echo "// changed" >> /usr/libexec/onc/proxy-arp; /etc/init.d/onc-proxy-arp start; sleep 2'
 if [ "$(on_device service_pid)" != "$before" ]; then pass "a changed script: started again"; else fail "a changed script: still the old one"; fi
 
-echo "the Wi-Fi port flags"
+echo "the Wi-Fi's bridge ports"
 # As network.wireless status has them; the password is one a shell could trip on.
 # The flags read: answers for its devices, hairpin mode, isolated.
-on_device 'cp /root/t/wifi-port-flags /tmp/; chmod 755 /tmp/wifi-port-flags; mkdir -p /tmp/fake; printf "#!/bin/sh\ncat /tmp/status\n" > /tmp/fake/ubus; chmod 755 /tmp/fake/ubus'
+on_device 'cp /root/t/wifi-ports /tmp/; chmod 755 /tmp/wifi-ports; mkdir -p /tmp/fake; cp /root/t/fake-ubus /tmp/fake/ubus; chmod 755 /tmp/fake/ubus'
 set_flags() {
   on_device "cat > /tmp/status <<'J'
 {\"radio0\":{\"interfaces\":[{\"ifname\":\"phy0-ap0\",\"config\":{\"mode\":\"ap\",\"key\":\"a\\\\n\\\"b \$(x) %s\"$1}},{\"config\":{\"mode\":\"ap\"}}]},\"radio1\":{\"interfaces\":[{\"ifname\":\"phy1-ap0\",\"config\":{\"mode\":\"ap\"}},{\"ifname\":\"lan9\",\"config\":{\"mode\":\"sta\",\"bridge_isolate\":true}}]}}
 J
-PATH=/tmp/fake:\$PATH /tmp/wifi-port-flags; flags; cat /sys/class/net/lan9/brport/isolated"
+PATH=/tmp/fake:\$PATH /tmp/wifi-ports; flags; cat /sys/class/net/lan9/brport/isolated"
 }
 same "proxy ARP on for one SSID" "110 000 0" "$(set_flags ',"proxy_arp":true')"
 same "and off again" "000 000 0" "$(set_flags '')"
@@ -209,6 +224,21 @@ same "isolated" "001 000 0" "$(set_flags ',"isolate":true,"bridge_isolate":true'
 same "isolated, with proxy ARP" "101 000 0" "$(set_flags ',"proxy_arp":true,"isolate":true,"bridge_isolate":true')"
 on_device 'echo 1 > /sys/class/net/phy0-ap0/brport/multicast_to_unicast'
 same "hairpin mode kept where netifd wants it" "010 000 0" "$(set_flags '')"
+
+asked() { on_device ": > /tmp/asked; $1 PATH=/tmp/fake:\$PATH /tmp/wifi-ports; tr '\n' ',' < /tmp/asked"; }
+in_network() { on_device "echo '{\"radio0\":{\"interfaces\":[{\"ifname\":\"phy0-ap0\",\"config\":{\"mode\":\"ap\",\"network\":[\"$1\"]}},{\"ifname\":\"phy1-ap0\",\"config\":{\"mode\":\"ap\",\"network\":[\"main\"]}}]}}' > /tmp/status"; }
+moved="network.interface.main phy0-ap0,network.interface.own phy0-ap0,reconf,"
+in_network main
+same "a port in its own network only: left alone" "" "$(asked '')"
+same "one still in its old VLAN: taken out, and set up again" "$moved" "$(asked 'bridge vlan add dev phy0-ap0 vid 30 untagged;')"
+same "still there after that: not again and again" "" "$(asked '')"
+same "put right" "" "$(asked 'bridge vlan del dev phy0-ap0 vid 30;')"
+same "and the next time: taken out again" "$moved" "$(asked 'bridge vlan add dev phy0-ap0 vid 30 untagged;')"
+on_device 'bridge vlan del dev phy0-ap0 vid 30; ip link add br-own type bridge'
+in_network own
+same "moved to a network with a bridge of its own" "$moved" "$(asked 'rm -f /tmp/onc-wifi-ports.tried;')"
+in_network down
+same "a network that is down: left alone" "" "$(asked 'rm -f /tmp/onc-wifi-ports.tried;')"
 
 if [ "$failures" != 0 ]; then
   echo "$failures failed"

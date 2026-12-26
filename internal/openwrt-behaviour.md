@@ -85,9 +85,13 @@ it was checked.
 - A Wi-Fi setting changed by a reload is applied in place for a radio's first
   SSID (hostapd's `Reload config for bss`), and netifd then leaves its bridge
   port's flags (`isolated`, `hairpin_mode`, `proxyarp_wifi`) as they were
-  until a Wi-Fi restart (openwrt#27095): `intent/patches/wifi-port-flags.ts`
-  sets them on netifd's `netifd.wireless.done` event, which comes after every
-  setup. Test a Wi-Fi setting with `reload_config`, as an apply does, not only
+  until a Wi-Fi restart (openwrt#27095). An SSID moved to another network
+  keeps its old VLAN as well as the new one, untagged both, so it hears the
+  old one and can send into it. `intent/patches/wifi-ports.ts` puts both right
+  on netifd's `netifd.wireless.done` event, which comes after every setup. The
+  old VLAN goes by netifd's own means only (`remove_device`, then
+  `network.wireless reconf`): deleted from the kernel alone, the port is left
+  in the wrong one after a move back. Test a Wi-Fi setting with `reload_config`, as an apply does, not only
   with `wifi down; wifi up` (25.12.7 in QEMU with mac80211_hwsim).
 - hostapd keeps the bridge it first saw: once that is made anew under a kept
   SSID, `proxy_arp` logs `ndisc_snoop: Adding ip neigh failed: -31` until a

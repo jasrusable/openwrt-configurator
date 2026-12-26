@@ -28,7 +28,7 @@ The contracts to know before changing the apply path (`src/apply/`,
 |---|---|
 | `/etc/config` | Yes, snapshotted and restored whole |
 | Managed files that existed / this run created | Restored / deleted |
-| The Wi-Fi's live state | Yes: restarted (`wifi up`) where its config had changed, as a reload keeps a bridge port's flags (openwrt#27095); else reloaded |
+| The Wi-Fi's live state | Yes: restarted (`wifi up`) where its config had changed, as a reload keeps a bridge port's flags and old VLAN (openwrt#27095), and the fix for that may be what is rolled back; else reloaded |
 | Packages installed / removed by this run | Removed / reinstalled offline from staged files (a removal that cannot be staged is refused) |
 | Services enabled at boot, running or not | Yes, `/etc/rc.d` and the running set restored |
 | A restart inside the window | Config, managed files and boot links, from a boot-time copy and `onc-rollback` (START=11); not packages (staged in `/tmp`) |

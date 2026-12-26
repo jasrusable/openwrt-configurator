@@ -14,12 +14,13 @@ Updating changes nothing on your devices until you apply.
 
 ### Fixed
 
+- **A Wi-Fi network moved to another network, such as from Main to Guest, was in both until the access point restarted.** Its devices could still hear the old network, and one that set out to could send into it. An OpenWrt bug; the old network is now left with the apply, and devices stay connected. If you moved one without a restart since, applying this version puts it right
 - **Isolate clients, turned on for a Wi-Fi network already in use, did not keep all its devices apart until the access point restarted.** Those on one band could still reach those on the other, and other isolated networks on the same VLAN. An OpenWrt bug; it now takes effect with the apply. If you turned it on without a restart since, applying this version puts it right
 - Changed Wi-Fi settings that were rolled back could leave devices kept apart until the access point restarted. A rollback of them now restarts its Wi-Fi
 
 ### On your devices
 
-- Each device with Wi-Fi gets one more small package, `ucode-mod-socket`, and a small script that runs after each Wi-Fi change, `onc-wifi-port-flags`. With the new setting on, also a small service, `onc-proxy-arp`, and its Wi-Fi restarts once when you apply it
+- Each device with Wi-Fi gets one more small package, `ucode-mod-socket`, and a small script that runs after each Wi-Fi change, `onc-wifi-ports`. With the new setting on, also a small service, `onc-proxy-arp`, and its Wi-Fi restarts once when you apply it
 
 ## 0.1.10 - 2026-12-26
 
