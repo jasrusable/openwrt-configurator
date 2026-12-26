@@ -17,23 +17,25 @@ const service = "onc-wifi-ports";
  *   setup, it has no flags.)
  *
  * That setup ends in the same event, so this runs again: a port still wrong
- * by then is left, never taken out over and over.
+ * by then is left, never taken out over and over; another move of it is tried.
  * The status holds Wi-Fi passwords: piped, never an argument.
  */
 export const wifiPortsScript = `#!/bin/sh
 tried=/tmp/onc-wifi-ports.tried
 vlans() { ucode -l rtnl -e '
 	for (let l in rtnl.request(rtnl.const.RTM_GETLINK, rtnl.const.NLM_F_DUMP, { family: 7, ext_mask: 2 }) ?? [])
-		if ((l.dev ?? l.ifname) == ARGV[0]) print(length(l.af_spec?.bridge?.bridge_vlan_info ?? []));' "$1"; }
-# In its network's bridge, and in no VLAN but that network's. One that cannot
-# be told is left alone.
+		if ((l.dev ?? l.ifname) == ARGV[0]) print(join(" ", map(l.af_spec?.bridge?.bridge_vlan_info ?? [], (v) => v.vid)));' "$1"; }
+# In its network's bridge, and in that network's VLAN alone. One that cannot be
+# told is left alone, and said.
 in_place() {
 	device=$(ubus call "network.interface.$2" status 2> /dev/null | jsonfilter -e '@.device')
 	[ -n "$device" ] || return 0
 	if [ -d "/sys/class/net/$device/bridge" ]; then
 		[ "$(basename "$(readlink "/sys/class/net/$1/master")")" = "$device" ]
 	else
-		! [ "$(vlans "$1")" -gt 1 ] 2> /dev/null
+		has=$(vlans "$1")
+		[ -n "$has" ] || { logger -t onc-wifi-ports "cannot read the VLANs of $1"; return 0; }
+		[ "$has" = "\${device##*.}" ]
 	fi
 }
 
@@ -51,13 +53,14 @@ wrong=$(ubus call network.wireless status | jsonfilter -e '@.*.interfaces[@.conf
 	flag proxyarp_wifi "$answers"
 	flag hairpin_mode "$hairpin"
 	flag isolated "$isolated"
-	in_place "$name" "$(get 'config.network[0]')" || echo "$name"
+	network=$(get 'config.network[0]')
+	in_place "$name" "$network" || echo "$name $network"
 done)
 
 [ -n "$wrong" ] || { rm -f "$tried"; exit 0; }
 [ "$wrong" != "$(cat "$tried" 2> /dev/null)" ] || { logger -t onc-wifi-ports "still in another network: $wrong"; exit 0; }
 echo "$wrong" > "$tried"
-for name in $wrong; do
+echo "$wrong" | while read -r name _; do
 	for network in $(ubus list 'network.interface.*'); do
 		ubus call "$network" remove_device "{\\"name\\":\\"$name\\",\\"link-ext\\":true}" 2> /dev/null
 	done

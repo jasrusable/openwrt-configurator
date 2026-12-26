@@ -234,9 +234,13 @@ same "one still in its old VLAN: taken out, and set up again" "$moved" "$(asked 
 same "still there after that: not again and again" "" "$(asked '')"
 same "put right" "" "$(asked 'bridge vlan del dev phy0-ap0 vid 30;')"
 same "and the next time: taken out again" "$moved" "$(asked 'bridge vlan add dev phy0-ap0 vid 30 untagged;')"
-on_device 'bridge vlan del dev phy0-ap0 vid 30; ip link add br-own type bridge'
+on_device 'ip link add br-own type bridge'
 in_network own
-same "moved to a network with a bridge of its own" "$moved" "$(asked 'rm -f /tmp/onc-wifi-ports.tried;')"
+same "moved again while still wrong: tried for that network too" "$moved" "$(asked '')"
+in_network main
+same "in the old VLAN alone: taken out" "$moved" "$(asked 'bridge vlan del dev phy0-ap0 vid 30; bridge vlan del dev phy0-ap0 vid 20; bridge vlan add dev phy0-ap0 vid 30 pvid untagged;')"
+same "its VLANs not to be read: left alone" "" "$(asked 'rm -f /tmp/onc-wifi-ports.tried; printf "#!/bin/sh\nexit 1\n" > /tmp/fake/ucode; chmod 755 /tmp/fake/ucode;')"
+on_device 'rm /tmp/fake/ucode'
 in_network down
 same "a network that is down: left alone" "" "$(asked 'rm -f /tmp/onc-wifi-ports.tried;')"
 
