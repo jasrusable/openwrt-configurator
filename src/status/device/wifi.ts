@@ -5,6 +5,7 @@
 // (its driver already turns nl80211's 100 kbit/s into kbit/s, and ubus.c
 // multiplies by 100 again), and it has no EHT flag.
 import type { Probe } from "../../deviceProbes";
+import { idleSlotUs } from "../../mixedSurvey";
 import { arr, num, obj, str } from "../values";
 import { eachHostapd, json, surveyMixesBands } from "./common";
 import type { WifiInterface } from "./types";
@@ -19,9 +20,6 @@ const mbps = (rate: Record<string, unknown>) => {
   return kbps !== undefined && kbps > 0 ? Math.round(kbps / 100) / 10 : undefined;
 };
 
-/** A slot of the idle counter below, ms. */
-const slotMs = 0.009;
-
 /**
  * The channel's counters, from iwinfo's survey: the entry on the radio's
  * own frequency (rpcd says nothing of which is in use), as they are: a
@@ -35,7 +33,7 @@ const slotMs = 0.009;
  */
 const airtimeOf = (survey: unknown, freq: number | undefined, idle: Record<string, unknown>) => {
   const [slots, uptime] = [num(idle.slots), num(idle.uptime)];
-  if (slots !== undefined && uptime !== undefined) return { active: uptime * 1000, busy: Math.max(0, Math.round(uptime * 1000 - slots * slotMs)) };
+  if (slots !== undefined && uptime !== undefined) return { active: uptime * 1000, busy: Math.max(0, Math.round(uptime * 1000 - (slots * idleSlotUs) / 1000)) };
   const own = arr(obj(survey).results)
     .map(obj)
     .find((s) => freq !== undefined && num(s.mhz) === freq);

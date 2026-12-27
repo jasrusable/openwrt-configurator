@@ -17,6 +17,7 @@ Updating changes nothing on your devices until you apply.
 - **A Wi-Fi network moved to another network, such as from Main to Guest, was in both until the access point restarted.** Its devices could still hear the old network, and one that set out to could send into it. An OpenWrt bug; the old network is now left with the apply, and devices stay connected. If you moved one without a restart since, applying this version puts it right
 - **Isolate clients, turned on for a Wi-Fi network already in use, did not keep all its devices apart until the access point restarted.** Those on one band could still reach those on the other, and other isolated networks on the same VLAN. An OpenWrt bug; it now takes effect with the apply. If you turned it on without a restart since, applying this version puts it right
 - **Zyxel NWA50AX Pro: 0.1.10 could tell devices the wrong band's load after the access point restarted**, so some might pick the slower band. The number now comes from a counter each band has of its own, and so does how busy its channels are on the Status pages. A survey of its channels no longer says how busy each was, as that cannot be known there
+- A network added to the router, or given IPv6, was not watched for its IPv6 going quiet until the router restarted. It now is from the apply on
 - Changed Wi-Fi settings that were rolled back could leave devices kept apart until the access point restarted. A rollback of them now restarts its Wi-Fi
 
 ### On your devices

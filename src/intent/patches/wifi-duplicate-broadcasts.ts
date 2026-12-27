@@ -1,5 +1,4 @@
-import { when } from "../../plan/when";
-import { Patch } from "./patch";
+import { hasWifi, Patch } from "./patch";
 
 export const wifiDuplicateBroadcasts: Patch = {
   id: "wifi-duplicate-broadcasts",
@@ -25,7 +24,7 @@ export const wifiDuplicateBroadcasts: Patch = {
   dropWhen: "an OpenWrt release carries the fix (openwrt#26613)",
   target: {
     releases: { from: "25.12.0" },
-    requires: { when: when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")), note: "has Wi-Fi" },
+    requires: hasWifi,
   },
   affects: [], // No setting is about how broadcasts are passed on.
   apply: () => ({

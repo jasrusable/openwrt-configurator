@@ -1,7 +1,6 @@
-import { when } from "../../plan/when";
 import type { Section } from "../../plan/types";
 import type { Intent } from "../schema";
-import { amendOf, Patch } from "./patch";
+import { amendOf, hasWifi, Patch } from "./patch";
 
 type Ssid = Intent["wifi"]["networks"][number];
 
@@ -56,7 +55,7 @@ export const ftKeyRace: Patch = {
   dropWhen: "an OpenWrt release carries the fix (openwrt#26652)",
   target: {
     releases: { from: "25.12.0" },
-    requires: { when: when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")), note: "has Wi-Fi" },
+    requires: hasWifi,
   },
   applies: anyAtRisk,
   note: "Held off with WPA3 on OpenWrt 25.12, where it can cut roaming clients off for minutes, until a release has the fix; the setting is kept for then",

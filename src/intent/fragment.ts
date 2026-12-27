@@ -12,8 +12,10 @@ export type Feature = (intent: Intent) => Fragment;
 export const everyDevice = when.always;
 export const onRouter = when.role("router");
 export const onAccessPoints = when.role("access-point");
+/** With a radio, whatever its band. */
+export const hasRadio = when.any(when.radio("2g"), when.radio("5g"), when.radio("6g"));
 /** A router with a radio. */
-export const onRouterRadios = when.all(onRouter, when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")));
+export const onRouterRadios = when.all(onRouter, hasRadio);
 /** Where Wi-Fi's packages and radios go: access points, and a router with a radio. */
 export const onRadioDevices = when.any(onAccessPoints, onRouterRadios);
 /** Whether the router broadcasts the SSIDs (where it has radios): unless its Wi-Fi is off. */

@@ -1,5 +1,6 @@
 import { internetIpv6, ipv6Interface, networkHasIpv6, primaryConnection } from "../connections";
 import { deviceOf } from "../networks";
+import { procdService } from "../service";
 import { Patch } from "./patch";
 
 const watchScript = "/usr/libexec/onc/odhcpd-watch";
@@ -74,34 +75,20 @@ export const odhcpdRaRestart: Patch = {
   // Only the internet's IPv6 brings up wan6 and router advertisements.
   applies: (intent) => internetIpv6(intent),
   // The main connection's IPv6 interface: wan6, or wanb6 when that line is the main one.
-  apply: (intent) => ({
-    services: [{ name: watchService, running: true }],
-    files: [
-      {
-        path: watchScript,
-        mode: "0755",
-        content: watcher(intent.networks.filter((n) => networkHasIpv6(intent, n)).map(deviceOf)),
-      },
-      {
-        path: `/etc/init.d/${watchService}`,
-        mode: "0755",
-        content: `#!/bin/sh /etc/rc.common
-# The odhcpd watcher (${watchScript}), kept running by procd.
-START=99
-USE_PROCD=1
-
-start_service() {
-	procd_open_instance
-	procd_set_param command ${watchScript}
-	procd_set_param respawn
-	procd_close_instance
-}
-`,
-      },
-      {
-        path: "/etc/hotplug.d/iface/30-odhcpd-ra-fix",
-        mode: "0755",
-        content: `#!/bin/sh
+  apply: (intent) => {
+    const { services, files } = procdService({
+      name: watchService,
+      about: "The odhcpd watcher",
+      script: { path: watchScript, content: watcher(intent.networks.filter((n) => networkHasIpv6(intent, n)).map(deviceOf)) },
+    });
+    return {
+      services,
+      files: [
+        ...files,
+        {
+          path: "/etc/hotplug.d/iface/30-odhcpd-ra-fix",
+          mode: "0755",
+          content: `#!/bin/sh
 # Restart odhcpd once wan6 actually has an IPv6 default route.
 #
 # odhcpd starts before WAN DHCPv6 finishes, so its default-route test fails
@@ -138,7 +125,8 @@ start_service() {
 	/etc/init.d/odhcpd restart
 ) >/dev/null 2>&1 &
 `,
-      },
-    ],
-  }),
+        },
+      ],
+    };
+  },
 };

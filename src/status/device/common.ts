@@ -2,6 +2,7 @@
 // hands back its output, JSON built by the shell, and the root-owned RAM dir
 // a read keeps state in.
 import type { Probe } from "../../deviceProbes";
+import { mixedSurveyModels } from "../../mixedSurvey";
 import { parseJson } from "../../parseJson";
 
 export const json = (stdout: string, what: string) => (stdout.trim() ? parseJson(stdout, what) : undefined);
@@ -35,9 +36,9 @@ export const eachHostapd = (members: string[]) =>
 
 /**
  * Shell test: a device whose firmware answers the survey for either band
- * (mt76#1135), so its busy times say nothing (patches/mt76-survey-counters.ts).
+ * (mt76#1135), so its busy times say nothing (mixedSurvey.ts).
  */
-export const surveyMixesBands = `[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "zyxel,nwa50ax-pro" ]`;
+export const surveyMixesBands = `echo " ${mixedSurveyModels.join(" ")} " | grep -qF " $(cat /tmp/sysinfo/board_name 2>/dev/null) "`;
 
 /**
  * Shell setting `$s` to where reads keep things in RAM between them: a

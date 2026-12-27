@@ -20,7 +20,7 @@
 // `note`, as a mark on that setting (marks.ts); `affects` names the settings
 // of what has no option to trace (a file, a restart). Everything it emits
 // applies only where it targets (`targetCondition`).
-import { Feature, merge } from "../fragment";
+import { Feature, hasRadio, merge } from "../fragment";
 import type { Fragment, Options, Plan, Section } from "../../plan/types";
 import { keepText } from "../../plan/types";
 import { KeepEntry, PlanFile, Sections, Service } from "../../plan/types";
@@ -45,6 +45,9 @@ export type Target = {
   /** Anything else the device must have, as a condition over its facts (a radio), with words for listings. */
   requires?: { when: When; note: string };
 };
+
+/** A target's `requires`: any device with a radio. */
+export const hasWifi: Target["requires"] = { when: hasRadio, note: "has Wi-Fi" };
 
 /**
  * What a patch rests on, for whoever reads it later: the bug, the fix that

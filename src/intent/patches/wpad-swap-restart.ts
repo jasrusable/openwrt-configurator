@@ -1,5 +1,4 @@
-import { when } from "../../plan/when";
-import { Patch } from "./patch";
+import { hasWifi, Patch } from "./patch";
 
 export const wpadSwapRestart: Patch = {
   id: "wpad-swap-restart",
@@ -17,6 +16,6 @@ export const wpadSwapRestart: Patch = {
   added: "2026-10-13",
   verified: "the restart record in the run's services step (patches.test.ts, provisionNetwork's records); not on a radio (Docker has none)",
   dropWhen: "the wpad packages restart wpad on install",
-  target: { requires: { when: when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")), note: "has Wi-Fi" } },
+  target: { requires: hasWifi },
   apply: () => ({ restarts: [{ service: "wpad", after: "package-change", packages: ["wpad*"] }] }),
 };

@@ -1,5 +1,4 @@
-import { when } from "../../plan/when";
-import { Patch } from "./patch";
+import { hasWifi, Patch } from "./patch";
 
 const script = "/usr/libexec/onc/wifi-ports";
 const service = "onc-wifi-ports";
@@ -95,7 +94,7 @@ export const wifiPorts: Patch = {
   dropWhen: "netifd moves a kept interface out of its old network, and sets its port's flags again (openwrt#27095, netifd#133)",
   target: {
     releases: { from: "25.12.0" },
-    requires: { when: when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")), note: "has Wi-Fi" },
+    requires: hasWifi,
   },
   apply: () => ({
     // No process: procd runs it on the event.

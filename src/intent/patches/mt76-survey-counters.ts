@@ -1,3 +1,5 @@
+import { idleSlotUs, mixedSurveyModels } from "../../mixedSurvey";
+import { procdService } from "../service";
 import { amendOf, Patch } from "./patch";
 
 const script = "/usr/libexec/onc/bss-load";
@@ -10,14 +12,17 @@ const service = "onc-bss-load";
  * from the firmware, which on this chip answers for either band: a change
  * between two readings can look right and be the other radio's.
  *
- * The counter is in slots of 9 us (as measured: MediaTek does not say), so nothing is advertised while an 802.11b
- * device has the radio on slots of 20. The driver empties the register every
- * half second and loses some when late, which reads as busy: so it is averaged
- * over half a minute. Beacons are rewritten only for a change worth telling,
- * and once a minute, as a Wi-Fi restart forgets what was set.
+ * The counter is in slots, longer while an 802.11b device has the radio, so
+ * nothing is advertised then, nor any reading from before it left counted
+ * after. The driver empties the register every half second and loses some when
+ * late, which reads as busy: so it is averaged over half a minute. Beacons are
+ * rewritten only for a change worth telling, and once a minute, as a Wi-Fi
+ * restart forgets what was set.
  *
  * Bad readings keep the last value, but never for good: gone after a minute
- * of them, and at start and stop.
+ * of them, and at start and stop. hostapd can answer nothing for a while (its
+ * radios being set up); it is not waited for, or a stop would take longer than
+ * procd allows.
  */
 export const bssLoadScript = `#!/usr/bin/ucode
 // mt76-survey-counters: hostapd's BSS Load, from the time each radio's
@@ -27,14 +32,17 @@ import * as nl80211 from "nl80211";
 import * as ubus from "ubus";
 import * as uloop from "uloop";
 
-const period = 6000, kept = 5, slot = 0.000009;
+const period = 6000, kept = 5, slot = ${idleSlotUs} / 1000000.0;
 const give_up = 10, resend = 10, worth_telling = 13; // 5% of 255
 const prefix = "hostapd.";
-const bus = ubus.connect();
-const seen = {};
+const bus = ubus.connect(null, 2); // seconds for an answer
 
-// No answer from ubus: procd starts this again.
+// No answer, from ubus or from hostapd: procd starts this again.
 const ssids = () => filter(bus.list() ?? exit(1), (name) => index(name, prefix) == 0);
+function call(ssid, method, args) {
+	const answer = bus.call(ssid, method, args);
+	return ubus.error(true) == ubus.STATUS_TIMEOUT ? exit(1) : answer;
+}
 const device = (ssid) => substr(ssid, length(prefix));
 
 // Each radio's SSIDs: phy1-ap0 and phy1-ap1 are phy1's.
@@ -45,9 +53,9 @@ function radios() {
 }
 
 function advertise(ssid, elements) {
-	bus.call(ssid, "set_vendor_elements", { vendor_elements: elements });
+	call(ssid, "set_vendor_elements", { vendor_elements: elements });
 	// hostapd leaves the old beacon on air when they are emptied.
-	if (elements == "") bus.call(ssid, "update_beacon");
+	if (elements == "") call(ssid, "update_beacon");
 }
 
 function reading(ssid) {
@@ -68,24 +76,45 @@ function load_between(was, now) {
 	return busy >= -0.05 ? max(0, int(255 * busy)) : null;
 }
 
+// A radio: its past readings, how many were bad in a row, and its load now.
+const unread = { past: [], bad: 0, load: null };
+function read_radio(was, on) {
+	const now = reading(on[0]);
+	// Asked after the reading, so one that joined before it is seen.
+	if (length(filter(on, long_slots))) return { ...unread, bad: give_up };
+	const load = load_between(was.past[0], now);
+	return load == null
+		? { past: now ? [ now ] : [], bad: was.bad + 1, load }
+		: { past: slice([ ...was.past, now ], -kept), bad: 0, load };
+}
+
+// What an SSID was last sent, after this load.
+function tell(ssid, sent, load) {
+	const devices = length(call(ssid, "get_clients")?.clients ?? {});
+	if (sent?.devices == devices && max(sent.load - load, load - sent.load) < worth_telling && sent.age + 1 < resend)
+		return { ...sent, age: sent.age + 1 };
+	advertise(ssid, sprintf("0b05%02x%02x%02x0000", devices & 255, devices >> 8, load));
+	return { devices, load, age: 0 };
+}
+
+// What each of a radio's SSIDs was last sent, after this reading.
+function tell_all(on, sent, now) {
+	if (now.load == null && now.bad < give_up) return sent;
+	const told = {};
+	for (let ssid in on)
+		if (now.load != null) told[ssid] = tell(ssid, sent[ssid], now.load);
+		else if (sent[ssid]) advertise(ssid, "");
+	return told;
+}
+
+let known = {};
 function update() {
+	const next = {};
 	for (let radio, on in radios()) {
-		const r = seen[radio] ??= { past: [], bad: 0, sent: {} };
-		const now = reading(on[0]), load = load_between(r.past[0], now);
-		r.past = load == null ? filter([ now ], (x) => x) : slice([ ...r.past, now ], -kept);
-		r.bad = load == null ? r.bad + 1 : 0;
-		if (r.bad == give_up || length(filter(on, long_slots))) {
-			for (let ssid in keys(r.sent)) advertise(ssid, "");
-			r.sent = {};
-		}
-		else if (load != null)
-			for (let ssid in on) {
-				const devices = length(bus.call(ssid, "get_clients")?.clients ?? {}), sent = r.sent[ssid];
-				if (sent && sent.devices == devices && max(sent.load - load, load - sent.load) < worth_telling && ++sent.age < resend) continue;
-				r.sent[ssid] = { devices, load, age: 0 };
-				advertise(ssid, sprintf("0b05%02x%02x%02x0000", devices & 255, devices >> 8, load));
-			}
+		const was = known[radio] ?? { ...unread, sent: {} }, now = read_radio(was, on);
+		next[radio] = { ...now, sent: tell_all(on, was.sent, now) };
 	}
+	known = next;
 }
 
 const clear = () => map(ssids(), (ssid) => advertise(ssid, ""));
@@ -123,41 +152,19 @@ export const mt76SurveyCounters: Patch = {
     "76-79% under a download, 62-63% under an upload, 2.4 GHz on its own 12-29% all the while; a Windows client read the same from " +
     "the beacons. scripts/bss-load-test.sh",
   dropWhen: "an OpenWrt release where the survey is each band's own (mt76#1135)",
-  // Seen on this model; other mt7915/mt7981 boards likely share it (the
-  // driver's), added as they are confirmed.
-  target: { models: ["zyxel,nwa50ax-pro"], roles: ["access-point"] },
+  target: { models: mixedSurveyModels, roles: ["access-point"] },
   apply: () => ({
     packages: { add: ["ethtool-full"] },
     amend: [
       // Every SSID (access-point interfaces), never the mesh's or the rescue's.
       amendOf("wifi.networks.*", { config: "wireless", type: "wifi-iface", options: { bss_load_update_period: "0", chan_util_avg_period: "0" } }),
     ],
-    services: [{ name: service, running: true }],
-    files: [
-      {
-        path: script,
-        mode: "0755",
-        content: bssLoadScript,
-        // A changed script: procd keeps an instance whose command line is the same.
-        runAfterReload: `/etc/init.d/${service} restart`,
-      },
-      {
-        path: `/etc/init.d/${service}`,
-        mode: "0755",
-        content: `#!/bin/sh /etc/rc.common
-# The channel load in each SSID's beacons (${script}), kept running by procd.
-START=99
-USE_PROCD=1
-
-start_service() {
-	procd_open_instance
-	procd_set_param command ${script}
-	# However often it fails: until it runs again, the last load stays on air.
-	procd_set_param respawn 3600 5 0
-	procd_close_instance
-}
-`,
-      },
-    ],
+    ...procdService({
+      name: service,
+      about: "The channel load in each SSID's beacons",
+      script: { path: script, content: bssLoadScript },
+      // However often it fails: until it runs again, the last load stays on air.
+      keepTrying: true,
+    }),
   }),
 };

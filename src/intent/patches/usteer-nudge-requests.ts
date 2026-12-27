@@ -1,5 +1,5 @@
 import { when } from "../../plan/when";
-import { Patch } from "./patch";
+import { hasWifi, Patch } from "./patch";
 
 export const usteerNudgeRequests: Patch = {
   id: "usteer-nudge-requests",
@@ -28,7 +28,7 @@ export const usteerNudgeRequests: Patch = {
   // Wherever usteer runs: a router with Wi-Fi as much as an access point.
   target: {
     releases: { from: "25.12.0", before: "26.0" },
-    requires: { when: when.any(when.radio("2g"), when.radio("5g"), when.radio("6g")), note: "has Wi-Fi" },
+    requires: hasWifi,
     fixedBy: { when: when.is("device.usteer_aggressiveness", true), note: "a newer usteer (May 2026 or later)" },
   },
   applies: (intent) => intent.wifi.roaming.steering === "nudge",

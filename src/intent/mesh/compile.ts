@@ -6,10 +6,11 @@
 // keeps a node that is also cabled from making a loop. As run on a live
 // network, plus the MTU: batman adds its header to every frame, so
 // the mesh link carries 1532 bytes and nothing is fragmented.
-import { Feature, onAccessPoints, onDevice, onDsa, onRouter, onSwConfig } from "../fragment";
+import { Feature, onAccessPoints, onDevice, onDsa, onRouterRadios, onSwConfig } from "../fragment";
 import { placeholder, section } from "../../plan/types";
 import { when } from "../../plan/when";
 import { meshWiredVlan, radios } from "../radios";
+import { procdService } from "../service";
 import { sshLogin } from "../system";
 import type { Intent } from "../schema";
 import { meshHopPenalty, meshId, meshInterface, meshMtu, meshRouting, meshRssiThreshold, rescueAddress, rescueAfterMinutes, rescueSsid } from "./constants";
@@ -18,30 +19,7 @@ import { agentGlob, watchdogPidGlob } from "../../agent/paths";
 const rescueScript = "/usr/libexec/onc/mesh-rescue";
 const rescueService = "onc-mesh-rescue";
 
-/** A node: any device with a radio in the mesh's band that can mesh (facts say which). */
-export const meshNode = (intent: Pick<Intent, "wifi">) => when.meshRadio(intent.wifi.mesh.band);
-
-export const mesh: Feature = (intent) => {
-  const { enabled, band, key } = intent.wifi.mesh;
-  const node = meshNode(intent);
-  const radio = radios.find((r) => r.band === band)!;
-  const repeater = when.tag("uplink", "mesh");
-  // On 2.4 GHz, which reaches furthest.
-  const rescueRadio = radios.find((r) => r.band === "2g")!.name;
-  const repeaters = intent.hardware.filter((d) => d.role === "access-point" && d.uplink === "mesh");
-  return {
-    // A repeater that loses the mesh can only be reached by its rescue
-    // network: a watcher brings it up after a while, as an uncommitted
-    // change (a reboot or an apply starts with it off).
-    ...(enabled && repeaters.length
-      ? {
-          services: [{ when: repeater, name: rescueService, running: true }],
-          files: [
-            {
-              when: repeater,
-              path: rescueScript,
-              mode: "0755",
-              content: `#!/bin/sh
+const rescueWatcher = `#!/bin/sh
 # This access point's rescue Wi-Fi: up once it has heard no other mesh node
 # for ${rescueAfterMinutes} minutes, so it can still be reached without a cable; down again
 # when the mesh is back. A uci change never committed: a reboot or an apply
@@ -85,27 +63,30 @@ while sleep 30; do
 		fi
 	fi
 done
-`,
-            },
-            {
-              when: repeater,
-              path: `/etc/init.d/${rescueService}`,
-              mode: "0755",
-              content: `#!/bin/sh /etc/rc.common
-# The mesh rescue watcher (${rescueScript}), kept running by procd.
-START=99
-USE_PROCD=1
+`;
 
-start_service() {
-	procd_open_instance
-	procd_set_param command ${rescueScript}
-	procd_set_param respawn
-	procd_close_instance
-}
-`,
-            },
-          ],
-        }
+/** A node: any device with a radio in the mesh's band that can mesh (facts say which). */
+export const meshNode = (intent: Pick<Intent, "wifi">) => when.meshRadio(intent.wifi.mesh.band);
+
+export const mesh: Feature = (intent) => {
+  const { enabled, band, key } = intent.wifi.mesh;
+  const node = meshNode(intent);
+  const radio = radios.find((r) => r.band === band)!;
+  const repeater = when.tag("uplink", "mesh");
+  // On 2.4 GHz, which reaches furthest.
+  const rescueRadio = radios.find((r) => r.band === "2g")!.name;
+  const repeaters = intent.hardware.filter((d) => d.role === "access-point" && d.uplink === "mesh");
+  return {
+    // A repeater that loses the mesh can only be reached by its rescue
+    // network: a watcher brings it up after a while, as an uncommitted
+    // change (a reboot or an apply starts with it off).
+    ...(enabled && repeaters.length
+      ? procdService({
+          when: repeater,
+          name: rescueService,
+          about: "The mesh rescue watcher",
+          script: { path: rescueScript, content: rescueWatcher },
+        })
       : {}),
     // Installed whether on or not, where a node could be: every access
     // point, and a router with Wi-Fi (its full wpad, for SAE, is wifi/compile.ts's).
@@ -116,7 +97,7 @@ start_service() {
     packages: [
       { when: onAccessPoints, add: ["kmod-batman-adv", "batctl-default"] },
       {
-        when: when.all(onRouter, when.any(when.radio("2g"), when.radio("5g"), when.radio("6g"))),
+        when: onRouterRadios,
         add: ["kmod-batman-adv", "batctl-default"],
       },
     ],

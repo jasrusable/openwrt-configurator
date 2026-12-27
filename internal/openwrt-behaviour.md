@@ -146,4 +146,9 @@ it was checked.
 - A quiet cabled device's neighbour entry goes STALE within a minute, and
   stays so after it is unplugged (`status/moves.ts`).
 - procd ignores `start` for a service that runs the same command: a package
-  whose program changed must `restart` it (`packaging/openwrt/`).
+  whose program changed must `restart` it (`packaging/openwrt/`); the
+  app's own services have procd watch the script (`procd_set_param file`), so
+  `start` restarts one that changed (`intent/service.ts`).
+- The kernel lists what a bridge knows port by port, in the order they were
+  made, the cable's before the Wi-Fi's, and a MAC once per VLAN: one looked up
+  without its VLAN can be an old entry's (`intent/wifi/proxyArp.ts`).
