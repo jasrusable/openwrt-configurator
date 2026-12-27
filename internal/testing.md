@@ -50,11 +50,15 @@ prose:
   service on a real ucode, procd and kernel bridge, its Wi-Fi interfaces
   veth pairs named like them: who is answered for, who still hears the
   question, false claims, an address given up, a band change, a flood, a
-  crash and a network restart; and the script that puts the Wi-Fi's
-  bridge ports right (`wifi-ports`), its flags and a port left in its old
-  network, with a faked netifd. Guests staying apart,
+  crash and a network restart. Guests staying apart,
   roaming and hostapd's own part need radios: checked by hand in QEMU with
   mac80211_hwsim (2026-12-26, 25.12.7).
+- **The Wi-Fi's bridge ports:** `scripts/wifi-ports-test.sh` (CI too) runs the
+  script that puts them right (`wifi-ports`) on a real kernel bridge, with a
+  faked netifd: its flags, and a port left in its old network.
+- **One container's harness:** `scripts/device-test.sh`, sourced by all four
+  above: it boots the device, installs packages (tried again, as the server
+  has cut an index short) and a feature's files, and says what passed.
 - **Releases and boards:** `patchReleases.test.ts` applies every patch
   through the engine on each side of its release range;
   `swconfigLayout.test.ts` checks a swconfig router's layout against

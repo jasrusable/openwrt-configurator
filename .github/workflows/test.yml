@@ -64,12 +64,20 @@ jobs:
 
       - run: scripts/rig-test.sh
 
-  # mwan3 on a real OpenWrt userland: a line's failover as mwan3track logs it,
-  # and the hook that takes the main line's IPv6 down and back.
-  # See scripts/mwan3-test.sh.
-  mwan3:
+  # Single features on a real OpenWrt userland, each scripts/<name>-test.sh:
+  # mwan3: a line's failover as mwan3track logs it, and the hook that takes
+  #   the main line's IPv6 down and back;
+  # bss-load: the NWA50AX Pro's channel load service, on a real ucode and procd;
+  # proxy-arp: its address service, on a real kernel bridge too;
+  # wifi-ports: the Wi-Fi's bridge ports put right after a change.
+  device:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [mwan3, bss-load, proxy-arp, wifi-ports]
+    name: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -80,38 +88,4 @@ jobs:
 
       - run: npm ci
 
-      - run: scripts/mwan3-test.sh
-
-  # The NWA50AX Pro's channel load service, on a real ucode and procd.
-  # See scripts/bss-load-test.sh.
-  bss-load:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: ".node-version"
-          cache: "npm"
-
-      - run: npm ci
-
-      - run: scripts/bss-load-test.sh
-
-  # Proxy ARP's address service, on a real ucode, procd and kernel bridge.
-  # See scripts/proxy-arp-test.sh.
-  proxy-arp:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: ".node-version"
-          cache: "npm"
-
-      - run: npm ci
-
-      - run: scripts/proxy-arp-test.sh
+      - run: scripts/${{ matrix.test }}-test.sh

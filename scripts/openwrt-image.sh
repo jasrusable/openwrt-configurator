@@ -1,5 +1,5 @@
-# Sourced by the Docker tests (rig-test.sh, mwan3-test.sh, bss-load-test.sh, proxy-arp-test.sh): which OpenWrt
-# image to boot, and how. Sets version, image, platform (for docker run),
+# Sourced by the Docker tests (rig-test.sh, and device-test.sh for the others):
+# which OpenWrt image to boot, and how. Sets version, image, platform (for docker run),
 # pull_platform and node_platform, and pulls the image if it is not here.
 #
 # ONC_RIG_VERSION: a 25.12 point release (25.12.0, 25.12.6, ...) or SNAPSHOT;
