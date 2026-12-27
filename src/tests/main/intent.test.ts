@@ -535,6 +535,8 @@ test("patches apply only where they say: by model, by role", (t) => {
     "/etc/hotplug.d/net/30-onc-eee-off",
     "/usr/libexec/onc/wifi-ports",
     "/etc/init.d/onc-wifi-ports",
+    "/usr/libexec/onc/usteer-off-ssids",
+    "/etc/init.d/onc-usteer-off-ssids",
   ]);
   t.deepEqual(
     files("home-router", "friendlyarm,nanopi-r6s", (i) => (i.internet.lines[0].ipv6.enabled = false)).filter(

@@ -56,7 +56,11 @@ prose:
 - **The Wi-Fi's bridge ports:** `scripts/wifi-ports-test.sh` (CI too) runs the
   script that puts them right (`wifi-ports`) on a real kernel bridge, with a
   faked netifd: its flags, and a port left in its old network.
-- **One container's harness:** `scripts/device-test.sh`, sourced by all four
+- **usteer off the SSIDs:** `scripts/usteer-test.sh` (CI too) runs two real
+  usteers, each in a container: they hear each other, and none of it goes out
+  on a port named as an SSID's is. Containers use the host's kernel: that the
+  rule needs `kmod-nft-bridge` was seen on OpenWrt's own, in QEMU.
+- **The harness:** `scripts/device-test.sh`, sourced by all five
   above: it boots the device, installs packages (tried again, as the server
   has cut an index short) and a feature's files, and says what passed.
 - **Releases and boards:** `patchReleases.test.ts` applies every patch

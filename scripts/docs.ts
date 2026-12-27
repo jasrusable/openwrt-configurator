@@ -433,6 +433,7 @@ const reasons: Record<string, string> = {
   "https-dns-proxy-line-restart": "Encrypted DNS can stay down for a minute or more after the internet comes back.",
   "wifi-duplicate-broadcasts": "What one Wi-Fi device broadcasts (looking for printers, speakers) reaches the others on its Wi-Fi twice.",
   "wifi-ports": "A Wi-Fi network moved to another network stays in the old one too, until the access point restarts: its devices hear it and can send into it. Turning on Isolate clients does not keep all devices apart until then; turning on Answer ARP for its devices cuts them off from each other.",
+  "usteer-off-ssids": "Access points send each other what they hear through every Wi-Fi network too, each second, even when there is only one: it takes airtime, and sleeping devices wake for it.",
 };
 
 export const fixesPage = () => {

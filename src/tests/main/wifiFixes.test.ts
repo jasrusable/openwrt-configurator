@@ -16,6 +16,7 @@ import { parseSurvey } from "../../status/actions";
 import { attentionOf } from "../../status/views";
 import { parseDeviceFacts } from "../../facts/board";
 import { firstBootOf, firstBootScript } from "../../firmware/firstBoot";
+import { meshInterface } from "../../intent/mesh/constants";
 import { pinnedWidth } from "../../intent/radios";
 import { intentSchema } from "../../intent/schema";
 import { readRepoJson, sampleIntent } from "../helpers/fixtures";
@@ -26,9 +27,9 @@ const board = (model: string, version: string) => ({
   version,
 });
 
-const stateOn = (intent: Intent, hostname: string, model: string, version = "25.12.5") => {
+const stateOn = (intent: Intent, hostname: string, model: string, version = "25.12.5", schema = board(model, version)) => {
   const plan = compileIntent(intent);
-  return getOpenWrtState({ plan, deviceConfig: plan.devices.find((d) => d.hostname === hostname)!, deviceSchema: board(model, version) });
+  return getOpenWrtState({ plan, deviceConfig: plan.devices.find((d) => d.hostname === hostname)!, deviceSchema: schema });
 };
 
 type Options = Record<string, unknown>;
@@ -330,4 +331,36 @@ test("the Wi-Fi's bridge ports are put right after every Wi-Fi setup, whatever t
   t.truthy(service);
   t.falsy(service!.running, "no process to look for");
   t.deepEqual(on("home-router", "friendlyarm,nanopi-r6s"), { files: [], service: undefined }, "a router with no Wi-Fi");
+});
+
+test("what access points tell each other stays off the SSIDs: usteer's own group and the rule together, wherever usteer runs", (t) => {
+  const on = (hostname: string, model: string, change: (intent: Intent) => void = () => {}, schema = board(model, "25.12.5")) => {
+    const intent = sampleIntent();
+    change(intent);
+    const state = stateOn(intent, hostname, model, "25.12.5", schema);
+    const [usteer] = sections(state, "usteer", "usteer");
+    return {
+      ipv6: usteer && option(usteer, "ipv6"),
+      measures: usteer && option(usteer, "link_measurement_interval"),
+      files: (state.files ?? []).filter((f) => f.path.includes("usteer-off-ssids")),
+      service: (state.services ?? []).find((s) => s.name === "onc-usteer-off-ssids"),
+      package: state.packages.add.includes("kmod-nft-bridge"),
+      include: sections(state, "firewall", "include").some((s) => option(s, "path") === "/usr/libexec/onc/usteer-off-ssids"),
+    };
+  };
+  const ap = on("home-ap-1", "zyxel,nwa50ax-pro");
+  t.like(ap, { ipv6: "1", measures: "0", package: true, include: false }, "an access point has no firewall to come back after");
+  t.is(ap.files.length, 2);
+  t.is(ap.files.find((f) => f.path.startsWith("/etc/init.d/"))!.runAfterReload, "/etc/init.d/onc-usteer-off-ssids start");
+  t.falsy(ap.service!.running, "no process to look for");
+  // The rule is for phy*: every SSID, and never the mesh's own ports.
+  t.regex(ap.files.find((f) => f.path.startsWith("/usr/"))!.content, /oifname "phy\*" ip6 daddr ff02::4150 counter drop/);
+  t.false([meshInterface, "bat0", "rescue0"].some((port) => port.startsWith("phy")));
+
+  const withWifi = { ...board("friendlyarm,nanopi-r6s", "25.12.5"), radios: board("zyxel,nwa50ax-pro", "25.12.5").radios };
+  t.like(on("home-router", "friendlyarm,nanopi-r6s", undefined, withWifi), { ipv6: "1", package: true, include: true }, "a router with Wi-Fi: back after its firewall starts");
+  const none = { ipv6: undefined, files: [], service: undefined, package: false, include: false };
+  t.like(on("home-router", "friendlyarm,nanopi-r6s"), none, "no Wi-Fi");
+  t.like(on("home-ap-1", "zyxel,nwa50ax-pro", (i) => (i.wifi.roaming.steering = "off")), none, "usteer off");
+  t.like(on("home-ap-1", "zyxel,nwa50ax-pro", (i) => (i.system.patches = { off: ["usteer-off-ssids"] })), none, "turned off: neither half");
 });

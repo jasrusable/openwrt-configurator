@@ -269,6 +269,9 @@ export const wifi: Feature = (intent) => {
             load_kick_enabled: "0",
             min_connect_snr: "0",
             initial_connect_delay: "0",
+            // Each device asked every 30 s how well it hears the access point:
+            // only listed (connected_clients), nothing is decided by it (2026.12.16).
+            link_measurement_interval: "0",
             // Only the SSIDs that give clients neighbour reports.
             ssid_list: steeredSsids(intent).map((ssid) => ssid.ssid),
           }),

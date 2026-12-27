@@ -181,9 +181,12 @@ over `src/server/`, and the React UI in `ui/`.
       ubus.c's `__config_items`, though its init script passes it on. Suggested
       upstream (usteer#28, open); once taken, set it to 0 with Prefer 5 GHz, which
       now leaves a device that joined 2.4 GHz and stays in place.
-- [ ] usteer with one access point: `local_mode` 1. It broadcasts its state
-      every second for others to hear (5.7 KB with 28 devices, on every SSID:
-      over half the broadcast airtime of a home, 2026-12-26), and there are none.
+- [ ] usteer is not started again after a crash: its init script sets no
+      `respawn` (2026.12.16; killed in a container, gone 9 s later), so steering
+      and neighbour lists stop until a reboot. Suggest it upstream, or a patch.
+- [ ] usteer, upstream: send updates to the access points it knows (it keeps
+      their addresses), and to everyone only now and then, to find new ones. Then
+      the `usteer-off-ssids` patch can go. To fit with usteer#25 and #34.
 - [ ] MT7981 at 2.4 GHz sends at a third to a half of the rate its clients do,
       at a strong signal (NWA50AX Pro, 25.12.7; openwrt#27951, no cause yet).
       Its `tx failed` counts retries, not losses: Status should not call them lost.

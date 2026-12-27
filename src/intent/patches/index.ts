@@ -13,6 +13,7 @@ import { ubihealthdConfig } from "./ubihealthd-config";
 import { mt76SurveyCounters } from "./mt76-survey-counters";
 import { ftKeyRace } from "./ft-key-race";
 import { usteerNudgeRequests } from "./usteer-nudge-requests";
+import { usteerOffSsids } from "./usteer-off-ssids";
 import { nwa50axEeeOff } from "./nwa50ax-eee-off";
 import { wpadSwapRestart } from "./wpad-swap-restart";
 import { nlbwmonRmem } from "./nlbwmon-rmem";
@@ -35,6 +36,7 @@ export const patches = [
   httpsDnsProxyLineRestart,
   wifiDuplicateBroadcasts,
   wifiPorts,
+  usteerOffSsids,
 ];
 
 /** A fix turned off must be one, and not one whose absence breaks something silently. */

@@ -149,6 +149,13 @@ it was checked.
   whose program changed must `restart` it (`packaging/openwrt/`); the
   app's own services have procd watch the script (`procd_set_param file`), so
   `start` restarts one that changed (`intent/service.ts`).
+- usteer sends its whole state to 255.255.255.255 every second, changed or
+  not and with nobody to hear it, so the bridge puts it on every SSID. With
+  `ipv6` it goes to a group of its own, ff02::4150, instead; one on IPv4 and one
+  on IPv6 do not hear each other (`intent/patches/usteer-off-ssids.ts`).
+- nft on a bridge: a table and chain load without `kmod-nft-bridge`, a rule
+  naming a port does not ("No such file or directory"). `/etc/init.d/firewall
+  stop` deletes every table, whoever's; `restart` and `reload` only fw4's (same).
 - The kernel lists what a bridge knows port by port, in the order they were
   made, the cable's before the Wi-Fi's, and a MAC once per VLAN: one looked up
   without its VLAN can be an old entry's (`intent/wifi/proxyArp.ts`).

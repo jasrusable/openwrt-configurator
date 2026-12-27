@@ -18,11 +18,14 @@ Updating changes nothing on your devices until you apply.
 - **Isolate clients, turned on for a Wi-Fi network already in use, did not keep all its devices apart until the access point restarted.** Those on one band could still reach those on the other, and other isolated networks on the same VLAN. An OpenWrt bug; it now takes effect with the apply. If you turned it on without a restart since, applying this version puts it right
 - **Zyxel NWA50AX Pro: 0.1.10 could tell devices the wrong band's load after the access point restarted**, so some might pick the slower band. The number now comes from a counter each band has of its own, and so does how busy its channels are on the Status pages. A survey of its channels no longer says how busy each was, as that cannot be known there
 - A network added to the router, or given IPv6, was not watched for its IPv6 going quiet until the router restarted. It now is from the apply on
+- **Access points sent each other what they hear through every Wi-Fi network too, every second, even with only one access point.** Nothing on the Wi-Fi reads it, it takes airtime, and sleeping phones wake for it. It now goes by cable and mesh only
+- Access points no longer ask devices every 30 seconds how well they hear them: nothing used the answers
 - Changed Wi-Fi settings that were rolled back could leave devices kept apart until the access point restarted. A rollback of them now restarts its Wi-Fi
 
 ### On your devices
 
 - Each device with Wi-Fi gets one more small package, `ucode-mod-socket`, and a small script that runs after each Wi-Fi change, `onc-wifi-ports`. With the new setting on, also a small service, `onc-proxy-arp`, and its Wi-Fi restarts once when you apply it
+- Each device with Wi-Fi also gets `kmod-nft-bridge` and one small rule, loaded by `onc-usteer-off-ssids`. With several access points, apply to all of them together: one not updated yet and one that is cannot hear each other, so devices are told less about where to move until both are
 
 ## 0.1.10 - 2026-12-26
 

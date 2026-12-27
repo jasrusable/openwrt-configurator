@@ -22,13 +22,15 @@ finish() {
 }
 
 cleanup() {
-  docker rm -f "$dev" >/dev/null 2>&1 || true
+  docker rm -f "$dev" "$dev-peer" >/dev/null 2>&1 || true
   for network in $networks; do docker network rm "$network" >/dev/null 2>&1 || true; done
   rm -rf "$work"
 }
 trap cleanup EXIT INT TERM
 
 on_device() { docker exec "$dev" sh -c "$1"; }
+# Any of these on a second device, where a test has one: on_peer boot_device.
+on_peer() { (dev=$dev-peer; "$@"); }
 # Up to $2 seconds for a condition on the device.
 wait_for() { on_device "n=0; until { $1; } >/dev/null 2>&1; do [ \$n -lt $2 ] || exit 1; sleep 1; n=\$((n+1)); done"; }
 service_pid() { on_device "ubus call service list '{\"name\":\"$1\"}' | jsonfilter -e '@.*.instances.*.pid'"; }
@@ -42,7 +44,8 @@ boot_device() {
 # Fetched by a container that is not booted (it has Docker's route out; a
 # booted one's LAN takes eth0), and installed offline. The server has cut an
 # index short: tried again, and what is still missing is said.
-install_packages() {
+install_packages() { fetch_packages "$@"; add_packages; }
+fetch_packages() {
   mkdir -p "$work/apk"
   for try in 1 2 3; do
     docker run --rm ${platform:+--platform "$platform"} -v "$work/apk:/out" "$image" \
@@ -50,6 +53,8 @@ install_packages() {
     [ "$try" != 3 ] || { echo "could not fetch $*:"; tail -5 "$work/fetch.log"; exit 1; }
     sleep $((try * 5))
   done
+}
+add_packages() {
   docker cp "$work/apk" "$dev:/root/apk" >/dev/null 2>&1
   on_device 'apk add --allow-untrusted --repositories-file /dev/null /root/apk/*.apk >/tmp/apk.log 2>&1 || { tail -5 /tmp/apk.log; exit 1; }'
 }
