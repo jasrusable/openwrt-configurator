@@ -119,8 +119,8 @@ keep_self() {
 	#!/bin/sh
 	# openwrt-configurator: back after an upgrade of the router it runs on, reinstalled from the copy kept
 	# (checked against its feed's signed index when it was fetched, as the agent's staged packages are).
-	# Failing, it stays, and runs again at the next boot.
-	apk add --allow-untrusted --repositories-file /dev/null ${selfPackageDir}/*.apk && exit 0
+	# Failing, it stays, copy and all, and runs again at the next boot.
+	apk add --allow-untrusted --repositories-file /dev/null ${selfPackageDir}/*.apk && { rm -rf ${selfPackageDir}; exit 0; }
 	logger -t openwrt-configurator "could not reinstall itself from ${selfPackageDir} after the upgrade: tried again at the next boot"
 	exit 1
 	EOF
@@ -156,6 +156,7 @@ flash_keys() {
 clean() {
 	[ -f "$FETCHING" ] && kill "$(cat "$FETCHING")" 2> /dev/null
 	rm -f "$IMAGE" "$KEYS" "$FETCHING" "$OUT" "$ROOT${selfReinstall}" "$ROOT${selfKeepList}" "$SCRIPT"
+	rm -rf "$ROOT${selfPackageDir}"
 	echo ONC_CLEAN
 }
 

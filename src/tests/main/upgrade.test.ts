@@ -102,10 +102,15 @@ test("clean: a download still running is stopped, and what keep-self left goes",
   mkdirSync(join(d.root, "lib/upgrade/keep.d"), { recursive: true });
   writeFileSync(join(d.root, "etc/uci-defaults/90-onc-reinstall"), "");
   writeFileSync(join(d.root, "lib/upgrade/keep.d/onc-self"), "");
+  mkdirSync(join(d.root, "etc/onc/pkg"), { recursive: true });
+  writeFileSync(join(d.root, "etc/onc/pkg/openwrt-configurator-1.2.0-r1.apk"), "");
+  writeFileSync(join(d.root, "etc/onc/intent.json"), "");
   t.is(d.run("clean").stdout.trim(), "ONC_CLEAN");
   t.false(existsSync(join(d.tmp, "onc-fetch-r1.pid")));
   t.false(existsSync(join(d.root, "etc/uci-defaults/90-onc-reinstall")), "no reinstall at the next boot of this release");
   t.false(existsSync(join(d.root, "lib/upgrade/keep.d/onc-self")));
+  t.false(existsSync(join(d.root, "etc/onc/pkg")), "the copy of its package, off the flash");
+  t.true(existsSync(join(d.root, "etc/onc/intent.json")), "and nothing else of the app's");
   t.is(await ended, "SIGTERM", "the download stopped");
 });
 
@@ -292,7 +297,7 @@ test("keep-self: the app's own package kept, a one-shot reinstall at first boot,
     "/etc/onc/\n/etc/onc/pkg/\n/etc/uci-defaults/90-onc-reinstall\n/etc/apk/keys/openwrt-configurator.pem\n/etc/apk/repositories.d/customfeeds.list\n",
     "never the release's own feeds: the new release's must stand"
   );
-  t.regex(readFileSync(join(root, "etc/uci-defaults/90-onc-reinstall"), "utf8"), /^apk add --allow-untrusted --repositories-file \/dev\/null \/etc\/onc\/pkg\/\*\.apk && exit 0$/m);
+  t.regex(readFileSync(join(root, "etc/uci-defaults/90-onc-reinstall"), "utf8"), /^apk add --allow-untrusted --repositories-file \/dev\/null \/etc\/onc\/pkg\/\*\.apk && \{ rm -rf \/etc\/onc\/pkg; exit 0; \}$/m);
   // No copy to keep (the feed unreachable): refused, so the router is never flashed without a way back for the app.
   writeFileSync(join(bin, "apk"), `#!/bin/sh\nexit 1\n`, { mode: 0o755 });
   t.is(d.run("keep-self", { stdin: "/etc/onc\n" }).status, 1);
@@ -306,11 +311,15 @@ test("the reinstall at first boot: done, it goes; failing, it is logged and stay
   const boot = (apkStatus: number) => {
     writeFileSync(join(d.bin, "apk"), `#!/bin/sh\necho "apk $*" >> "${d.tmp}/boot"\nexit ${apkStatus}\n`, { mode: 0o755 });
     writeFileSync(join(d.bin, "logger"), `#!/bin/sh\necho "logger $*" >> "${d.tmp}/boot"\n`, { mode: 0o755 });
+    // Its paths are the device's own: never this machine's.
+    writeFileSync(join(d.bin, "rm"), `#!/bin/sh\necho "rm $*" >> "${d.tmp}/boot"\n`, { mode: 0o755 });
     return spawnSync("sh", [reinstall], { encoding: "utf8", env: { PATH: `${d.bin}:/usr/bin:/bin` } });
   };
   t.is(boot(1).status, 1, "uci-defaults keeps a script that fails, and runs it again at the next boot");
   t.regex(readFileSync(join(d.tmp, "boot"), "utf8"), /^logger -t openwrt-configurator could not reinstall itself/m);
+  t.notRegex(readFileSync(join(d.tmp, "boot"), "utf8"), /^rm /m, "the copy stays to try again with");
   t.is(boot(0).status, 0);
+  t.regex(readFileSync(join(d.tmp, "boot"), "utf8"), /^rm -rf \/etc\/onc\/pkg$/m, "done with, off the flash");
 });
 
 /** How the device this app runs on keeps itself: its notes, as a log. */
