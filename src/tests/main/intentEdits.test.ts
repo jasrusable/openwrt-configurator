@@ -6,6 +6,7 @@ import { meshId } from "../../intent/mesh";
 import { lineRole } from "../../intent/connections";
 import { templateOf, templateSettings, withTemplate } from "../../intent/networks";
 import { intentSchema } from "../../intent/schema";
+import { removedWith } from "../../../ui/src/form/removed";
 
 const sample = () =>
   sampleIntent();
@@ -158,4 +159,15 @@ test("removing a line or VPN provider names the networks that were kept to it, a
   t.deepEqual(releasedBy(intent, withoutLine(intent, 1)), [{ name: intent.networks[0].name, from: line.name }]);
   t.deepEqual(releasedBy(intent, withoutLine(intent, 2)), [], "kept to another line");
   t.deepEqual(releasedBy(intent, intent), []);
+});
+
+test("what a removal says goes too: never the other of two same-named items, and what a network takes with it", (t) => {
+  const intent = sample();
+  const [rule] = intent.firewall.rules;
+  intent.firewall.rules = [{ ...rule, name: "Printer" }, { ...rule, name: "Printer" }];
+  const without = (i: number) => ({ ...intent, firewall: { ...intent.firewall, rules: intent.firewall.rules.filter((_, at) => at !== i) } });
+  t.deepEqual(removedWith(intent, without(0), "firewall.rules.0"), []);
+  t.deepEqual(removedWith(intent, without(1), "firewall.rules.1"), []);
+  const neither = { ...intent, firewall: { ...intent.firewall, rules: [] } };
+  t.is(removedWith(intent, neither, "firewall.rules.0").length, 1, "the other one gone as well is said");
 });
