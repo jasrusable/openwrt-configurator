@@ -57,8 +57,10 @@ test("only this network's device reads under a day old are put back, once its se
   t.is(client.getQueryData(["network-status"]), undefined);
   t.is(client.getQueryData(["not-a-device-read"]), undefined);
   t.is(client.getQueryData(["apply-plan"]), undefined, "the plan holds config lines, and is applied only as read");
+  client.setQueryData(["status-history", "day"], { down: [[now, 1, 1]] });
   client.setQueryData(["intent"], { system: { site_id: "theirs" } });
   t.is(client.getQueryData(["devices"]), "theirs", "another network's reads replace these, never mix");
+  t.is(client.getQueryData(["status-history", "day"]), undefined, "nor its graphs, though they are not put back");
 });
 
 test("the apply plan and the graphs are never kept", (t) => {

@@ -15,6 +15,8 @@ import { siteOfJson } from "../../../src/intent/site";
  * the server has them ready, and all that is kept is written at every read.
  */
 const kept = ["devices", "network-status"];
+/** What goes when the settings turn out to be another network's: the graphs too, whose new points are added to those held. */
+const ofOneNetwork = [...kept, "status-history"];
 
 /**
  * The shape of what is kept: raised when a kept read's shape changes, so a
@@ -103,7 +105,7 @@ export const persistDeviceReads = (queryClient: QueryClient) => {
       const now = siteOf(data);
       if (now === site) return;
       // Another network than what is shown: its reads go, this one's come back.
-      if (site !== undefined) kept.forEach((key) => queryClient.removeQueries({ queryKey: [key] }));
+      if (site !== undefined) ofOneNetwork.forEach((key) => queryClient.removeQueries({ queryKey: [key] }));
       site = now;
       restore(queryClient);
       return;
@@ -116,7 +118,7 @@ export const persistDeviceReads = (queryClient: QueryClient) => {
   });
 };
 
-/** Forget everything kept, for every network served here, the Status graphs' history too: a router session ended. */
+/** Forget everything kept, for every network served here: a router session ended. */
 export const forgetDeviceReads = () =>
   keptKeys()
     .filter((k) => k.startsWith(`${prefix()}:`))
