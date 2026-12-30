@@ -523,7 +523,6 @@ test("patches apply only where they say: by model, by role", (t) => {
     "/etc/init.d/onc-odhcpd-watch",
     "/etc/hotplug.d/iface/30-odhcpd-ra-fix",
     "/usr/libexec/onc/ubihealthd-config",
-    "/usr/libexec/onc/leases-to-ram",
     "/etc/sysctl.d/12-onc-nlbwmon.conf",
     "/etc/hotplug.d/iface/40-onc-doh-restart",
   ]);
@@ -545,7 +544,6 @@ test("patches apply only where they say: by model, by role", (t) => {
     [
       "/usr/libexec/platform/packet-steering.sh",
       "/usr/libexec/onc/ubihealthd-config",
-      "/usr/libexec/onc/leases-to-ram",
       "/etc/sysctl.d/12-onc-nlbwmon.conf",
       "/etc/hotplug.d/iface/40-onc-doh-restart",
     ],

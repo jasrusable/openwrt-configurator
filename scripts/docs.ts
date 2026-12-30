@@ -422,7 +422,6 @@ const reasons: Record<string, string> = {
   "r6s-packet-steering": "Stock packet steering puts internet traffic on a slow core, which tops out around 600 Mbit/s.",
   "odhcpd-ra-restart": "The IPv6 announcer can start too early and go silent, so devices lose IPv6.",
   "ubihealthd-config": "The flash health monitor's settings are only written at first boot, so an apply would lose them.",
-  "leases-to-ram": "Moves leases from where older setups kept them, without losing devices' names.",
   "mt76-survey-counters": "The radio's load counters can be the other band's: devices are told the fast band is full, and move to the slower one.",
   "ft-key-race": "Devices can fail to roam when fast roaming and WPA3 are both on.",
   "usteer-nudge-requests": "The steering service disconnects devices that were only meant to be asked to move.",

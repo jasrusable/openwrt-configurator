@@ -2,7 +2,6 @@
 // adding a file here and a line below; when OpenWrt fixes one upstream, give
 // it `releases.before` the fixed release, and drop it once no device runs an
 // older one.
-import { leasesToRam } from "./leases-to-ram";
 import { miniupnpdFirewallReload } from "./miniupnpd-firewall-reload";
 import { odhcpdRaRestart } from "./odhcpd-ra-restart";
 import type { FeatureModule } from "../feature";
@@ -25,7 +24,6 @@ export const patches = [
   r6sPacketSteering,
   odhcpdRaRestart,
   ubihealthdConfig,
-  leasesToRam,
   mt76SurveyCounters,
   ftKeyRace,
   usteerNudgeRequests,
