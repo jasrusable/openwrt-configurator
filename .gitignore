@@ -104,6 +104,9 @@ dist
 .tern-port
 
 *.config.json
+# A settings file, and the folder the app keeps beside one (the settings last applied, passwords and all).
+*.intent.json
+*.state/
 # The settings files a restore, a reset or a save over an older format replaced (passwords and all).
 *.bak
 
