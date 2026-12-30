@@ -351,7 +351,8 @@ const meshReleaseHints = (intent: Intent, facts: Record<string, DeviceFacts | un
             id: "mesh:batman-fixes",
             severity: "info" as const,
             title: `The mesh's routing gets fixes in OpenWrt ${meshFixesFrom}`,
-            detail: `batman-adv's fixes for bridge loop avoidance, multicast and reassembling split packets (which the mesh over cables relies on) come with ${meshFixesFrom} (openwrt/routing#1177); update the mesh nodes when it is out.`,
+            detail: `batman-adv's fixes for bridge loop avoidance, multicast and reassembling split packets (which the mesh over cables relies on) come with ${meshFixesFrom} (openwrt/routing#1177): upgrade the mesh nodes to it or later.`,
+            link: "/settings/system/firmware",
           },
         ]
       : []),
