@@ -1,8 +1,8 @@
 // Configure: make the device's staged config exactly the declared one. Install
 // and remove packages (which can add config), read what the device then has,
 // wipe it and set the declared config in one batch, then read it back and
-// check. Nothing is committed here, so a failure is undone by a revert, plus
-// the watchdog for packages and files.
+// check. Nothing is committed here, but packages and files are changed: a
+// failure is the watchdog's to undo.
 import { keepText } from "../plan/types";
 import * as agent from "../agent";
 import { runProbe, uciConfigs } from "../deviceProbes";
@@ -12,9 +12,9 @@ import { declaredConfigs, isKept, UciConfigs, unmatchedKeeps, verifyConfigs } fr
 import { DeviceRun, failure, guarded, PhaseFailure, PhaseResult, scrubbed, step } from "./run";
 
 /**
- * Discard this run's staged UCI changes. Whether the watchdog stays armed is
- * the run's call (provisionNetwork): only it can undo packages and files.
- * Never fails: the failure that led here is what the user needs to see.
+ * Discard this run's staged UCI changes, where no watchdog will (one rolling
+ * back does it too). Never fails: the failure that led here is what the user
+ * needs to see.
  */
 export const revertStaged = async (run: DeviceRun) => {
   console.error(`Reverting ${run.hostname}...`);
@@ -23,13 +23,8 @@ export const revertStaged = async (run: DeviceRun) => {
   else if (!reverted.value.done) console.error(`Could not revert ${run.hostname}: ${scrubbed(run, reverted.value.stderr)}`);
 };
 
-/**
- * Nothing committed; packages or files may have changed, which only the
- * watchdog undoes. So may anything, if the link dropped (`unknown`): what the
- * device did is then not known, and its revert ran over a dead session.
- */
-const configureFailure = (run: DeviceRun, message: string, { unknown = false, ranAfter = run.ranAfter ?? false } = {}) =>
-  failure(message, { leftArmed: run.hasIrreversibleSteps || unknown, ranAfter: ranAfter || unknown });
+/** Nothing committed; whether a changed file's run_after ran, which no rollback undoes. */
+const configureFailure = (run: DeviceRun, message: string, ranAfter = run.ranAfter ?? false) => failure(message, { ranAfter });
 
 /** A changed file's run_after was started among these steps. */
 const ranAfterIn = (started: string[]) => started.some((s) => s.startsWith("run_after "));
@@ -43,12 +38,12 @@ const runSteps = async (run: DeviceRun, verb: agent.Verb<agent.Steps>): Promise<
   if (!answer.ok) {
     // A link that dropped, or a step with no answer within its time limit:
     // either way what the device did is not known.
-    return err(configureFailure(run, `Lost the connection to ${run.hostname} while configuring it (${answer.error.message}).`, { unknown: true }));
+    return err(configureFailure(run, `Lost the connection to ${run.hostname} while configuring it (${answer.error.message}).`, true));
   }
   if (answer.value.done) return ok(answer.value.started);
   console.error(`${run.hostname} failed at: ${answer.value.step}`);
   if (answer.value.stderr) console.error(scrubbed(run, answer.value.stderr));
-  return err(configureFailure(run, `Failed to configure ${run.hostname}.`, { ranAfter: ranAfterIn(answer.value.started) }));
+  return err(configureFailure(run, `Failed to configure ${run.hostname}.`, ranAfterIn(answer.value.started)));
 };
 
 /** The device's config, staged changes included; an unreadable config that is not kept refuses the run. */
@@ -110,11 +105,9 @@ const configureSteps = async (run: DeviceRun): Promise<PhaseResult> => {
 
 export const configureDevice = async (run: DeviceRun): Promise<PhaseResult> => {
   // Anything thrown (a dropped session, an unreadable answer): what the device
-  // did is unknown, so only its watchdog can be trusted to put it back.
+  // did is unknown.
   const mayHaveRun = (run.state.files ?? []).some((file) => file.runAfter);
-  const result = await guarded(() => configureSteps(run), { leftArmed: true, ranAfter: mayHaveRun });
-  if (!result.ok) await revertStaged(run);
-  return result;
+  return guarded(() => configureSteps(run), { ranAfter: mayHaveRun });
 };
 
 /**
@@ -128,7 +121,6 @@ export const configureDevice = async (run: DeviceRun): Promise<PhaseResult> => {
 export const ensureTimeToConfirm = async (run: DeviceRun, earliestDeadline: number, confirmsLeft = 1): Promise<PhaseResult> => {
   const { minimumConfirmWindowMs } = run.timing;
   if (earliestDeadline - run.now() >= minimumConfirmWindowMs * confirmsLeft) return ok(run);
-  await revertStaged(run);
   return err(
     configureFailure(
       run,

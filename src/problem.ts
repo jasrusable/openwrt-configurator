@@ -3,7 +3,7 @@
 // kind into a status in one place, src/server/router.ts). The one failure
 // type: expected failures travel as a Result's error (src/result.ts), with
 // whatever typed extras their caller needs (`Problem<{ device: string }>`
-// for a device read, the apply phases' `committed` and `leftArmed`); a throw
+// for a device read, the apply phases' `rollBackNow` and `ranAfter`); a throw
 // is a bug.
 import { err, Err } from "./result";
 

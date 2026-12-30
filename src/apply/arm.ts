@@ -127,5 +127,5 @@ export const armRollback = (run: DeviceRun, { timeoutSeconds }: { timeoutSeconds
       const why = answer.ok ? answer.value.why : answer.error.message;
       return err(failure(`Failed to arm rollback on ${run.hostname}${why ? `: ${why}` : ""}.`));
     }
-    return ok({ ...run, armedAt, deadline: armedAt + timeoutSeconds * 1000 });
+    return ok({ ...run, deadline: armedAt + timeoutSeconds * 1000 });
   });

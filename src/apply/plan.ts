@@ -5,7 +5,6 @@ import {
   serviceTriggers,
   installedPackages as installedPackagesProbe,
   managedFiles as managedFilesProbe,
-  missingFiles,
   packageSpace,
   pendingChanges as pendingChangesProbe,
   Probe,
@@ -22,7 +21,6 @@ import {
   managedFilesManifest,
   packagesToAdd,
   prepareRecords,
-  seededConfigPaths,
   servicesRecords,
 } from "../getDeviceScript";
 import { readDeviceNow, stateHash } from "../deviceState";
@@ -85,13 +83,12 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
       installedPackages: installedPackagesProbe,
       pendingChanges: pendingChangesProbe,
       managedFiles: managedFilesProbe(managedFilesManifest),
-      unseeded: missingFiles(seededConfigPaths(state)),
       configNames,
       serviceTriggers,
       armed: armedRuns,
       space: settingsSpace,
     });
-    const { boardJson, installedPackages, managedFiles, unseeded } = facts;
+    const { boardJson, installedPackages, managedFiles } = facts;
     if (deviceModelId !== undefined && boardJson.model?.id !== deviceModelId) {
       return err(
         failure(`Mismatching device model id. Expected ${deviceModelId} but found ${boardJson.model?.id} in /etc/board.json`)
@@ -226,15 +223,6 @@ export const planDevice = (options: DeviceRunOptions): Promise<PhaseResult> =>
       hooks: hookCommands(state),
       serviceRecords: servicesRecords(state, facts.serviceTriggers, [...adding, ...removalCascade]),
       servicesToCheck: (state.services || []).filter((s) => s.running).map((s) => s.name),
-      // `uci revert` undoes staged UCI changes and nothing else. Packages,
-      // written or removed files and configs seeded into /etc/config are on
-      // disk once done, and only the watchdog can undo those.
-      hasIrreversibleSteps:
-        packagesToRemove.length > 0 ||
-        adding.length > 0 ||
-        (state.files || []).length > 0 ||
-        managedFiles.length > 0 ||
-        unseeded.length > 0,
     };
     return ok(run);
   });

@@ -63,10 +63,7 @@ export type DeviceRun = DeviceRunOptions & {
   serviceRecords: AgentRecord[];
   /** Services that must have a running process once the run is done. */
   servicesToCheck: string[];
-  /** Package or file changes, which only the watchdog can undo. */
-  hasIrreversibleSteps: boolean;
-  /** Set by arm: when the watchdog started, and when it will fire. */
-  armedAt?: number;
+  /** Set by arm: when the watchdog will fire. */
   deadline?: number;
   /** Set by configure: a changed file's run_after ran, whose effect (root's password) no rollback undoes. */
   ranAfter?: boolean;
@@ -74,13 +71,6 @@ export type DeviceRun = DeviceRunOptions & {
 
 /** What a phase that went wrong leaves on the device. */
 export type Left = {
-  /** This device's change had been committed (or may have been, in part). */
-  committed: boolean;
-  /**
-   * Nothing committed, but packages or files may have changed: only its
-   * watchdog can undo those, so the run must roll it back, never disarm it.
-   */
-  leftArmed: boolean;
   /** Reached, but its change cannot stand: roll it back now, not at its deadline. */
   rollBackNow: boolean;
   /** A changed file's run_after ran (or may have): what it did, no rollback undoes. */
@@ -94,7 +84,7 @@ export type Leaves = Partial<Left>;
 
 /** "failed" when the device did not do it; "unreachable" when what it did is not known. */
 export const failure = (message: string, leaves: Leaves = {}, kind: ProblemKind = "failed"): PhaseFailure =>
-  problem(kind, message, { committed: false, leftArmed: false, rollBackNow: false, ranAfter: false, ...leaves });
+  problem(kind, message, { rollBackNow: false, ranAfter: false, ...leaves });
 
 export type PhaseResult<T = DeviceRun> = Result<T, PhaseFailure>;
 

@@ -13,9 +13,9 @@ test("a Result says how a step went as a value", async (t) => {
 // handling meant for a phase's own failures, and a device whose packages had
 // changed was disarmed instead of rolled back.
 test("anything a phase throws becomes its failure, saying what it may have left", async (t) => {
-  const thrown = await guarded(async () => { throw new Error("Not connected"); }, { leftArmed: true });
+  const thrown = await guarded(async () => { throw new Error("Not connected"); }, { ranAfter: true });
   // What the device did is not known: "unreachable", not a device that said no.
-  t.deepEqual(thrown, err(failure("Not connected", { leftArmed: true }, "unreachable")));
-  const said = await guarded(async () => err(failure("verify failed")), { leftArmed: true });
+  t.deepEqual(thrown, err(failure("Not connected", { ranAfter: true }, "unreachable")));
+  const said = await guarded(async () => err(failure("verify failed")), { ranAfter: true });
   t.deepEqual(said, err(failure("verify failed")), "a failure the phase said itself keeps its own flags");
 });

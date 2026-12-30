@@ -44,14 +44,14 @@ export const confirmDevice = async (run: DeviceRun): Promise<PhaseResult<Session
     sleep,
     now: run.now,
   }).catch(() => undefined);
-  if (!session) return err(failure(`Could not reconnect to ${hostname} within its confirm window.`, { committed: true }));
+  if (!session) return err(failure(`Could not reconnect to ${hostname} within its confirm window.`));
   // Reached: but did the commit finish? The link can drop before or during
   // the uci commits as well as during the reload after them.
   const finished = await agent.call(session, agent.commitFinished(run.runId));
   if (!(finished.ok && finished.value)) {
     session.dispose();
     return err(
-      failure(`The commit on ${hostname} did not complete before its connection dropped.`, { committed: true, rollBackNow: true })
+      failure(`The commit on ${hostname} did not complete before its connection dropped.`, { rollBackNow: true })
     );
   }
   return ok(session);

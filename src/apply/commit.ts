@@ -1,7 +1,6 @@
 // Commit: `uci commit` each changed config, the commit's marker, then reload_config.
 import * as agent from "../agent";
 import { err, ok } from "../result";
-import { revertStaged } from "./configure";
 import { DeviceRun, failure, guarded, PhaseResult, scrubbed, step } from "./run";
 
 const dropped = () => console.log(`Connection dropped during commit (expected when network config changes).`);
@@ -9,7 +8,7 @@ const dropped = () => console.log(`Connection dropped during commit (expected wh
 export const commitDevice = async (run: DeviceRun): Promise<PhaseResult> => {
   const { ssh, hostname, runId, finaliseRecords } = run;
   if (!finaliseRecords) throw new Error(`${hostname}: commitDevice before configureDevice`);
-  const left = { committed: true, ranAfter: run.ranAfter ?? false };
+  const left = { ranAfter: run.ranAfter ?? false };
   return guarded(
     async () => {
       // Committing can drop the connection, since reload_config reconfigures
@@ -26,9 +25,8 @@ export const commitDevice = async (run: DeviceRun): Promise<PhaseResult> => {
       }
       if (finalised.value.done) return ok(run);
       console.error(`Failed to commit, at: ${finalised.value.step}`);
-      // `uci commit` may have persisted before the failing step, and `uci
-      // revert` cannot undo a commit: only the watchdog can.
-      await revertStaged(run);
+      // `uci commit` may have persisted before the failing step: only the
+      // watchdog can undo that.
       return err(failure(`Failed to commit configuration on ${hostname}: ${scrubbed(run, finalised.value.stderr) || finalised.value.step}`, left));
     },
     left

@@ -21,7 +21,7 @@ import * as agent from "../agent";
 import { armRollback, discardRollback, installAgent, stageRollback } from "./arm";
 import { commitDevice } from "./commit";
 import { confirmDevice, startServices } from "./confirm";
-import { configureDevice, ensureTimeToConfirm } from "./configure";
+import { configureDevice, ensureTimeToConfirm, revertStaged } from "./configure";
 import { RunEnd, RunFailure, RunResult } from "./outcome";
 import { planDevice } from "./plan";
 import { callLive, disarmLive, finishRun, reconnect, recoverAfterDeadline, rollBackNow, waitForRecovery } from "./recover";
@@ -161,7 +161,7 @@ export const provisionNetwork = async (options: {
 };
 
 /**
- * No rollback to arm, so nothing to undo either: stop at the first failure.
+ * No rollback to arm, so only what is staged is undone: stop at the first failure.
  * How it ended goes by what was committed: nothing, a failure; every device,
  * applied with a problem after; some, partial (each one committed keeps it).
  */
@@ -185,12 +185,18 @@ const runUnconfirmed = async (runs: DeviceRun[]): Promise<RunResult> => {
       const installed = await installAgent(live);
       if (!installed.ok) return stopped(installed.error.message, planned.hostname, false);
       const configured = await configureDevice(installed.value);
-      if (!configured.ok) return stopped(configured.error.message, planned.hostname, false);
+      if (!configured.ok) {
+        await revertStaged(installed.value);
+        return stopped(configured.error.message, planned.hostname, false);
+      }
       const run = configured.value;
       const commit = await commitDevice(run);
       // A failed commit may have persisted part of it.
       committed = true;
-      if (!commit.ok) return stopped(commit.error.message, run.hostname, true, false);
+      if (!commit.ok) {
+        await revertStaged(run);
+        return stopped(commit.error.message, run.hostname, true, false);
+      }
       run.ssh.dispose();
       // The commit may have severed that session: what follows runs over a
       // new one, as a confirmed run's does.
@@ -261,10 +267,10 @@ const configureAll = async (armed: DeviceRun[], earliestDeadline: number): Promi
       committed.push(result.value);
       continue;
     }
-    // A failed commit may have persisted part of the change, and a failed
-    // configure may have changed packages or files and left its watchdog
-    // armed for them: either way roll it back with the rest, never disarm it.
-    const changed = result.error.committed || result.error.leftArmed;
+    // Begun, it may have changed packages and files, or committed in part:
+    // only its watchdog undoes that, so roll it back with the rest, never
+    // disarm it.
+    const changed = reached.ok;
     const outcomes = await abort({
       committed: [...committed, ...(changed ? [run] : [])].map((r) => ({ run: r })),
       untouched: [...(changed ? [] : [run]), ...armed.slice(i + 1)],

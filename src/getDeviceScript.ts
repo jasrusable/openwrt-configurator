@@ -30,9 +30,6 @@ const ownedConfigs = (state: OpenWrtState) => {
   );
 };
 
-/** Where prepare seeds: a file it finds missing is a change only the watchdog can undo. */
-export const seededConfigPaths = (state: OpenWrtState) => ownedConfigs(state).map(([configKey]) => `/etc/config/${configKey}`);
-
 /**
  * Prepare's records: every owned config, for the device to write where it
  * has none (not a config anything of which is kept: a package that makes its

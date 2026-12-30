@@ -567,6 +567,18 @@ test.serial("a rolled-back run says root's password stays as it set it, when a r
   t.regex(clean!.message, /No device keeps a change from this run:/);
 });
 
+test.serial("any failure once configuring has begun is rolled back, never disarmed, whatever the run was to change; before that, stood down", async (t) => {
+  // Neither has packages or files to change: settings alone.
+  const [a, b] = [fakeDevice({ hostname: "a", failOn: "configure" }), fakeDevice({ hostname: "b" })];
+  const error = await failure(t, run([a, b]));
+  t.is(error?.end, "rolled-back");
+  t.true(a.events.includes("rollback-now"));
+  t.false(a.events.includes("disarm"));
+  t.true(b.events.includes("disarm"), "never begun");
+  t.false(b.events.includes("rollback-now"));
+  t.false(a.changed || b.changed);
+});
+
 test.serial("--no-confirm takes its agent off the device however it ends, over a new session if need be: nothing else clears it up", async (t) => {
   const clock = virtualClock();
   const unconfirmed = (device: ReturnType<typeof fakeDevice>) =>

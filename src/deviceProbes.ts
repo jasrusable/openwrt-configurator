@@ -318,12 +318,6 @@ export const configNames: Probe<string[]> = {
   parse: ({ stdout }) => lines(stdout).filter((name) => /^[A-Za-z0-9_-]+$/.test(name)),
 };
 
-/** Files of `paths` the device does not have. */
-export const missingFiles = (paths: string[]): Probe<string[]> => ({
-  command: paths.length ? `for f in ${paths.map(shellQuote).join(" ")}; do [ -e "$f" ] || echo "$f"; done` : "true",
-  parse: ({ stdout }) => lines(stdout).filter((path) => paths.includes(path)),
-});
-
 /**
  * How many staged UCI changes each package has pending. Counts only, never
  * the changes: a staged value can be a secret (a Wi-Fi key, say).
