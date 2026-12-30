@@ -130,7 +130,8 @@ rollback (packages fetched for all before any arm) → arm → configure → com
 disarm all → hooks → services check. Planning refuses a device another run's
 watchdog still guards (it writes when it fires), whoever started that run.
 Each phase is a module returning a `Result` (`run.ts`: `DeviceRun`, `guarded` turns any throw into a
-failure that says what it left: committed, left armed). The run returns a
+failure). Any failure once configuring has begun is the watchdog's to undo,
+packages and files with it. The run returns a
 `RunResult` (`outcome.ts`); `cli/provision.ts` maps it to exit codes (3:
 applied, a later step failed; 4: `partial`, some devices kept it, named in
 `kept`). `reconnect.ts` reconnects and waits for procd

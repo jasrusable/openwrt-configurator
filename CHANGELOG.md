@@ -12,6 +12,11 @@ Updating changes nothing on your devices until you apply.
 
 - A Wi-Fi network can have its access points answer ARP ("who has this address?") for its devices, so sleeping ones are woken less: Answer ARP for its devices, on the network's page. Off unless you turn it on: it is for hundreds of devices or a busy guest network, and a home gains little
 
+### Changed
+
+- Your public address is asked of an outside service (api.ipify.org) only while you have the app open, not every 5 minutes day and night. The [FAQ](docs/faq.md#what-does-it-contact-on-the-internet) lists what the app contacts
+- The Status pages keep less: graph history that no page showed is no longer stored on the router or in your browser, and devices are read every 10 seconds only while something needs it, not all the time Settings is open
+
 ### Fixed
 
 - **A Wi-Fi network moved to another network, such as from Main to Guest, was in both until the access point restarted.** Its devices could still hear the old network, and one that set out to could send into it. An OpenWrt bug; the old network is now left with the apply, and devices stay connected. If you moved one without a restart since, applying this version puts it right
@@ -21,11 +26,16 @@ Updating changes nothing on your devices until you apply.
 - **Access points sent each other what they hear through every Wi-Fi network too, every second, even with only one access point.** Nothing on the Wi-Fi reads it, it takes airtime, and sleeping phones wake for it. It now goes by cable and mesh only
 - Access points no longer ask devices every 30 seconds how well they hear them: nothing used the answers
 - Changed Wi-Fi settings that were rolled back could leave devices kept apart until the access point restarted. A rollback of them now restarts its Wi-Fi
+- Status said smart queueing was on for a line even where it never started. It now says so only where it runs, and tells you where it is set but does not
+- Removing one of two things with the same name said the other would go too. It never did
+- Updating the firmware of the router the app runs on left a copy of the app's package in its storage. The next firmware upgrade clears it
+- An apply with `--no-confirm` that failed partway could leave a mesh access point's rescue Wi-Fi off until it restarted
 
 ### On your devices
 
 - Each device with Wi-Fi gets one more small package, `ucode-mod-socket`, and a small script that runs after each Wi-Fi change, `onc-wifi-ports`. With the new setting on, also a small service, `onc-proxy-arp`, and its Wi-Fi restarts once when you apply it
 - Each device with Wi-Fi also gets `kmod-nft-bridge` and one small rule, loaded by `onc-usteer-off-ssids`. With several access points, apply to all of them together: one not updated yet and one that is cannot hear each other, so devices are told less about where to move until both are
+- The router loses a small script, `leases-to-ram`, that no released version needed
 
 ## 0.1.10 - 2026-12-26
 

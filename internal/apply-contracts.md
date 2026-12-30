@@ -9,7 +9,7 @@ The contracts to know before changing the apply path (`src/apply/`,
   LEDs, and the board's `ubootenv` and `fstab` where present). Configure reads
   every config after prepare (packages change configs), stages the wipe and
   the declaration in one `uci batch`, reads back and verifies; any difference
-  reverts with nothing committed (`verifyConfigs`).
+  is rolled back with nothing committed (`verifyConfigs`).
 - **Order on the device.** Revert every pending change (whoever made it) →
   seed owned configs → packages → `reload_config` (the change baseline,
   before any staging) → stage → files (before commit) → commit by name →
