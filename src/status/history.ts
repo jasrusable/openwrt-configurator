@@ -32,12 +32,25 @@ export const keepMs = ranges.day.keepMs;
 /** Two byte counts further apart than this say nothing about the rate now. */
 export const maxRateGapMs = 120_000;
 
-/** A reading at `at`, averaged into its bucket; points older than the range keeps dropped. */
+/**
+ * The points a range still keeps: none older, nor any from well after now (a
+ * clock since set back, which would hold the series up until then). In order,
+ * so its ends say whether any goes: most reads drop none, and this runs for
+ * every series at each.
+ */
+const pruned = (points: Point[], at: number, range: RangeRule): Point[] => {
+  const oldest = at - range.keepMs;
+  const newest = at - (at % range.bucketMs) + range.bucketMs;
+  return points.length && points[0][0] > oldest && points[points.length - 1][0] <= newest
+    ? points
+    : points.filter(([t]) => t > oldest && t <= newest);
+};
+
+/** A reading at `at`, averaged into its bucket; points the range does not keep dropped. */
 export const withSample = (history: History, key: string, at: number, value: number, range: RangeRule = ranges.day): History => {
   if (!Number.isFinite(value)) return history;
   const bucket = at - (at % range.bucketMs);
-  // Nor any from well after now: a clock since set back, which would hold the series up until then.
-  const points = (history[key] ?? []).filter(([t]) => t > at - range.keepMs && t <= bucket + range.bucketMs);
+  const points = pruned(history[key] ?? [], at, range);
   const last = points[points.length - 1];
   const next: Point[] =
     last && last[0] === bucket
@@ -104,10 +117,10 @@ export const throughputOf = (
   };
 };
 
-/** A radio's series' name: by its access point and band, as SSIDs on one radio share its air. */
-export const radioKey = (metric: "clients" | "busy", accessPoint: string, band: string) => `${metric}:${accessPoint}:${band}`;
+/** How busy a radio's channel was, its series' name: by its access point and band, as SSIDs on one radio share its air. */
+export const busyKey = (accessPoint: string, band: string) => `busy:${accessPoint}:${band}`;
 
-/** The numbers one read adds to the graphs, by series. */
+/** The numbers one read adds to the graphs, by series: only what a page draws. */
 export const readingsOf = (status: NetworkStatus, throughput: { down?: number; up?: number }): Record<string, number> => {
   const check = status.internetCheck;
   // Lines are known only when the router was read: otherwise a gap, not a 0.
@@ -117,12 +130,8 @@ export const readingsOf = (status: NetworkStatus, throughput: { down?: number; u
   const radios = (status.radios ?? []).filter((r) => r.band);
   const byRadio = [...new Set(radios.map((r) => `${r.accessPoint}\n${r.band}`))].map((id) => {
     const [accessPoint, band] = id.split("\n");
-    const on = radios.filter((r) => r.accessPoint === accessPoint && r.band === band);
-    const busy = on.flatMap((r) => (r.busy !== undefined ? [r.busy] : []));
-    return [
-      [radioKey("clients", accessPoint, band), on.reduce((sum, r) => sum + r.clients, 0)] as const,
-      ...(busy.length ? [[radioKey("busy", accessPoint, band), Math.max(...busy)] as const] : []),
-    ];
+    const busy = radios.flatMap((r) => (r.accessPoint === accessPoint && r.band === band && r.busy !== undefined ? [r.busy] : []));
+    return busy.length ? [[busyKey(accessPoint, band), Math.max(...busy)] as const] : [];
   });
   return {
     ...(throughput.down !== undefined ? { down: throughput.down } : {}),
@@ -130,11 +139,8 @@ export const readingsOf = (status: NetworkStatus, throughput: { down?: number; u
     ...(check?.latencyMs !== undefined ? { latency: check.latencyMs } : {}),
     ...(check?.gatewayMs !== undefined ? { gateway: check.gatewayMs } : {}),
     ...(check?.lossPercent !== undefined ? { loss: check.lossPercent } : {}),
-    ...(check?.jitterMs !== undefined ? { jitter: check.jitterMs } : {}),
     ...(status.internet ? { internet: status.internet.up ? 1 : 0 } : {}),
     ...Object.fromEntries(lines),
-    // Without the router, only Wi-Fi's are seen: a gap, not a drop.
-    ...(status.clientList && status.internet ? { clients: status.clientList.filter((c) => c.state === "online").length } : {}),
     ...Object.fromEntries(
       (status.deviceViews ?? []).flatMap((d) => [
         ...(d.load !== undefined ? [[`load:${d.name}`, d.load / (d.cores ?? 1)] as const] : []),
@@ -146,7 +152,7 @@ export const readingsOf = (status: NetworkStatus, throughput: { down?: number; u
   };
 };
 
-/** The device a series belongs to, if it is one device's ("load:ap", "busy:ap:5 GHz"). */
+/** The device a series belongs to, if it is one device's ("load:ap", "busy:ap:5 GHz"; "clients:", kept until 0.1.10, for its last month). */
 const deviceOfKey = (key: string) => /^(?:load|memory|temperature|clients|busy):([^:]+)/.exec(key)?.[1];
 
 /**
@@ -166,7 +172,7 @@ export const withReadings = (
     Object.entries(history).flatMap(([key, points]) => {
       const device = deviceOfKey(key);
       if (device !== undefined && !devices.includes(device)) return [];
-      const recent = points.filter(([t]) => t > at - range.keepMs);
+      const recent = pruned(points, at, range);
       return recent.length ? [[key, recent] as const] : [];
     })
   );
@@ -228,7 +234,7 @@ export const withClientReadings = (history: History, at: number, readings: Recor
     (h, [key, value]) => withSample(h, key, at, value, clientRange),
     Object.fromEntries(
       Object.entries(history)
-        .map(([key, points]) => [key, points.filter(([t]) => t > at - clientRange.keepMs)] as const)
+        .map(([key, points]) => [key, pruned(points, at, clientRange)] as const)
         .filter(([, points]) => points.length)
     )
   );

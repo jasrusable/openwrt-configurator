@@ -10,7 +10,7 @@ import { useNavigate } from "react-router";
 import type { Intent } from "../../../../src/intent/schema";
 import type { Survey } from "../../../../src/status/actions";
 import { clientHealth, needsLook, thresholds, tone as toneOf, Tone } from "../../../../src/status/health";
-import { radioKey } from "../../../../src/status/history";
+import { busyKey } from "../../../../src/status/history";
 import type { RadioView } from "../../../../src/status/views";
 import { useAllSeries, useRangeSwitch } from "../../data/history";
 import { useNetworkStatus, useWifiSurvey } from "../../data/status";
@@ -388,7 +388,7 @@ export const WifiStatusPage = () => {
                 <TimeChart
                   label={`${r.accessPoint} ${r.band} busy`}
                   range={range}
-                  series={[{ label: "Busy", points: toPoints(radioKey("busy", r.accessPoint, r.band)) }]}
+                  series={[{ label: "Busy", points: toPoints(busyKey(r.accessPoint, r.band)) }]}
                   format={(v) => `${Math.round(v)}%`}
                   max={100}
                   height={90}

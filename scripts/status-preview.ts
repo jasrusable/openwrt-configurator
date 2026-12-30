@@ -22,7 +22,7 @@ import { digest, eventsKey, movesKey, registryKey, State } from "../src/status/c
 import { jobPaths } from "../src/apply/job";
 import type { ApplyPlan } from "../src/applyPlan";
 import type { NetworkEvent } from "../src/status/events";
-import { History, radioKey, ranges } from "../src/status/history";
+import { busyKey, History, ranges } from "../src/status/history";
 import type { NetworkStatus } from "../src/status/network";
 import type { Registry } from "../src/status/registry";
 import type { ClientView, DeviceView, RadioView } from "../src/status/views";
@@ -251,11 +251,9 @@ const historyFor = (rule: { bucketMs: number; keepMs: number }): History => {
     latency: series(rule, (t) => (outage(t) ? undefined : 10 + daily(t) * 6 + between(0, 4) + (now - t > 5 * day && now - t < 5 * day + 3 * hour ? 60 : 0))),
     gateway: series(rule, () => 2 + between(0, 1.5)),
     loss: series(rule, (t) => (outage(t) ? 100 : random() < 0.03 ? 25 : 0)),
-    jitter: series(rule, () => between(0.5, 4)),
     internet: series(rule, (t) => (outage(t) ? 0.1 : 1)),
     "line:wan": series(rule, (t) => (outage(t) ? 0 : 1)),
     "line:wanb": series(rule, () => 1),
-    clients: series(rule, (t) => Math.round(9 + daily(t) * 8)),
   };
   for (const name of ["router", "office", "loft"]) {
     h[`load:${name}`] = series(rule, (t) => (name === "router" ? 0.1 + daily(t) * 0.5 : 0.05 + daily(t) * 0.2) + between(0, 0.1));
@@ -263,8 +261,7 @@ const historyFor = (rule: { bucketMs: number; keepMs: number }): History => {
     h[`temperature:${name}`] = series(rule, (t) => (name === "router" ? 52 : name === "loft" ? 64 : 47) + daily(t) * 8 + between(-1, 1));
   }
   for (const r of radios(0.5)) {
-    h[radioKey("clients", r.accessPoint, r.band!)] = series(rule, (t) => Math.round(daily(t) * 6));
-    h[radioKey("busy", r.accessPoint, r.band!)] = series(rule, (t) => (r.accessPoint === "loft" && r.band === "5 GHz" ? 20 + daily(t) * 50 : r.band === "2.4 GHz" ? 30 + daily(t) * 15 : 8 + daily(t) * 15) + between(-3, 3));
+    h[busyKey(r.accessPoint, r.band!)] = series(rule, (t) => (r.accessPoint === "loft" && r.band === "5 GHz" ? 20 + daily(t) * 50 : r.band === "2.4 GHz" ? 30 + daily(t) * 15 : 8 + daily(t) * 15) + between(-3, 3));
   }
   return h;
 };

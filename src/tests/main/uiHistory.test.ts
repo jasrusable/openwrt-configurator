@@ -6,13 +6,13 @@ import { fields } from "../../intent/fields";
 import {
   airtimeOf,
   bucketMs,
+  busyKey,
   clientRange,
   clientReadingsOf,
   historyOfClient,
   historySince,
   keepMs,
   mergeHistory,
-  radioKey,
   ranges,
   rate,
   readingsOf,
@@ -68,6 +68,17 @@ test("a series no longer read is pruned with the rest: a day on, its points are 
   t.deepEqual(h, { clients: [[3 * bucketMs, 5, 1]], down: [[keepMs + bucketMs, 2, 1]] });
 });
 
+test("points from a clock since set back go, wherever a series is pruned", (t) => {
+  const now = 10 * bucketMs;
+  const ahead: [number, number, number][] = [[9 * bucketMs, 1, 1], [500 * bucketMs, 2, 1]];
+  t.deepEqual(withReadings({ latency: ahead, down: ahead }, now, { down: 3 }, []), { latency: [[9 * bucketMs, 1, 1]], down: [[9 * bucketMs, 1, 1], [now, 3, 1]] });
+});
+
+test("a read that drops no point leaves the other series as they are: this runs for each, at each read", (t) => {
+  const latency: [number, number, number][] = [[9 * bucketMs, 1, 1]];
+  t.is(withReadings({ latency }, 10 * bucketMs, { down: 3 }, []).latency, latency);
+});
+
 test("stored means are rounded to four significant digits", (t) => {
   t.deepEqual(rounded({ down: [[0, 123456789.123, 3]], load: [[0, 0.123456, 2]] }), { down: [[0, 123500000, 3]], load: [[0, 0.1235, 2]] });
 });
@@ -118,7 +129,7 @@ const network = (over: Partial<NetworkStatus> = {}): NetworkStatus => ({
   ...over,
 });
 
-test("one read's numbers: latency, loss and jitter, each line up (1) or down (0), each device's load, memory and temperature, each radio's clients and busy", (t) => {
+test("one read's numbers: latency and loss, each line up (1) or down (0), each device's load, memory and temperature, and how busy each radio is; nothing no page draws", (t) => {
   const readings = readingsOf(
     network({
       internet: { up: true, ipv4: [], ipv6: [] },
@@ -141,23 +152,20 @@ test("one read's numbers: latency, loss and jitter, each line up (1) or down (0)
     latency: 12,
     gateway: 1,
     loss: 25,
-    jitter: 3,
     internet: 1,
     "line:wan": 1,
     "line:wanb": 0,
     "load:loft": 0.5,
     "memory:loft": 0.4,
     "temperature:loft": 60,
-    [radioKey("clients", "loft", "5 GHz")]: 5,
-    [radioKey("busy", "loft", "5 GHz")]: 42,
-    [radioKey("clients", "loft", "2.4 GHz")]: 1,
+    [busyKey("loft", "5 GHz")]: 42,
   });
   t.deepEqual(readingsOf(network({ connections: [{ id: "wan", name: "Fibre", ipv4: [], ipv6: [] }] }), {}), {}, "the router not read: a gap, not a line down");
 });
 
 test("a device gone from the settings keeps no history of its own: load, memory, temperature, radios", (t) => {
   const h = withReadings(
-    { "memory:old": [[0, 1, 1]], [radioKey("busy", "old", "5 GHz")]: [[0, 1, 1]], "line:wan": [[0, 1, 1]], latency: [[0, 1, 1]] },
+    { "memory:old": [[0, 1, 1]], [busyKey("old", "5 GHz")]: [[0, 1, 1]], "line:wan": [[0, 1, 1]], latency: [[0, 1, 1]] },
     bucketMs,
     {},
     ["ap"]
