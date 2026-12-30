@@ -92,7 +92,7 @@ export const readDeviceStatus = async (
     traffic: extras.traffic ? tolerant("traffic (nlbwmon)", traffic, undefined) : skipped(undefined),
     heardBy: extras.heardBy ? tolerant("roaming (usteer)", heardBy, undefined) : skipped(undefined),
     mdns: extras.mdns ? tolerant("device names (umdns)", mdns, { browse: undefined, hosts: undefined }) : skipped({ browse: undefined, hosts: undefined }),
-    // Device names only (eth1, pppoe-wan): they go inside an awk program, unquoted.
+    // Device names only (eth1, pppoe-wan): they go into the command unquoted.
     internetCheck: extras.internet
       ? internetCheck(
           extras.internet.shaped.filter((d) => /^[A-Za-z0-9._@-]+$/.test(d)),

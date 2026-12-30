@@ -24,4 +24,5 @@ ip 203.0.113.7
 dns fail
 doh 5053 fail
 doh 5054 fail
-qdisc eth0 1974 0
+queue eth0 on
+queue pppoe-wan off

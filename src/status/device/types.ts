@@ -90,8 +90,8 @@ export type InternetCheck = {
   dnsOk: boolean;
   /** Each DNS-over-HTTPS instance (src/intent/dns: the provider's, then the fallback's), asked directly. */
   doh?: { port: number; ok: boolean }[];
-  /** Smart queueing on each device it shapes: bytes sent and packets it dropped (to keep latency down). */
-  queues: { device: string; sentBytes: number; dropped: number }[];
+  /** Each device smart queueing is to shape, and whether it does. */
+  queues: { device: string; running: boolean }[];
 };
 
 /** Read only for the Activity view: a device's own log, the lines worth telling. */

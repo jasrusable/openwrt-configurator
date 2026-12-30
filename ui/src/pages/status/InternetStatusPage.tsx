@@ -318,12 +318,17 @@ export const InternetStatusPage = () => {
               "Smart queueing",
               check?.queues.length ? (
                 <span key="q">
-                  On {check.queues.map((q) => q.device).join(", ")}
+                  {check.queues.some((q) => q.running) && `On ${check.queues.filter((q) => q.running).map((q) => q.device).join(", ")}`}
+                  {check.queues.every((q) => q.running) ? null : (
+                    <ToneValue tone="poor">
+                      {check.queues.some((q) => q.running) ? " · " : ""}Set, but not running on {check.queues.filter((q) => !q.running).map((q) => q.device).join(", ")}
+                    </ToneValue>
+                  )}
                   {bloat ? <Text span size="xs" c="dimmed"> · +{bloat.addedMs} ms under load at the last test</Text> : null}
                 </span>
-              ) : (
+              ) : check ? (
                 "Off"
-              ),
+              ) : undefined,
             ],
           ]}
         />

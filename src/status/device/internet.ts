@@ -67,7 +67,7 @@ const block = (text: string, name: string) => {
  * The router's checks (see internetCheck): "gateway <address or nothing>",
  * the pings' own output in "== internet" and "== gateway" blocks, then one
  * per line: "ip <address or ->", "dns <ok or fail>", "doh <port> <ok or
- * fail>", "qdisc <device> <sent bytes> <dropped>".
+ * fail>", "queue <device> <on or off>".
  */
 export const parseInternetCheck = (text: string): InternetCheck => {
   const lines = text.split("\n").map((l) => l.trim().split(/\s+/));
@@ -91,11 +91,7 @@ export const parseInternetCheck = (text: string): InternetCheck => {
     ...(ip && /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? { publicIpv4: ip } : {}),
     dnsOk: field("dns") === "ok",
     ...(doh.length ? { doh } : {}),
-    queues: lines.filter((l) => l[0] === "qdisc" && l.length >= 4).map(([, device, sent, dropped]) => ({
-      device,
-      sentBytes: Number(sent) || 0,
-      dropped: Number(dropped) || 0,
-    })),
+    queues: lines.filter((l) => l[0] === "queue" && l.length === 3).map(([, device, state]) => ({ device, running: state === "on" })),
   };
 };
 
@@ -138,9 +134,7 @@ export const internetCheck = (shaped: string[], doh: number[] = []) =>
       "grep -q '^Name:' $d/dns && echo 'dns ok' || echo 'dns fail'",
       ...doh.map((port) => `grep -q '^Name:' $d/doh${port} && echo 'doh ${port} ok' || echo 'doh ${port} fail'`),
       "rm -rf $d",
-      ...shaped.map(
-        (device) =>
-          `tc -s qdisc show dev ${device} 2>/dev/null | awk '/Sent/ {print "qdisc ${device}", $2, $7 + 0; exit}' | tr -d ','`
-      ),
+      // cake itself (cake_mq too): every device has some queue, shaped or not.
+      ...shaped.map((device) => `tc qdisc show dev ${device} 2>/dev/null | grep -q '^qdisc cake' && echo 'queue ${device} on' || echo 'queue ${device} off'`),
     ].join("; ")
   );

@@ -22,6 +22,7 @@ import {
   readDeviceStatus,
 } from "../../status/device";
 import { keptInRam } from "../../status/device/common";
+import { internetCheck } from "../../status/device/internet";
 import { parseSpeedTest, speedTestCommandFor } from "../../status/actions";
 
 const recorded = (name: string) => readFileSync(join(__dirname, "../helpers/status", name), "utf8");
@@ -42,9 +43,8 @@ test("neighbours: each address with its MAC and state; one that failed has none 
 
 // Recorded by running the check's own command in OpenWrt 25.12.5's rootfs
 // (busybox 1.37's ping and nslookup; no dnsmasq or https-dns-proxy there,
-// so both fail); the public address replaced, the queue's line from an
-// earlier recording on a router.
-test("the router's checks: the internet's and the gateway's round trip, loss and jitter, the public address, DNS, each DoH instance, the queue's drops", (t) => {
+// so both fail); the public address replaced, the queues' lines written by hand.
+test("the router's checks: the internet's and the gateway's round trip, loss and jitter, the public address, DNS, each DoH instance, whether each line is shaped", (t) => {
   t.deepEqual(parseInternetCheck(recorded("internet-check.txt")), {
     // 17.675, 7.816, 18.361 and 6.275 ms: their mean, and how much each differs from the one before.
     latencyMs: 12.5,
@@ -59,13 +59,31 @@ test("the router's checks: the internet's and the gateway's round trip, loss and
       { port: 5053, ok: false },
       { port: 5054, ok: false },
     ],
-    queues: [{ device: "eth0", sentBytes: 1974, dropped: 0 }],
+    queues: [{ device: "eth0", running: true }, { device: "pppoe-wan", running: false }],
   });
   t.deepEqual(parseInternetCheck("gateway \n== internet\n== gateway\n== end\nip \ndns ok"), { dnsOk: true, queues: [] }, "nothing pinged, nothing made up");
   const dead = "gateway 10.0.0.1\n== internet\nPING 1.1.1.1 (1.1.1.1): 56 data bytes\n\n--- 1.1.1.1 ping statistics ---\n4 packets transmitted, 0 packets received, 100% packet loss\n== gateway\n== end\ndns fail";
   t.like(parseInternetCheck(dead), { lossPercent: 100, gateway: "10.0.0.1", dnsOk: false });
   t.is(parseInternetCheck(dead).latencyMs, undefined, "no reply, no round trip");
   t.is(parseInternetCheck("gateway ;reboot\ndns ok").gateway, undefined, "only an address");
+});
+
+test("smart queueing is on only where cake runs: any device has some queue", (t) => {
+  const bin = tempDir("tc");
+  // What tc printed: a router shaping eth1, and a container's plain eth0.
+  writeFileSync(
+    join(bin, "tc"),
+    `#!/bin/sh\ncase "$4" in\neth1) echo "qdisc cake 8011: root refcnt 2 bandwidth 950Mbit besteffort dual-srchost nat"; echo "qdisc ingress ffff: parent ffff:fff1 ----------------" ;;\neth0) echo "qdisc noqueue 0: root refcnt 2" ;;\n*) exit 1 ;;\nesac\n`,
+    { mode: 0o755 }
+  );
+  const command = internetCheck(["eth1", "eth0", "pppoe-wan"]).command;
+  const queues = command.slice(command.indexOf("tc qdisc"));
+  const { stdout } = spawnSync("sh", ["-c", queues], { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin` } });
+  t.deepEqual(parseInternetCheck(stdout).queues, [
+    { device: "eth1", running: true },
+    { device: "eth0", running: false },
+    { device: "pppoe-wan", running: false },
+  ]);
 });
 
 test("pings in numbers: the mean, the share lost, jitter between successive replies", (t) => {
