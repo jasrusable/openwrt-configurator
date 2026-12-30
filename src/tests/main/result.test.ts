@@ -1,11 +1,10 @@
 import test from "ava";
 import { failure, guarded } from "../../apply/run";
-import { attempt, err, map, ok, unwrapOr } from "../../result";
+import { attempt, err, map, ok } from "../../result";
 
 test("a Result says how a step went as a value", async (t) => {
   t.deepEqual(map(ok(2), (n) => n * 2), ok(4));
   t.deepEqual(map(err("no") as ReturnType<typeof err<string>>, (n: number) => n * 2), err("no"));
-  t.is(unwrapOr(err("no"), () => 7), 7);
   t.deepEqual(await attempt(async () => 1, () => "thrown"), ok(1));
   t.deepEqual(await attempt(async () => { throw new Error("x"); }, (e) => (e as Error).message), err("x"));
 });

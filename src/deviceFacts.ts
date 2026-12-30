@@ -71,38 +71,16 @@ const factsKey = (intentPath: string, hostname: string) => factsKeyAt(factsPath(
 const deviceFile = (name: string) => /^[^.]+\.json$/.test(name);
 
 /**
- * Files kept here before the store, read by nothing since: named for no
- * device (failed reads `<name>.failed.json`, inspections
- * `inspected-<address>.json`, the list `.seen.json`), or the list of devices
- * seen at `seen.json`, which a device named "seen" may hold its facts in.
- */
-const leftover = (files: Pick<Platform, "readTextFile">, dir: string, name: string) => {
-  if (!name.endsWith(".json")) return false;
-  if (!deviceFile(name)) return true;
-  if (name !== "seen.json") return false;
-  try {
-    return Array.isArray(JSON.parse(files.readTextFile(`${dir}/${name}`)));
-  } catch {
-    return false;
-  }
-};
-
-/**
  * Every device whose facts were ever kept: Add hardware offers those no
  * longer in Hardware. One whose facts no longer read (an older format) still
- * counts, by its file's name. Clears what came before the store on the way.
+ * counts, by its file's name.
  */
-export const listSeen = (files: Pick<Platform, "readTextFile" | "listDir" | "removeFile">, intentPath: string): string[] => {
+export const listSeen = (files: Pick<Platform, "readTextFile" | "listDir">, intentPath: string): string[] => {
   const dir = devicesDir(intentPath);
-  const [old, current] = files
+  return files
     .listDir(dir)
-    .reduce<[string[], string[]]>(
-      ([old, current], name) =>
-        leftover(files, dir, name) ? [[...old, name], current] : deviceFile(name) ? [old, [...current, name]] : [old, current],
-      [[], []]
-    );
-  old.forEach((name) => files.removeFile(`${dir}/${name}`));
-  return current.map((name) => read(files, factsKeyAt(`${dir}/${name}`))?.hostname ?? name.slice(0, -".json".length));
+    .filter(deviceFile)
+    .map((name) => read(files, factsKeyAt(`${dir}/${name}`))?.hostname ?? name.slice(0, -".json".length));
 };
 
 export const writeFacts = (files: StoreFiles, intentPath: string, facts: DeviceFacts) => {

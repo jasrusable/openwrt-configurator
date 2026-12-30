@@ -1,7 +1,7 @@
 import test from "ava";
 import { sampleIntentText } from "../helpers/fixtures";
 import { tempDir } from "../helpers/tempDir";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import {
   factsMaxAgeMs,
@@ -142,7 +142,7 @@ test("a device read in time is not marked failed when its time limit passes afte
   t.is(readFacts(nodePlatform, path, ["home-router"])["home-router"]?.readAt, now);
 });
 
-test("a device named seen keeps its facts beside the list of devices seen", (t) => {
+test("facts written again keep the device's pinned key", (t) => {
   const path = intentFile();
   writeFacts(nodePlatform, path, { hostname: "seen", readAt: 7, schema, hostKey: { type: "ssh-ed25519", key: "K" } });
   writeFacts(nodePlatform, path, { hostname: "seen", readAt: 8, schema });
@@ -164,16 +164,13 @@ test("pins outlive facts that no longer parse: a later write keeps them, and a r
   t.like(readFacts(nodePlatform, path, ["ap-2"])["ap-2"], { readAt: 9, ...pinned });
 });
 
-test("the devices seen: every device's file, whether its facts read or not; files from before the store cleared", (t) => {
+test("the devices seen: every device's file, whether its facts read or not", (t) => {
   const path = intentFile();
   const dir = `${path}.state/devices`;
   mkdirSync(dir, { recursive: true });
   writeFacts(nodePlatform, path, { hostname: "home-router", readAt: 1, schema });
   writeFileSync(`${dir}/old-ap.json`, JSON.stringify({ format: 2, value: { hostname: "old-ap", schema: "unreadable" } }));
-  for (const old of ["home-router.failed.json", "inspected-10.0.0.66.json", ".seen.json"]) writeFileSync(`${dir}/${old}`, "{}");
-  writeFileSync(`${dir}/seen.json`, JSON.stringify(["home-router"]));
   t.deepEqual(listSeen(nodePlatform, path).sort(), ["home-router", "old-ap"]);
-  t.deepEqual(readdirSync(dir).sort(), ["home-router.json", "old-ap.json"]);
 });
 
 test("a device's MACs are in its facts after its next read: a new mesh neighbour is named from then on", async (t) => {

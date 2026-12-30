@@ -49,7 +49,7 @@ By what you want to change. What each part is: [architecture.md](architecture.md
     lists only a patch that overrides a setting (one turned off stays, so it
     can be turned back on); the others apply with no row. It shows each one's
     state per device from stored facts
-    (`patchStatus`, `GET /api/patches`: active, off, not needed, not for this
+    (`patchStatus`: active, off, not needed, not for this
     device and why, fixed in its release, not read); Hardware lists a
     device's fixes; Overview says when one can be dropped (fixed on every
     device it targets, active on none). The apply diff labels the lines a

@@ -14,7 +14,6 @@ import { provisionRoutes } from "./api/provision";
 import { sessionRoutes } from "./api/session";
 import { staticFiles } from "./api/static";
 import { statusRoutes } from "./api/status";
-import { patchesRoutes } from "./api/patches";
 import { backupRoutes } from "./api/backup";
 import { Auth } from "./auth";
 import { ApiContext, json, refuse, router } from "./router";
@@ -56,7 +55,7 @@ export const uiHandler = ({
   const context: ApiContext = { intentPath, platform, statusDir, now };
   const notFound = async () => refuse("not-found", "Not found.");
   const api = router(
-    [intentRoutes, provisionRoutes, devicesRoutes, statusRoutes, discoverRoutes, actionRoutes, patchesRoutes, firmwareRoutes, backupRoutes, appRoutes].flatMap((routes) => routes(context)),
+    [intentRoutes, provisionRoutes, devicesRoutes, statusRoutes, discoverRoutes, actionRoutes, firmwareRoutes, backupRoutes, appRoutes].flatMap((routes) => routes(context)),
     notFound
   );
   const session = auth && router(sessionRoutes({ auth, platform, intentPath, attemptsDir: loginAttemptsDir, now }), notFound);

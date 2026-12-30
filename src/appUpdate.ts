@@ -86,20 +86,18 @@ export const appVersions = async (platform: Run): Promise<{ installed: string; a
   return { installed, ...(available ? { available } : {}) };
 };
 
-/** Fetches the feeds' index when the last fetch is older than `maxAgeMs` (0: now). Only where apk knows this app. */
+/** Fetches the feeds' index when the last fetch is old. Only where apk knows this app. */
 export const refreshAppIndex = async ({
   intentPath,
   platform,
   now = Date.now,
-  maxAgeMs = appIndexFreshMs,
 }: {
   intentPath: string;
   platform: Pick<Platform, "run" | "readTextFile" | "writeFileAtomic" | "mkdirp" | "removeFile">;
   now?: () => number;
-  maxAgeMs?: number;
 }) => {
   const last = read(platform, checkedKey(intentPath))?.at;
-  if (last !== undefined && now() - last < maxAgeMs) return;
+  if (last !== undefined && now() - last < appIndexFreshMs) return;
   if (!(await appVersions(platform))) return;
   const fetched = await runs(platform, ["apk", "update"], 60_000);
   if (fetched?.code === 0) tryWrite(platform, checkedKey(intentPath), { at: now() });

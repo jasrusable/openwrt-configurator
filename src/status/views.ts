@@ -12,7 +12,7 @@ import { type Intent } from "../intent/schema";
 import { bands } from "../intent/radios";
 import { routerBroadcasts } from "../intent/fragment";
 import type { DeviceStatus, InternetCheck, PortLink } from "./device";
-import { lineWorks, memoryUsed, networkOfAddress, type NetworkStatus, Reachability, readDevices, readOf, reached, routerOf, weakMeshLinkMbps, whyUnread } from "./network";
+import { lineWorks, memoryUsed, networkOfAddress, Reachability, readDevices, readOf, reached, routerOf, whyUnread } from "./network";
 import { bandOf, peerConnectedSeconds } from "./values";
 import { droppableFixes } from "../intent/patches/status";
 
@@ -564,19 +564,6 @@ export const internetCountersOf = (intent: Intent, devices: Reachability[]) => {
     })
   );
   return Object.keys(lines).length ? { lines, at: router.readAt } : undefined;
-};
-
-type MeshNode = NonNullable<NetworkStatus["mesh"]>[number];
-
-/** A mesh node's state in a few words, and whether it is as it should be. */
-export const meshNodeState = (node: MeshNode | undefined) => {
-  const links = node?.links ?? [];
-  const best = Math.max(0, ...links.map((l) => l.throughput));
-  if (node?.dropsLargeFrames) return { word: "Cable drops large packets", good: false };
-  if (!links.length) return { word: "No link", good: false };
-  if (best < weakMeshLinkMbps) return { word: "Weak link", good: false };
-  if (node?.fragmentsOverCable) return { word: "Linked, splitting over cable", good: false };
-  return { word: "Linked", good: true };
 };
 
 /** A VPN client's or site's state, from seconds since its last handshake. */

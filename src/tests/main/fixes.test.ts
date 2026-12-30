@@ -2,10 +2,7 @@
 // device by device, from the intent and the devices' facts; which fixes can
 // go; and which of an apply's changes each fix makes, derived from its effect.
 import test from "ava";
-import { readFileSync, writeFileSync } from "fs";
-import { uiHandler } from "../../server/app";
-import { nodePlatform } from "../../platforms/node";
-import { tempDir } from "../helpers/tempDir";
+import { readFileSync } from "fs";
 import { join } from "path";
 import { deviceSchemaSchema } from "../../deviceSchema";
 import { compileIntent } from "../../intent/compile";
@@ -96,17 +93,4 @@ test("the apply diff says which changes come from a fix, worked out from what th
   t.true(diff.files.some((f) => f.fix === "Energy Efficient Ethernet off on the NWA50AX Pro's port"));
   t.is(diff.packages.fixes?.["ethtool-full"], "Energy Efficient Ethernet off on the NWA50AX Pro's port");
   t.true(diff.config.filter((c) => c.key.endsWith(".ssid")).every((c) => !c.fix), "what the settings make has no fix");
-});
-
-test("GET /api/patches: every fix with where it applies, from the saved settings and stored facts, no device read", async (t) => {
-  const dir = tempDir("fixes-api");
-  const intentPath = join(dir, "intent.json");
-  writeFileSync(intentPath, JSON.stringify(intent()), { mode: 0o600 });
-  const handle = uiHandler({ intentPath, uiRoot: dir, platform: nodePlatform });
-  const response = await handle({ method: "GET", path: "/api/patches", body: "", headers: { "x-onc": "1" } });
-  t.is(response.status, 200);
-  const { patches: views } = JSON.parse(response.body) as { patches: ReturnType<typeof patchStatus> };
-  const ft = views.find((v) => v.id === "ft-key-race")!;
-  t.deepEqual(ft.devices.map((d) => [d.device, d.state]), [["home-router", "unknown"], ["home-ap-1", "unknown"]], "no facts stored: not known yet");
-  t.true(views.every((v) => v.title && v.references.length && v.effects.length));
 });

@@ -16,8 +16,6 @@ import { peerConnectedSeconds } from "./values";
 import type { Attention, ClientView, DeviceView, RadioView } from "./views";
 
 
-/** A mesh link slower than this (BATMAN_V's estimate) shows as weak: below it, a cable or a nearer node would help. */
-export const weakMeshLinkMbps = 20;
 /** A device's read: what it said, or why it could not be read. */
 export type Reachability = Result<DeviceStatus, DeviceFailure>;
 

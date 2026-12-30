@@ -93,6 +93,6 @@ test("the feeds' index is fetched at most once a day, and only where apk knows t
   t.is(fetches(), 2);
   t.is((await appUpdate({ intentPath, platform }))?.checkedAt, 25 * 3_600_000);
   const mac = { ...platform, run: async () => Promise.reject(new Error("ENOENT")) };
-  await refreshAppIndex({ intentPath, platform: mac, maxAgeMs: 0 });
+  await refreshAppIndex({ intentPath, platform: mac, now: () => 50 * 3_600_000 });
   t.is(await appUpdate({ intentPath, platform: mac }), undefined);
 });

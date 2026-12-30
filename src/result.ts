@@ -13,10 +13,6 @@ export const err = <E>(error: E): Err<E> => ({ ok: false, error });
 export const map = <T, U, E>(result: Result<T, E>, fn: (value: T) => U): Result<U, E> =>
   result.ok ? ok(fn(result.value)) : result;
 
-/** The value, or what `onError` makes of the failure. */
-export const unwrapOr = <T, E>(result: Result<T, E>, onError: (error: E) => T): T =>
-  result.ok ? result.value : onError(result.error);
-
 /** What a thrown value says, in words. */
 export const messageOf = (thrown: unknown) => String((thrown as Error)?.message ?? thrown);
 
