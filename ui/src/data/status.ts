@@ -19,9 +19,11 @@ const every = 10_000;
 export const prefetchNetworkStatus = (queryClient: QueryClient) =>
   queryClient.prefetchQuery({ queryKey: statusKey, queryFn: loadNetworkStatus, staleTime: 0 });
 
-export const useNetworkStatus = () =>
+/** `asking` false: what was last read, without asking (which keeps the devices read fast). */
+export const useNetworkStatus = ({ asking = true }: { asking?: boolean } = {}) =>
   useQuery({
     queryKey: statusKey,
+    enabled: asking,
     queryFn: loadNetworkStatus,
     refetchInterval: every,
     staleTime: every,

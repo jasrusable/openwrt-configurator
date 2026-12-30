@@ -24,7 +24,8 @@ const pageEntries: Entry[] = [
 
 const useEntries = (opened: boolean) => {
   const intent: Intent = useDraftValue();
-  const clients = useNetworkStatus().data?.clientList;
+  // Asked only while open: the finder is on every page, and each ask has the devices read fast.
+  const clients = useNetworkStatus({ asking: opened }).data?.clientList;
   // Worked out as it opens, from the draft then: not on every keystroke elsewhere.
   return useMemo(() => {
     if (!opened) return [];
