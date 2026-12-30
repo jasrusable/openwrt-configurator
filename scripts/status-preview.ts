@@ -228,6 +228,7 @@ const read = (t: number, wanCount: number, busyLoft: number): NetworkStatus => (
   internetCheck: { latencyMs: 11.4, lossPercent: 0, jitterMs: 1.8, gateway: "203.0.113.1", gatewayMs: 2.1, gatewayLossPercent: 0, publicIpv4: "203.0.113.7", dnsOk: true, doh: [{ port: 5053, ok: true }, { port: 5054, ok: true }], queues: [{ device: "eth1", running: true }] },
   internetCounters: { lines: { wan: { rx: wanCount, tx: wanCount / 8 }, wanb: { rx: 1e6, tx: 1e5 } }, at: t },
   reservations: [macOf(16), macOf(9)],
+  applied: "differs",
 });
 
 // History: a point a minute for a day, every 15 minutes for 30 days.

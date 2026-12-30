@@ -11,7 +11,7 @@ import { isPrivateRange } from "../../../../src/intent/addresses";
 import { dohPorts, fallbackOf, providerLabels } from "../../../../src/intent/dns";
 import type { Intent } from "../../../../src/intent/schema";
 import { bloatGrade } from "../../../../src/status/actions";
-import { thresholds, tone as toneOf, Tone, worst } from "../../../../src/status/health";
+import { queueingOf, thresholds, tone as toneOf, Tone, worst } from "../../../../src/status/health";
 import { useRangeSwitch, useSeries, useSeriesPoints } from "../../data/history";
 import { eventTone, throughputNow, useNetworkStatus, useSpeedTest, useSpeedTests } from "../../data/status";
 import { duration } from "../../facts";
@@ -316,18 +316,16 @@ export const InternetStatusPage = () => {
             ...doh.map(([label, state]): [string, React.ReactNode, string] => [label, <ToneValue key={label} tone={state.tone}>{state.text}</ToneValue>, "dns.upstream"]),
             [
               "Smart queueing",
-              check?.queues.length ? (
+              check ? (
                 <span key="q">
-                  {check.queues.some((q) => q.running) && `On ${check.queues.filter((q) => q.running).map((q) => q.device).join(", ")}`}
-                  {check.queues.every((q) => q.running) ? null : (
-                    <ToneValue tone="poor">
-                      {check.queues.some((q) => q.running) ? " · " : ""}Set, but not running on {check.queues.filter((q) => !q.running).map((q) => q.device).join(", ")}
-                    </ToneValue>
-                  )}
-                  {bloat ? <Text span size="xs" c="dimmed"> · +{bloat.addedMs} ms under load at the last test</Text> : null}
+                  {queueingOf(check.queues, live?.applied).map(({ text, tone }, i) => (
+                    <span key={text}>
+                      {i > 0 ? " · " : ""}
+                      {tone ? <ToneValue tone={tone}>{text}</ToneValue> : text}
+                    </span>
+                  ))}
+                  {check.queues.length > 0 && bloat ? <Text span size="xs" c="dimmed"> · +{bloat.addedMs} ms under load at the last test</Text> : null}
                 </span>
-              ) : check ? (
-                "Off"
               ) : undefined,
             ],
           ]}

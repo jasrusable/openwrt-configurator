@@ -85,6 +85,8 @@ export type NetworkStatus = {
   deviceViews?: DeviceView[];
   radios?: RadioView[];
   internetCheck?: InternetCheck;
+  /** Whether the saved settings, which all of this is judged by, are what was last applied from here. */
+  applied?: "none" | "matches" | "differs";
   /** What happened lately, newest first (the collector's, events.ts). */
   events?: NetworkEvent[];
   /** Every MAC with a fixed address in your settings, lower case. */

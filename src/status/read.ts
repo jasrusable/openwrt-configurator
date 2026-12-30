@@ -154,12 +154,13 @@ export const readNetworkStatus = async ({
   const applied = liveState(intentPath, platform);
   return ok({
     ...networkStatus(intent, devices, Object.fromEntries(Object.entries(facts).map(([name, f]) => [name, f?.macs]))),
-    attention: attentionOf({ intent, devices, facts, ...(applied ? { applied } : {}) }),
+    attention: attentionOf({ intent, devices, facts, applied }),
     clientList: clientsOf(intent, devices, facts),
     deviceViews: devicesOf(intent, devices, facts, (name) => expected(name).mustRun),
     radios: radiosOf(devices),
     ...(counters ? { internetCounters: counters } : {}),
     ...(check ? { internetCheck: check } : {}),
+    applied,
     reservations: intent.networks.flatMap((n) => n.dhcp.reservations.map((r) => r.mac.toLowerCase())),
   });
 };

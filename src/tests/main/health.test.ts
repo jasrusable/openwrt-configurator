@@ -1,7 +1,7 @@
 // The four words every Status page colours by, and a client's health with
 // its cause: the thresholds of internal/design/status-redesign.md, held.
 import test from "ava";
-import { cellTone, clientHealth, needsLook, tone, uptimeOf, worst } from "../../status/health";
+import { cellTone, clientHealth, needsLook, queueingOf, tone, uptimeOf, worst } from "../../status/health";
 import type { ClientView } from "../../status/views";
 
 test("each reading's tone at its thresholds; unknown is off", (t) => {
@@ -19,6 +19,15 @@ test("the worst of several, what is not known left out", (t) => {
   t.is(worst("good", "off", "fair"), "fair");
   t.is(worst("off", "off"), "off");
   t.is(worst(), "off");
+});
+
+test("smart queueing not running is a fault only once the settings asking for it are applied", (t) => {
+  const [on, off] = [{ device: "eth1", running: true }, { device: "eth2", running: false }];
+  t.deepEqual(queueingOf([on, off], "matches"), [{ text: "On eth1" }, { text: "Set, but not running on eth2", tone: "poor" }]);
+  for (const applied of ["differs", "none"] as const) {
+    t.deepEqual(queueingOf([off], applied), [{ text: "Not running on eth2: your settings are not applied from here yet" }]);
+  }
+  t.deepEqual(queueingOf([], "matches"), [{ text: "Off" }]);
 });
 
 const wifi = (over: Partial<Extract<ClientView["connection"], { kind: "wifi" }>> = {}, rest: Partial<ClientView> = {}): ClientView => ({

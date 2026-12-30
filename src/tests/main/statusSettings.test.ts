@@ -1,12 +1,14 @@
 // A status read loads and compiles the settings again only when the file
 // changed, and works out a device's state again only when its facts did.
 import test from "ava";
-import { readFileSync, writeFileSync } from "fs";
-import { join } from "path";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { dirname, join } from "path";
+import { jobPaths } from "../../apply/job";
 import { deviceSchemaSchema } from "../../deviceSchema";
 import { writeFacts } from "../../deviceFacts";
 import { nodePlatform } from "../../platforms/node";
-import { readStatusSettings } from "../../status/read";
+import { readNetworkStatus, readStatusSettings } from "../../status/read";
+import { network } from "../helpers/fakeNetwork";
 import { sampleIntentText, repoRoot } from "../helpers/fixtures";
 import { tempDir } from "../helpers/tempDir";
 
@@ -40,4 +42,20 @@ test("the settings are loaded again only when the file changes, a device's state
   writeFileSync(path, sampleIntentText().replace('"home-router"', '"gateway"'), { mode: 0o600 });
   const renamed = await settings();
   t.deepEqual(renamed.ready.map((d) => d.hostname).sort(), ["gateway", "home-ap-1"], "a changed file: loaded again");
+});
+
+test("a read says whether the settings it is judged by are applied", async (t) => {
+  const path = join(tempDir("status-applied"), "intent.json");
+  writeFileSync(path, sampleIntentText(), { mode: 0o600 });
+  const { platform } = network({});
+  const applied = async () => {
+    const read = await readNetworkStatus({ intentPath: path, platform });
+    return read.ok ? read.value.applied : read.error.message;
+  };
+  t.is(await applied(), "none");
+  mkdirSync(dirname(jobPaths(path).live), { recursive: true });
+  copyFileSync(path, jobPaths(path).live);
+  t.is(await applied(), "matches");
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(sampleIntentText()), system: { ...JSON.parse(sampleIntentText()).system, timezone: "Europe/Oslo" } }), { mode: 0o600 });
+  t.is(await applied(), "differs");
 });

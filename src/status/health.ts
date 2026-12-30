@@ -2,6 +2,8 @@
 // fair, poor, or off (unknown, not read). The thresholds are written once,
 // here, and the pages colour a value by them (internal/design/status-redesign.md's
 // table). A client's health names its cause, never an opaque score. Pure.
+import type { InternetCheck } from "./device/types";
+import type { NetworkStatus } from "./network";
 import type { ClientView, RadioView } from "./views";
 
 export type Tone = "good" | "fair" | "poor" | "off";
@@ -55,6 +57,22 @@ const rank: Record<Tone, number> = { off: 0, good: 1, fair: 2, poor: 3 };
 
 /** The worst of several, ignoring what is not known; off when nothing is. */
 export const worst = (...tones: Tone[]): Tone => tones.reduce<Tone>((w, t) => (rank[t] > rank[w] ? t : w), "off");
+
+/**
+ * Smart queueing, in words: where it runs, and where the saved settings want
+ * it but it does not. That is a fault only once they are applied.
+ */
+export const queueingOf = (queues: InternetCheck["queues"], applied: NetworkStatus["applied"]): { text: string; tone?: Tone }[] => {
+  const names = (running: boolean) => queues.filter((q) => q.running === running).map((q) => q.device).join(", ");
+  const [on, off] = [names(true), names(false)];
+  return [
+    ...(on ? [{ text: `On ${on}` }] : []),
+    ...(off
+      ? [applied === "matches" ? { text: `Set, but not running on ${off}`, tone: "poor" as const } : { text: `Not running on ${off}: your settings are not applied from here yet` }]
+      : []),
+    ...(queues.length ? [] : [{ text: "Off" }]),
+  ];
+};
 
 /** A stronger access point by this much (dB) is worth moving to. */
 export const roamGainDb = 10;
