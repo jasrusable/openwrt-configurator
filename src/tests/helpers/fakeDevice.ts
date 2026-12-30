@@ -352,6 +352,7 @@ export const fakeDevice = ({
         record("recovered");
         return ok("ONC_RECOVERED\n");
       case "done":
+        record("done");
         return ok("ONC_DONE\n");
       case "drop":
         record("drop");

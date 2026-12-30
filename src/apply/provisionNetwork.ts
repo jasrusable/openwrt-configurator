@@ -176,15 +176,16 @@ const runUnconfirmed = async (runs: DeviceRun[]): Promise<RunResult> => {
   };
   for (const planned of runs) {
     let committed = false;
+    // The session it was last reached over.
+    let session: Session | undefined;
     try {
+      const live = await withLiveSession(planned);
+      session = live.ssh;
       // No rollback, but the agent all the same: every step on the device is one of its verbs.
-      const installed = await installAgent(await withLiveSession(planned));
+      const installed = await installAgent(live);
       if (!installed.ok) return stopped(installed.error.message, planned.hostname, false);
       const configured = await configureDevice(installed.value);
-      if (!configured.ok) {
-        await finishRun(installed.value, installed.value.ssh);
-        return stopped(configured.error.message, planned.hostname, false);
-      }
+      if (!configured.ok) return stopped(configured.error.message, planned.hostname, false);
       const run = configured.value;
       const commit = await commitDevice(run);
       // A failed commit may have persisted part of it.
@@ -193,19 +194,19 @@ const runUnconfirmed = async (runs: DeviceRun[]): Promise<RunResult> => {
       run.ssh.dispose();
       // The commit may have severed that session: what follows runs over a
       // new one, as a confirmed run's does.
-      const session = await reconnect(run, 60);
-      try {
-        await startServices(run, session);
-        const hooked = await runPostReloadHooks(run, session);
-        if (!hooked.ok) return stopped(hooked.error, run.hostname, true);
-        warnAbout(await checkServices(run, session));
-      } finally {
-        await finishRun(run, session);
-        session.dispose();
-      }
+      session = await reconnect(run, 60);
+      await startServices(run, session);
+      const hooked = await runPostReloadHooks(run, session);
+      if (!hooked.ok) return stopped(hooked.error, run.hostname, true);
+      warnAbout(await checkServices(run, session));
     } catch (thrown) {
       // A device that cannot be reached again, say: committed or not, it stops here.
       return stopped(messageOf(thrown), planned.hostname, committed);
+    } finally {
+      // However it went, and over a new session if need be: no watchdog clears
+      // up after this run, and an agent left there reads as an apply still
+      // running (a mesh node then keeps its rescue Wi-Fi off until it restarts).
+      if (session) (await callLive(planned, session, agent.finish(planned.runId)))?.session.dispose();
     }
     applied.push(planned.hostname);
     console.log(`Provisioned ${planned.hostname} (unconfirmed).`);

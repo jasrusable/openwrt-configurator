@@ -48,7 +48,7 @@ test.serial("one device: armed before configuring, disarmed only after confirmin
   await applies(t, run([device]));
   t.deepEqual(
     device.events.filter((e) => e !== "revert"),
-    ["prepare", "arm", "packages", "configure", "commit", "settle", "asleep", "disarm"]
+    ["prepare", "arm", "packages", "configure", "commit", "settle", "asleep", "disarm", "done"]
   );
   t.true(device.changed);
   // Wiped, then exactly the declared config: the stale interface and the
@@ -565,6 +565,21 @@ test.serial("a rolled-back run says root's password stays as it set it, when a r
   t.regex(error!.message, /root's password is one: as this run set it on a\)/);
   const clean = await failure(t, run([fakeDevice({ hostname: "c" }), fakeDevice({ hostname: "d", failOn: "configure" })]));
   t.regex(clean!.message, /No device keeps a change from this run:/);
+});
+
+test.serial("--no-confirm takes its agent off the device however it ends, over a new session if need be: nothing else clears it up", async (t) => {
+  const clock = virtualClock();
+  const unconfirmed = (device: ReturnType<typeof fakeDevice>) =>
+    quietly(() => provisionNetwork({ devices: [device.options(clock)], confirm: false, confirmTimeoutSeconds: 60 }));
+  const applied = fakeDevice({ hostname: "a", onEvent: (e) => e === "commit" && applied.dropSessions() });
+  const refused = fakeDevice({ hostname: "b", failOn: "configure" });
+  const failedCommit = fakeDevice({ hostname: "c", failOn: "commit" });
+  const cutOff = fakeDevice({ hostname: "d", failOn: "commit", onEvent: (e) => e === "revert" && cutOff.dropSessions() });
+  for (const device of [applied, refused, failedCommit, cutOff]) {
+    await unconfirmed(device);
+    t.is(device.events.filter((e) => e === "done").length, 1, `${device.hostname}: ${device.events.join(", ")}`);
+    t.is(device.events[device.events.length - 1], "done");
+  }
 });
 
 test.serial("--no-confirm stopped after committing some devices: partial, each one committed kept", async (t) => {
