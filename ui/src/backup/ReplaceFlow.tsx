@@ -63,16 +63,15 @@ const Findings = ({ review, kind, unsaved, firstRun }: { review: BackupReview; k
     </Stack>
   );
 
+/** Mounted while it is open: each opening starts anew. */
 export const ReplaceFlow = ({
   kind,
-  opened,
   onClose,
   onDone,
   unsaved = false,
   firstRun = false,
 }: {
   kind: Replacement;
-  opened: boolean;
   onClose: () => void;
   /** The settings as now saved. */
   onDone: (intent: Intent) => void;
@@ -101,19 +100,11 @@ export const ReplaceFlow = ({
       onClose();
     },
   });
-  // Each time it opens, from the start: no file, no review.
-  useEffect(() => {
-    if (!opened) return;
-    setSource(kind === "defaults" ? { from: "defaults" } : undefined);
-    review.reset();
-    restore.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, kind]);
   // Reviewed again whenever what is asked changes.
   useEffect(() => {
-    if (opened && source) review.mutate();
+    if (source) review.mutate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, source]);
+  }, [source]);
 
   const chooseFile = async (file: File | null) => {
     if (!file) return;
@@ -123,7 +114,7 @@ export const ReplaceFlow = ({
   const ready = !!result && !result.issues.length && !review.isPending;
   return (
     <Modal
-      opened={opened}
+      opened
       onClose={onClose}
       title={<Text fw={600}>{words[kind].title}</Text>}
       size="lg"

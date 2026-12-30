@@ -136,7 +136,7 @@ export const FirstRun = ({ unreadable }: { unreadable?: string }) => {
           </Stack>
         </Card>
       </Stack>
-      {restoring && <ReplaceFlow kind="file" opened firstRun onClose={() => setRestoring(false)} onDone={() => undefined} />}
+      {restoring && <ReplaceFlow kind="file" firstRun onClose={() => setRestoring(false)} onDone={() => undefined} />}
     </Center>
   );
 };

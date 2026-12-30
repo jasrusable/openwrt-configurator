@@ -45,7 +45,6 @@ export const BackupPage = () => {
       {replacing && (
         <ReplaceFlow
           kind={replacing}
-          opened
           unsaved={unsaved}
           onClose={() => setReplacing(undefined)}
           // The draft starts again from what is now saved: unsaved edits go, as the review said.
