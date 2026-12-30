@@ -121,6 +121,9 @@ in_lib 'nx b ip addr del 10.20.0.1/32 dev eth0'
 in_lib 'echo 1 > /proc/sys/net/ipv4/conf/br-test.20/arp_accept
   nx b ip addr add 10.20.0.3/32 dev eth0; nx b arping -U -c 2 -I eth0 10.20.0.3 >/dev/null; nx b ip addr del 10.20.0.3/32 dev eth0; sleep 1; nx a ip addr add 10.20.0.9/24 dev eth0'
 same "the router's address claimed over Wi-Fi: not passed on" "$wired heard:some" "$(in_lib 'ask a wired 10.20.0.3')"
+# Its bridge port not yet the new one: taken as having left.
+in_lib "echo '$b phy1-ap0' > /tmp/left; sleep 1; ip neigh del 10.20.0.3 dev br-test.20 2>/dev/null; say b 10.20.0.3"
+same "nor claimed just as a device changes band" "" "$(in_lib "at 10.20.0.3 | grep $b")"
 in_lib 'say wired 10.20.0.60; say b 10.20.0.60'
 same "a wired device's address claimed over Wi-Fi: not passed on" "" "$(in_lib 'at 10.20.0.60 | grep -v 02:00:00:00:00:03')"
 in_lib "say b 10.20.0.61 $a; say b 10.20.0.62 02:00:00:00:00:77"

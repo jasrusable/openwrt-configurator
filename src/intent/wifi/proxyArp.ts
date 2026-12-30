@@ -98,14 +98,13 @@ function claimed(dev, holder, by) {
 }
 
 function learn(dev, dst, mac, sender) {
-	if (sender in gone[dev]) return;
 	const holder = holders[dev][dst];
 	const known = rtnl.request(c.RTM_GETNEIGH, 0, { family: AF_INET, dev, dst });
 	if (sender == mac && holder?.mac == mac &&
 	    (!holder.wifi || (!holder.rival && known?.lladdr == mac && known.flags & NTF_EXT_LEARNED))) return;
 	const port = port_of(dev, mac), wifi = is_wifi(port);
 	// Not another network's address, nor 0.0.0.0 (a device checking that one is free).
-	if (sender != mac || !port || !is_own(dev, dst)) return drop(known);
+	if (sender != mac || sender in gone[dev] || !port || !is_own(dev, dst)) return drop(known);
 	const now = holders[dev][dst] = claimed(dev, holder, { mac, wifi });
 	if (now.mac != mac) return drop(known);
 	if (!wifi) return;
