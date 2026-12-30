@@ -143,6 +143,31 @@ test.serial("the collector goes on after a read that throws, and says it once", 
   t.deepEqual(errors, ["Reading status: No space left on device"]);
 });
 
+test("a read knows whether someone is looking: only then is an outside service asked", async (t) => {
+  const dir = tempDir("collector");
+  let clock = 1_000_000;
+  const start = clock;
+  const reads: { at: number; watched?: boolean }[] = [];
+  await runCollector({
+    intentPath: join(dir, "missing.json"),
+    platform: { ...nodePlatform, sleep: async (ms: number) => void (clock += ms) },
+    dir,
+    now: () => clock,
+    stop: () => clock - start > 130_000,
+    collect: async ({ state, watched }) => {
+      reads.push({ at: clock - start, watched });
+      if (reads.length === 2) markWanted(nodePlatform, dir, clock);
+      return ok(state);
+    },
+  });
+  t.deepEqual(reads.slice(0, 4), [
+    { at: 0, watched: false },
+    { at: 60_000, watched: false },
+    { at: 70_000, watched: true },
+    { at: 80_000, watched: true },
+  ]);
+});
+
 test("a router's history goes to its flash every six hours, not more often", async (t) => {
   const [dir, persistDir] = [tempDir("collector"), tempDir("collector")];
   const hour = 3_600_000;
@@ -310,7 +335,7 @@ test("a device that did not answer once: its clients stay where they were, and i
     first.state
   );
   t.deepEqual(dark.moves?.byClient, {}, "nobody left");
-  t.is(dark.histories.day.clients?.length, 1, "a gap in the graph, not a zero");
+  t.is(dark.histories.day.internet?.length, 1, "a gap in the graph, not a zero");
 });
 
 test("a restart while no collector ran is told at its first read: this app's own router's, after a power cut", async (t) => {

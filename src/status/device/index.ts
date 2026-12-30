@@ -33,8 +33,8 @@ export { parseHeardBy, parseWifi } from "./wifi";
  * wired mesh's pings, nlbwmon's counts, usteer's view). Absent: not read.
  */
 export type StatusExtras = {
-  /** The router's checks: the devices smart queueing shapes, and each DNS-over-HTTPS instance's port to ask. */
-  internet?: { shaped: string[]; doh?: number[] };
+  /** The router's checks: the devices smart queueing shapes, each DNS-over-HTTPS instance's port to ask, and whether to ask for the public address. */
+  internet?: { shaped: string[]; doh?: number[]; askAddress?: boolean };
   log?: boolean;
   /** The wired mesh's link there (meshWiredLink: its VLAN device, and what carries it). */
   meshWired?: MeshWiredLink;
@@ -96,7 +96,8 @@ export const readDeviceStatus = async (
     internetCheck: extras.internet
       ? internetCheck(
           extras.internet.shaped.filter((d) => /^[A-Za-z0-9._@-]+$/.test(d)),
-          (extras.internet.doh ?? []).filter((p) => Number.isInteger(p) && p > 0 && p < 65536)
+          (extras.internet.doh ?? []).filter((p) => Number.isInteger(p) && p > 0 && p < 65536),
+          extras.internet.askAddress
         )
       : raw("true"),
     log: extras.log ? logProbe : raw("true"),

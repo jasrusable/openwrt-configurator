@@ -353,14 +353,16 @@ export const collectOnce = async ({
   dir,
   now = Date.now,
   state,
+  watched,
 }: {
   intentPath: string;
   platform: Platform;
   dir: string;
   now?: () => number;
   state: State;
+  watched?: boolean;
 }): Promise<Result<State, Problem>> => {
-  const read = await readNetworkStatus({ intentPath, platform, now });
+  const read = await readNetworkStatus({ intentPath, platform, now, watched });
   if (!read.ok) return read;
   const at = now();
   const settings = await readStatusSettings(intentPath, platform);
@@ -472,7 +474,7 @@ export const runCollector = async ({
         lastRead = t;
         // Whatever goes wrong (a full disk, a bug) is said, and the loop goes on.
         const attempted = await attempt(
-          () => collect({ intentPath, platform, dir, now, state }),
+          () => collect({ intentPath, platform, dir, now, state, watched }),
           (thrown) => problem("internal", messageOf(thrown))
         );
         const result = attempted.ok ? attempted.value : attempted;

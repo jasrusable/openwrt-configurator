@@ -68,6 +68,13 @@ test("the router's checks: the internet's and the gateway's round trip, loss and
   t.is(parseInternetCheck("gateway ;reboot\ndns ok").gateway, undefined, "only an address");
 });
 
+test("the public address is asked of an outside service only while someone looks; else the last answer is given", (t) => {
+  t.regex(internetCheck([], [], true).command, /api\.ipify\.org/);
+  const unwatched = internetCheck([], [], false).command;
+  t.notRegex(unwatched, /https?:/);
+  t.regex(unwatched, /cp \$f \$d\/ip/);
+});
+
 test("smart queueing is on only where cake runs: any device has some queue", (t) => {
   const bin = tempDir("tc");
   // What tc printed: a router shaping eth1, and a container's plain eth0.

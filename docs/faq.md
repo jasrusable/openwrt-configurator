@@ -40,6 +40,15 @@ For a driver or a small tool, list its package in the device's [`extra_packages`
 
 Mesh, VPN and dynamic DNS are experimental. Firmware upgrades have run on one real router and access point so far, and routers with older swconfig switches have only been checked offline. The full list is in [TODO.md](../TODO.md).
 
+### What does it contact on the internet?
+
+- **Your router, to check the line:** it pings 1.1.1.1 and looks up openwrt.org. While you have the app open, it also asks api.ipify.org for your public address, at most every 5 minutes.
+- **OpenWrt's servers:** for its releases, about once a day, and for packages and firmware when you apply or upgrade.
+- **This project's own package feed,** when the app runs on your router, to see if there's a new version.
+- **speed.cloudflare.com,** only when you run a speed test.
+
+What you set up yourself, such as encrypted DNS or dynamic DNS, contacts its own provider. Dynamic DNS also uses api.ipify.org.
+
 ### How do I report a problem?
 
 [Open an issue](https://github.com/jasrusable/openwrt-configurator/issues) with your OpenWrt release, your device models and roles, and what happened. The output of `openwrt-configurator provision network.json --plan` helps, and hides your passwords. Look it over before posting, because it still shows your network's names and addresses.

@@ -115,10 +115,13 @@ export const readNetworkStatus = async ({
   intentPath,
   platform,
   now = Date.now,
+  watched = true,
 }: {
   intentPath: string;
   platform: Platform;
   now?: () => number;
+  /** Someone is looking: an outside service (ipify) is asked only then. */
+  watched?: boolean;
 }): Promise<Result<NetworkStatus, Problem>> => {
   const loaded = await readStatusSettings(intentPath, platform);
   if (!loaded.ok) return loaded;
@@ -136,7 +139,7 @@ export const readNetworkStatus = async ({
       // Where its mesh over cables runs: what locating just read it is (DSA or swconfig).
       const wired = meshWiredLink(f.schema);
       return readDeviceStatus(f.hostname, f.session, now, mustRun, {
-        ...(router ? { internet: { shaped, doh: dohOf(intent) }, mdns: true } : {}),
+        ...(router ? { internet: { shaped, doh: dohOf(intent), askAddress: watched }, mdns: true } : {}),
         log: true,
         ...(wired ? { meshWired: wired } : {}),
         traffic: true,

@@ -108,7 +108,8 @@ export const internetCheckSeconds = 6;
 /** Where latency is measured to, from the router. */
 export const latencyTarget = "1.1.1.1";
 
-export const internetCheck = (shaped: string[], doh: number[] = []) =>
+/** `askAddress`: the public address asked of ipify, else only the last answer given. */
+export const internetCheck = (shaped: string[], doh: number[] = [], askAddress = true) =>
   raw(
     [
       "d=$(mktemp -d); pids=",
@@ -117,10 +118,12 @@ export const internetCheck = (shaped: string[], doh: number[] = []) =>
       'case "$g" in *[!0-9.]*) g= ;; esac',
       `ping -c 4 -W 1 ${latencyTarget} >$d/ping 2>/dev/null & pids="$pids $!"`,
       '[ -n "$g" ] && { ping -c 4 -W 1 "$g" >$d/gw 2>/dev/null & pids="$pids $!"; }',
-      // The public address, asked of ipify at most every 5 minutes (kept in the router's RAM), not every read.
+      // The public address, asked of ipify only while someone looks, and then at most every 5 minutes (kept in the router's RAM).
       keptInRam,
       "f=$s/public-ip; fetched=",
-      'if [ -s $f ] && find $f -mmin -5 2>/dev/null | grep -q .; then cp $f $d/ip; else fetched=1; uclient-fetch -q -T 4 -O $d/ip https://api.ipify.org >/dev/null 2>&1 & pids="$pids $!"; fi',
+      askAddress
+        ? 'if [ -s $f ] && find $f -mmin -5 2>/dev/null | grep -q .; then cp $f $d/ip; else fetched=1; uclient-fetch -q -T 4 -O $d/ip https://api.ipify.org >/dev/null 2>&1 & pids="$pids $!"; fi'
+        : "cp $f $d/ip 2>/dev/null",
       'nslookup openwrt.org 127.0.0.1 >$d/dns 2>/dev/null & pids="$pids $!"',
       ...doh.map((port) => `nslookup -port=${port} -timeout=2 -retry=1 openwrt.org 127.0.0.1 >$d/doh${port} 2>/dev/null & pids="$pids $!"`),
       // busybox's sleep takes whole seconds only.
