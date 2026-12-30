@@ -2,9 +2,9 @@
 # which OpenWrt image to boot, and how. Sets version, image, platform (for docker run),
 # pull_platform and node_platform, and pulls the image if it is not here.
 #
-# ONC_RIG_VERSION: a 25.12 point release (25.12.0, 25.12.6, ...) or SNAPSHOT;
+# ONC_RIG_VERSION: a 25.12 point release (25.12.0, 25.12.7, ...) or SNAPSHOT;
 # CI runs several (.github/workflows/test.yml).
-version=${ONC_RIG_VERSION:-25.12.6}
+version=${ONC_RIG_VERSION:-25.12.7}
 case $version in
   SNAPSHOT) tag=SNAPSHOT ;;
   *) tag=v$version ;;

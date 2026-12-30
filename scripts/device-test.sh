@@ -47,10 +47,10 @@ boot_device() {
 install_packages() { fetch_packages "$@"; add_packages; }
 fetch_packages() {
   mkdir -p "$work/apk"
-  for try in 1 2 3; do
+  for try in 1 2 3 4 5; do
     docker run --rm ${platform:+--platform "$platform"} -v "$work/apk:/out" "$image" \
       sh -c 'mkdir -p /var/lock; apk update && apk fetch -R -o /out "$@"' sh "$@" >"$work/fetch.log" 2>&1 && break
-    [ "$try" != 3 ] || { echo "could not fetch $*:"; tail -5 "$work/fetch.log"; exit 1; }
+    [ "$try" != 5 ] || { echo "could not fetch $*:"; tail -5 "$work/fetch.log"; exit 1; }
     sleep $((try * 5))
   done
 }

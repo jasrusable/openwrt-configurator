@@ -20,8 +20,8 @@
 # the real 90 s default.
 #
 # Needs docker (privileged containers), jq, openssl and `npm ci` done.
-# Usage: [ONC_RIG_VERSION=25.12.0|25.12.6|SNAPSHOT] [ONC_RIG_KEEP=1] scripts/rig-test.sh [job ...]
-#        (default: 25.12.6; jobs dbclient openssh node network)
+# Usage: [ONC_RIG_VERSION=25.12.0|25.12.7|SNAPSHOT] [ONC_RIG_KEEP=1] scripts/rig-test.sh [job ...]
+#        (default: 25.12.7; jobs dbclient openssh node network)
 
 # Device-side snippets are single-quoted on purpose: they expand in the container.
 # shellcheck disable=SC2016
@@ -73,6 +73,22 @@ run_container() {
     { cat "$work/docker.$$"; return 1; }
 }
 
+# Packages on a controller, which is not booted: all fetched first, then
+# installed offline. The server cuts a download short now and then: tried
+# again, and what still fails is said.
+install_on() { # container, packages
+  on=$1
+  shift
+  docker exec "$on" sh -c 'mkdir -p /var/lock /tmp/apk
+    for try in 1 2 3 4 5; do
+      if apk update >/tmp/apk.log 2>&1 && apk fetch -R -o /tmp/apk "$@" >>/tmp/apk.log 2>&1; then
+        apk add --allow-untrusted --repositories-file /dev/null /tmp/apk/*.apk >>/tmp/apk.log 2>&1 && exit 0
+      fi
+      sleep $((try * 5))
+    done
+    echo "  could not install $*:"; tail -5 /tmp/apk.log; exit 1' sh "$@"
+}
+
 # Run a command on the current device ($dev).
 device() { docker exec "$dev" sh -c "$1"; }
 
@@ -120,9 +136,11 @@ run_client() {
   case $client in
     dbclient | openssh)
       run_container --name "$ctl" -v "$work:/work" "$image" sleep infinity
-      docker exec "$ctl" sh -c 'mkdir -p /var/lock; apk update >/dev/null 2>&1; apk add quickjs >/dev/null 2>&1'
       if [ "$client" = openssh ]; then
-        docker exec "$ctl" sh -c 'apk add openssh-client >/dev/null 2>&1; rm -f /usr/bin/dbclient'
+        install_on "$ctl" quickjs openssh-client || return 1
+        docker exec "$ctl" rm -f /usr/bin/dbclient
+      else
+        install_on "$ctl" quickjs || return 1
       fi
       ;;
     node)
@@ -305,7 +323,7 @@ run_network() {
       netstat -ltn | grep -q ":22 " && [ -z "$(uci changes)" ] && [ -z "$(ls /tmp/onc-* /tmp/.onc-* 2>/dev/null)" ]'
   }
   run_container --name "$ctl" -v "$work:/work" "$image" sleep infinity
-  docker exec "$ctl" sh -c 'mkdir -p /var/lock; apk update >/dev/null 2>&1; apk add quickjs >/dev/null 2>&1'
+  install_on "$ctl" quickjs || return 1
 
   # together: both get a harmless change. partial: a's timezone changes, while
   # b's dropbear moves to a port nothing reconnects to — so b locks itself out,

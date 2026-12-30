@@ -31,8 +31,8 @@ prose:
   `scripts/equivalence.expected.json` (`--expect`).
 - **The rig:** `scripts/rig-test.sh` provisions OpenWrt in Docker over every
   SSH client path (`dbclient`, OpenSSH, Node, two devices).
-  `ONC_RIG_VERSION` picks the release (25.12.6 by default; CI runs 25.12.0,
-  25.12.6 and SNAPSHOT, the snapshot allowed to fail), `ONC_RIG_KEEP=1` keeps
+  `ONC_RIG_VERSION` picks the release (25.12.7 by default; CI runs 25.12.0,
+  25.12.7 and SNAPSHOT, the snapshot allowed to fail), `ONC_RIG_KEEP=1` keeps
   the containers for a look; the image choice is `scripts/openwrt-image.sh`
   (the arm64 rootfs is labelled `linux/aarch64_generic`: pulled by that
   label, run with no `--platform`).
