@@ -26,7 +26,7 @@ Updating changes nothing on your devices until you apply.
 - **Access points sent each other what they hear through every Wi-Fi network too, every second, even with only one access point.** Nothing on the Wi-Fi reads it, it takes airtime, and sleeping phones wake for it. It now goes by cable and mesh only
 - Access points no longer ask devices every 30 seconds how well they hear them: nothing used the answers
 - Changed Wi-Fi settings that were rolled back could leave devices kept apart until the access point restarted. A rollback of them now restarts its Wi-Fi
-- Status said smart queueing was on for a line even where it never started. It now says so only where it runs, and tells you where it is set but does not
+- Status said smart queueing was on for a line even where it never started. It now says so wherever it runs, whatever you have saved since, and tells you where it is set but does not
 - Removing one of two things with the same name said the other would go too. It never did
 - Updating the firmware of the router the app runs on left a copy of the app's package in its storage. The next firmware upgrade clears it
 - An apply with `--no-confirm` that failed partway could leave a mesh access point's rescue Wi-Fi off until it restarted

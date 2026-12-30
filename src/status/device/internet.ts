@@ -139,7 +139,10 @@ export const internetCheck = (shaped: string[], doh: number[] = [], askAddress =
       "grep -q '^Name:' $d/dns && echo 'dns ok' || echo 'dns fail'",
       ...doh.map((port) => `grep -q '^Name:' $d/doh${port} && echo 'doh ${port} ok' || echo 'doh ${port} fail'`),
       "rm -rf $d",
-      // cake itself (cake_mq too): every device has some queue, shaped or not.
-      ...shaped.map((device) => `tc qdisc show dev ${device} 2>/dev/null | grep -q '^qdisc cake' && echo 'queue ${device} on' || echo 'queue ${device} off'`),
+      // Where cake runs (cake_mq too: every device has some queue), whatever the settings say, then where they want it
+      // and it does not. Not sqm's ifb4<device>: the same line's downloads.
+      `q=$(tc qdisc show 2>/dev/null | awk '$2 ~ /^cake/ && $4 == "dev" && $5 !~ /^ifb4/ && !seen[$5]++ {print $5}')`,
+      `for i in $q; do echo "queue $i on"; done`,
+      ...shaped.map((device) => `echo "$q" | grep -qxF '${device}' || echo 'queue ${device} off'`),
     ].join("; ")
   );

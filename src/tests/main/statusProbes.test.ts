@@ -83,22 +83,35 @@ test("the public address is asked of an outside service only while someone looks
   t.is(read(false), undefined);
 });
 
-test("smart queueing is on only where cake runs: any device has some queue", (t) => {
+test("smart queueing is on where cake runs, whatever the settings say, and off where they want it and it does not", (t) => {
   const bin = tempDir("tc");
-  // What tc printed: a router shaping eth1, and a container's plain eth0.
+  // What tc prints: eth1 shaped both ways (its downloads on ifb4eth1), eth4 by cake on each hardware queue, the rest with a queue of their own.
   writeFileSync(
     join(bin, "tc"),
-    `#!/bin/sh\ncase "$4" in\neth1) echo "qdisc cake 8011: root refcnt 2 bandwidth 950Mbit besteffort dual-srchost nat"; echo "qdisc ingress ffff: parent ffff:fff1 ----------------" ;;\neth0) echo "qdisc noqueue 0: root refcnt 2" ;;\n*) exit 1 ;;\nesac\n`,
+    `#!/bin/sh\ncat <<'EOF'
+qdisc noqueue 0: dev lo root refcnt 2
+qdisc fq_codel 0: dev eth0 root refcnt 2 limit 10240p flows 1024
+qdisc cake 8011: dev eth1 root refcnt 2 bandwidth 950Mbit besteffort dual-srchost nat
+qdisc ingress ffff: dev eth1 parent ffff:fff1 ----------------
+qdisc cake 8012: dev ifb4eth1 root refcnt 2 bandwidth 950Mbit besteffort dual-dsthost nat
+qdisc cake_mq 8013: dev eth4 root refcnt 2
+qdisc cake 0: dev eth4 parent 8013:2 bandwidth 100Mbit
+qdisc cake 0: dev eth4 parent 8013:1 bandwidth 100Mbit
+EOF\n`,
     { mode: 0o755 }
   );
-  const command = internetCheck(["eth1", "eth0", "pppoe-wan"]).command;
-  const queues = command.slice(command.indexOf("tc qdisc"));
-  const { stdout } = spawnSync("sh", ["-c", queues], { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin` } });
-  t.deepEqual(parseInternetCheck(stdout).queues, [
-    { device: "eth1", running: true },
-    { device: "eth0", running: false },
-    { device: "pppoe-wan", running: false },
-  ]);
+  const queues = (shaped: string[]) => {
+    const command = internetCheck(shaped).command;
+    const { stdout } = spawnSync("sh", ["-c", command.slice(command.indexOf("q=$(tc"))], { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin` } });
+    return parseInternetCheck(stdout).queues;
+  };
+  const running = [{ device: "eth1", running: true }, { device: "eth4", running: true }];
+  t.deepEqual(queues(["eth1", "eth4"]), running);
+  t.deepEqual(queues([]), running, "turned off and saved, not applied yet: it still runs");
+  t.deepEqual(queues(["eth1", "eth0", "pppoe-wan"]), [...running, { device: "eth0", running: false }, { device: "pppoe-wan", running: false }]);
+  writeFileSync(join(bin, "tc"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  t.deepEqual(queues([]), []);
+  t.deepEqual(queues(["eth1"]), [{ device: "eth1", running: false }]);
 });
 
 test("pings in numbers: the mean, the share lost, jitter between successive replies", (t) => {
