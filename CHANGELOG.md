@@ -8,6 +8,8 @@ Updating changes nothing on your devices until you apply.
 
 ## Unreleased
 
+## 0.1.11 - 2026-12-30
+
 ### Added
 
 - A Wi-Fi network can have its access points answer ARP ("who has this address?") for its devices, so sleeping ones are woken less: Answer ARP for its devices, on the network's page. Off unless you turn it on: it is for hundreds of devices or a busy guest network, and a home gains little
