@@ -108,7 +108,7 @@ export const internetCheckSeconds = 6;
 /** Where latency is measured to, from the router. */
 export const latencyTarget = "1.1.1.1";
 
-/** `askAddress`: the public address asked of ipify, else only the last answer given. */
+/** `askAddress`: the public address too, asked of ipify. */
 export const internetCheck = (shaped: string[], doh: number[] = [], askAddress = true) =>
   raw(
     [
@@ -118,12 +118,14 @@ export const internetCheck = (shaped: string[], doh: number[] = [], askAddress =
       'case "$g" in *[!0-9.]*) g= ;; esac',
       `ping -c 4 -W 1 ${latencyTarget} >$d/ping 2>/dev/null & pids="$pids $!"`,
       '[ -n "$g" ] && { ping -c 4 -W 1 "$g" >$d/gw 2>/dev/null & pids="$pids $!"; }',
-      // The public address, asked of ipify only while someone looks, and then at most every 5 minutes (kept in the router's RAM).
-      keptInRam,
-      "f=$s/public-ip; fetched=",
-      askAddress
-        ? 'if [ -s $f ] && find $f -mmin -5 2>/dev/null | grep -q .; then cp $f $d/ip; else fetched=1; uclient-fetch -q -T 4 -O $d/ip https://api.ipify.org >/dev/null 2>&1 & pids="$pids $!"; fi'
-        : "cp $f $d/ip 2>/dev/null",
+      // The public address, only while someone looks, and then at most every 5 minutes (kept in the router's RAM). Unwatched, none: an old one may be wrong by now.
+      ...(askAddress
+        ? [
+            keptInRam,
+            "f=$s/public-ip; fetched=",
+            'if [ -s $f ] && find $f -mmin -5 2>/dev/null | grep -q .; then cp $f $d/ip; else fetched=1; uclient-fetch -q -T 4 -O $d/ip https://api.ipify.org >/dev/null 2>&1 & pids="$pids $!"; fi',
+          ]
+        : []),
       'nslookup openwrt.org 127.0.0.1 >$d/dns 2>/dev/null & pids="$pids $!"',
       ...doh.map((port) => `nslookup -port=${port} -timeout=2 -retry=1 openwrt.org 127.0.0.1 >$d/doh${port} 2>/dev/null & pids="$pids $!"`),
       // busybox's sleep takes whole seconds only.
@@ -133,7 +135,7 @@ export const internetCheck = (shaped: string[], doh: number[] = [], askAddress =
       'echo "gateway $g"',
       'echo "== internet"; cat $d/ping 2>/dev/null; echo "== gateway"; cat $d/gw 2>/dev/null; echo "== end"',
       'echo "ip $(head -c 15 $d/ip 2>/dev/null)"',
-      "[ -n \"$fetched\" ] && grep -qE '^[0-9.]+$' $d/ip 2>/dev/null && cp $d/ip $f",
+      ...(askAddress ? ["[ -n \"$fetched\" ] && grep -qE '^[0-9.]+$' $d/ip 2>/dev/null && cp $d/ip $f"] : []),
       "grep -q '^Name:' $d/dns && echo 'dns ok' || echo 'dns fail'",
       ...doh.map((port) => `grep -q '^Name:' $d/doh${port} && echo 'doh ${port} ok' || echo 'doh ${port} fail'`),
       "rm -rf $d",

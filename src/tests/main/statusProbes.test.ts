@@ -4,7 +4,7 @@
 import test from "ava";
 import { tempDir } from "../helpers/tempDir";
 import { spawnSync } from "child_process";
-import { chmodSync, existsSync, readFileSync, symlinkSync, writeFileSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import type { Session } from "../../platform";
 import { withEpochs } from "../helpers/logread";
@@ -68,11 +68,19 @@ test("the router's checks: the internet's and the gateway's round trip, loss and
   t.is(parseInternetCheck("gateway ;reboot\ndns ok").gateway, undefined, "only an address");
 });
 
-test("the public address is asked of an outside service only while someone looks; else the last answer is given", (t) => {
+test("the public address is asked of an outside service only while someone looks; else none is given, never an old one", (t) => {
   t.regex(internetCheck([], [], true).command, /api\.ipify\.org/);
-  const unwatched = internetCheck([], [], false).command;
-  t.notRegex(unwatched, /https?:/);
-  t.regex(unwatched, /cp \$f \$d\/ip/);
+  const dir = tempDir("address");
+  mkdirSync(join(dir, "ram"));
+  writeFileSync(join(dir, "ram", "public-ip"), "203.0.113.7");
+  ["ip", "ping", "nslookup"].forEach((name) => writeFileSync(join(dir, name), "#!/bin/sh\n", { mode: 0o755 }));
+  const read = (watched: boolean) => {
+    const command = internetCheck([], [], watched).command.split("/var/run/onc-status").join(join(dir, "ram"));
+    return parseInternetCheck(spawnSync("sh", ["-c", command], { encoding: "utf8", env: { PATH: `${dir}:/usr/bin:/bin`, TMPDIR: dir } }).stdout).publicIpv4;
+  };
+  t.is(read(true), "203.0.113.7", "kept a moment ago: not asked again");
+  t.notRegex(internetCheck([], [], false).command, /https?:/);
+  t.is(read(false), undefined);
 });
 
 test("smart queueing is on only where cake runs: any device has some queue", (t) => {
