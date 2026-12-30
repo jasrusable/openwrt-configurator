@@ -49,7 +49,10 @@ for (let network in map(ARGV, (a) => split(a, "="))) routers[network[0]] = netwo
 
 // Of each network's addresses: { mac, wifi, rival }, the rival another that claims it.
 const holders = {};
-for (let dev in keys(routers)) holders[dev] = {};
+// By network: who has left since all it had heard was last read. What they said
+// before is still to be read, and would have them learnt again.
+const gone = {};
+for (let dev in keys(routers)) holders[dev] = {}, gone[dev] = {};
 
 const table = (family) => rtnl.request(c.RTM_GETNEIGH, c.NLM_F_DUMP, { family }) ?? [];
 const bytes = (s, from, n, format, separator) => join(separator, map(split(substr(s, from, n), ""), (b) => sprintf(format, ord(b))));
@@ -95,6 +98,7 @@ function claimed(dev, holder, by) {
 }
 
 function learn(dev, dst, mac, sender) {
+	if (sender in gone[dev]) return;
 	const holder = holders[dev][dst];
 	const known = rtnl.request(c.RTM_GETNEIGH, 0, { family: AF_INET, dev, dst });
 	if (sender == mac && holder?.mac == mac &&
@@ -113,11 +117,14 @@ function learn(dev, dst, mac, sender) {
 
 function left(mac, from) {
 	// Gone from one band, as it is on the other.
-	release(mac, (dev) => { const port = port_of(dev, mac); return is_wifi(port) && port != from; });
+	const stays = (dev) => { const port = port_of(dev, mac); return is_wifi(port) && port != from; };
+	for (let dev in keys(routers)) if (!stays(dev)) gone[dev][mac] = true;
+	release(mac, stays);
 }
 
 // Known from elsewhere until now: learnt again as a device here.
 function joined(mac) {
+	for (let dev in keys(routers)) delete gone[dev][mac];
 	for (let dev, held in holders)
 		for (let dst in filter(keys(held), (dst) => held[dst].mac == mac && !held[dst].wifi)) delete held[dst];
 	for (let n in table(AF_INET))
@@ -134,7 +141,10 @@ function listen(dev) {
 			const p = s.recv(64);
 			// Its device went down: with a network restart it is another one.
 			if (p == null && s.error(true) != EAGAIN) exit(1);
-			if (p == null) return;
+			if (p == null) {
+				gone[dev] = {};
+				return;
+			}
 			if (length(p) >= 42) learn(dev, bytes(p, 28, 4, "%d", "."), bytes(p, 22, 6, "%02x", ":"), bytes(p, 6, 6, "%02x", ":"));
 		}
 	}, uloop.ULOOP_READ);

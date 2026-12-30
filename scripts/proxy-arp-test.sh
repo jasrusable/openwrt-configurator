@@ -144,8 +144,9 @@ for (let n = 0; time() < end; n++) {
 	s.send("\xff\xff\xff\xff\xff\xff" + me + "\x08\x06\x00\x01\x08\x00\x06\x04\x00\x01" + me + ip + "\x00\x00\x00\x00\x00\x00" + ip);
 }
 UC'
-same "in a flood of ARP, another leaving is noticed" noticed "$(in_lib "nx b ucode /tmp/flood.uc & sleep 2; echo $a > /tmp/left; sleep 3; [ -e /tmp/left ] && echo missed || echo noticed; wait")"
-in_lib "echo $b > /tmp/left; sleep 1; nx a ip addr del 10.20.0.9/24 dev eth0; ip neigh flush dev br-test.20 lladdr $a 2>/dev/null; for n in \$(table); do case \$n in *$a) ip neigh del \${n%%=*} dev br-test.20 ;; esac; done"
+same "in a flood of ARP, another leaving is noticed" noticed "$(in_lib "nx b ucode /tmp/flood.uc & sleep 2; echo $a > /tmp/left; sleep 3; [ -e /tmp/left ] && echo missed || echo noticed; wait; echo $b > /tmp/left; sleep 1")"
+# It left as its flood ended, much of it still to be read.
+in_lib "nx a ip addr del 10.20.0.9/24 dev eth0; ip neigh flush dev br-test.20 lladdr $a 2>/dev/null; for n in \$(table); do case \$n in *$a) ip neigh del \${n%%=*} dev br-test.20 ;; esac; done"
 same "forgotten once it left" "" "$(in_lib table)"
 
 # The bridge knows it on another network too: from the cable, as one that came
