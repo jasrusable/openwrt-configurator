@@ -10,15 +10,18 @@
 import { QueryClient } from "@tanstack/react-query";
 import { siteOfJson } from "../../../src/intent/site";
 
-/** The queries worth keeping: device reads, slow to make again. */
-const kept = ["devices", "network-status", "status-history"];
+/**
+ * The queries worth keeping: device reads, slow to make again. Not the graphs:
+ * the server has them ready, and all that is kept is written at every read.
+ */
+const kept = ["devices", "network-status"];
 
 /**
  * The shape of what is kept: raised when a kept read's shape changes, so a
  * read kept by an older build is dropped rather than shown to code that
  * expects the new one.
  */
-export const format = 6;
+export const format = 7;
 
 /** Which network the reads are of: one origin can serve another intent (a sample copy, then your own), whose reads must never show. */
 let site: string | undefined;

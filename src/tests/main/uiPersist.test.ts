@@ -21,7 +21,7 @@ Object.assign(globalThis, {
 });
 const now = Date.now();
 // The format this build keeps, as the module says (kept in step by the first test).
-const current = 6;
+const current = 7;
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { siteOf } = require("../../../ui/src/data/persist") as typeof import("../../../ui/src/data/persist");
 const ours = { system: { site_id: "ours" } };
@@ -61,11 +61,12 @@ test("only this network's device reads under a day old are put back, once its se
   t.is(client.getQueryData(["devices"]), "theirs", "another network's reads replace these, never mix");
 });
 
-test("the apply plan is never kept", (t) => {
+test("the apply plan and the graphs are never kept", (t) => {
   const client = new QueryClient();
   persistDeviceReads(client);
   client.setQueryData(["intent"], { system: { site_id: "plan" } });
   client.setQueryData(["apply-plan"], { items: [] });
+  client.setQueryData(["status-history", "month"], { down: [] });
   client.setQueryData(["devices"], "read");
   const kept = JSON.parse(stored.get(`onc-cache:${current}:/:${siteOf({ system: { site_id: "plan" } })}`) ?? "{}");
   t.deepEqual(Object.keys(kept), ["devices"]);
